@@ -661,7 +661,18 @@ namespace mksm_rpg
                             const uint32_t r = pr[1] < cnt && tab ? rd32(rdram, tab + pr[1] * 4u) : 0u;
                             if (r && r < PS2_RAM_SIZE && static_cast<int16_t>(rd32(rdram, r + 0x28u) >> 16) > 0) { agarra = pr[0]; joga = pr[1]; break; }
                         }
+                        // Kintaro 81: o golpe do R2 dele é o agarrão próprio (0x7BA, arremesso em par 0x7BB, feito para o corpo dele).
+                        // Usa esse no lugar do par do Kung Lao (que no corpo dele saía e não segurava); a cópia em R1+R2 guarda a sublista.
+                        uint32_t ownSub = 0;
+                        if (block == 81 && rd32(rdram, head + 0x510u) == 0x7BAu && rd32(rdram, head + 0x510u + 0x20u))
+                        {
+                            ownSub = rd32(rdram, head + 0x510u + 0x20u);
+                            uint32_t last = ownSub;
+                            for (uint32_t k = 0; k < 30 && rd32(rdram, last + 0x24u); ++k) last = rd32(rdram, last + 0x24u);
+                            agarra = 0x7BAu; joga = rd32(rdram, last) & 0xFFFFu;
+                        }
                         const uint32_t grab = head + 0x38u * 5u, throws = grab + 0x38u;
+                        const uint32_t janela = agarra == 0x1C2u ? 0xD60040u : 0x860040u;
                         const bool ligado = root && rd32(rdram, root + 0x24u) == head && rd32(rdram, pre + 0x24u) == grab;
                         if (ligado && (!agarra || rd32(rdram, grab) != agarra))
                             wr32(rdram, pre + 0x24u, rd32(rdram, grab + 0x24u)); // tira (par sumiu ou mudou)
@@ -671,15 +682,28 @@ namespace mksm_rpg
                             std::memset(rdram + grab, 0, 0x38 * 15);
                             wr32(rdram, grab, agarra); wr32(rdram, grab + 0x10u, 0x141388u); wr32(rdram, grab + 0x14u, 2u);
                             wr32(rdram, grab + 0x1Cu, 0x40u); wr32(rdram, grab + 0x20u, throws); wr32(rdram, grab + 0x24u, rd32(rdram, pre + 0x24u));
-                            for (uint32_t i = 0; i < 14; ++i)
+                            for (uint32_t i = 0, src = ownSub; i < 14; ++i)
                             {
                                 const uint32_t at = throws + 0x38u * i;
-                                wr32(rdram, at, 0x01000000u | (i == 13 ? joga : 0x23u));
-                                wr32(rdram, at + 0x4u, 0x1101u); wr32(rdram, at + 0x10u, 0x640012u); wr32(rdram, at + 0x1Cu, 0x860040u);
+                                if (ownSub)
+                                {
+                                    std::memcpy(rdram + at, rdram + src, 0x38);
+                                    const uint32_t nx = rd32(rdram, src + 0x24u);
+                                    wr32(rdram, at, 0x01000000u | joga); wr32(rdram, at + 0x24u, nx && i < 13 ? at + 0x38u : 0u);
+                                    if (!nx) break;
+                                    src = nx;
+                                    continue;
+                                }
+                                wr32(rdram, at, 0x01000000u | joga); // todas em par: a 0x23 (arremesso comum) não segura, e é a que o tipo de inimigo das 13 primeiras chaves pegava
+                                wr32(rdram, at + 0x4u, 0x1101u); wr32(rdram, at + 0x10u, 0x640012u); wr32(rdram, at + 0x1Cu, janela);
                                 wr32(rdram, at + 0x24u, i == 13 ? 0u : at + 0x38u); wr32(rdram, at + 0x28u, 1u); wr32(rdram, at + 0x2Cu, keys[i]);
                             }
                             wr32(rdram, pre + 0x24u, grab);
                         }
+                        // +0x1C das entradas: o Kung Lao usa 0xD60040; com 0x860040 (copiado do Johnny) o agarrão do par dele
+                        // saía e não segurava ninguém. Corrige também listas montadas antes.
+                        if (agarra == 0x1C2u && rd32(rdram, pre + 0x24u) == grab && (rd32(rdram, throws + 0x1Cu) != janela || rd32(rdram, throws) != (0x01000000u | joga)))
+                            for (uint32_t i = 0; i < 14; ++i) { wr32(rdram, throws + 0x38u * i + 0x1Cu, janela); wr32(rdram, throws + 0x38u * i, 0x01000000u | joga); }
                     }
                     // Finalizar o chefe tonto com L1, como no Versus: nó L1 (anim 0x29) com a sublista do Kung Lao (lido de um save:
                     // 23 entradas por tipo de inimigo e a última, chave 0x18AC = alvo pronto para morrer, com a finalização 0x1EF dele).
