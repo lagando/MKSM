@@ -260,6 +260,13 @@ namespace mksm_rpg
             {
                 std::lock_guard<std::mutex> lock(g_mutex);
                 static const bool testEveryRoom = std::getenv("MKSM_TEST_LUTADOR") != nullptr; // roteiro de teste: também no Versus
+                // Depuração: MKSM_LUTADOR="81" ou "81,81" força o lutador do jogador 1 (e 2) em toda sala montada.
+                if (const char *v = std::getenv("MKSM_LUTADOR"); v && *v)
+                {
+                    g_fighter[0] = std::atoi(v);
+                    if (const char *c = std::strchr(v, ',')) g_fighter[1] = std::atoi(c + 1);
+                    g_fighterPending = true;
+                }
                 if (g_fighterPending || testEveryRoom)
                     if (const uint32_t save = saveBlock(rdram))
                     {
@@ -480,8 +487,8 @@ namespace mksm_rpg
         }
 
 
-        // Terceiro lutador na reserva: num co-op sem o Kung Lao, a Mileena/Jade/Ermac chefe não têm par de agarrão. Depois da
-        // carga do jogador 2, o Kung Lao inteiro é carregado como "jogador 3" (func_1CE6E8(3, 1, …)) na área de memória 0x60
+        // Terceiro lutador na reserva: sem o Kung Lao na partida, os lutadores fora do Versus não têm par de agarrão. Depois da
+        // carga do jogador 2 (o jogo carrega um até no single), o Kung Lao inteiro é carregado como "jogador 3" (func_1CE6E8(3, 1, …)) na área de memória 0x60
         // (livre), criada nos 32 MB extras (0x2000000–0x3000000). Ele não entra na fase: só as animações ficam registradas.
         // Base para um terceiro/quarto jogador no futuro (PLANO_PERSONAGENS.md).
         constexpr uint32_t kReserveArea = 0x60u, kReserveSlot = 0xCu;
@@ -494,9 +501,10 @@ namespace mksm_rpg
             g_origLoadChar(rdram, ctx, runtime);
             if (player == 1 || player == 2) loaded[player - 1] = fighter;
             const auto needs = [](int32_t f) { return f == 66 || f == 67 || f == 68 || f == 47 || f == 57 || f == 58 || f == 81 || f == 64; };
-            if (player != 2 || loaded[0] == 1 || loaded[1] == 1 || !(needs(loaded[0]) || needs(loaded[1]))) return;
+            if (player != 2 || loaded[0] == 1 || loaded[1] == 1 || !(needs(loaded[0]) || needs(loaded[1]))) return; // só se algum jogador for de fora do Versus e o Kung Lao não estiver na partida
             const uint32_t e = 0x64E998u + kReserveArea * 0x68u, model = 0x64E998u + 0x21u * 0x68u;
-            if (rd32(rdram, e) != 0u && rd32(rdram, e) != 0x2000000u) return; // a área não está livre: não arrisca
+            const uint32_t e0 = rd32(rdram, e);
+            if (e0 != 0u && e0 != 0xFFFFFFFFu && e0 != 0x2000000u) return; // a área não está livre: não arrisca (0xFFFFFFFF = "UNDEFINED MEMORY BLOCK", livre)
             std::memcpy(rdram + e, rdram + model, 0x68u);
             wr32(rdram, e + 0x0u, 0x2000000u); wr32(rdram, e + 0x4u, 0x1000000u);
             wr32(rdram, e + 0x8u, 0x2000000u); wr32(rdram, e + 0xCu, 0x3000000u); wr32(rdram, e + 0x44u, 0x1000000u);
