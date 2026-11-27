@@ -429,6 +429,7 @@ namespace mksm_rpg
         // Vira o jogador para o inimigo mais perto. Objetos de personagem: 0x5E3780 + i*0x33C0 (1 e 2 = jogadores);
         // +0x80/+0x88 = X/Z, +0x94 = direção (4096 por volta), frente = (-sen, -cos); matriz em +0x150/+0x158/+0x170/+0x178.
         struct Aim { float th; int ticks; } g_aim[2] = {};
+        PS2Runtime::RecompiledFunction g_pairThrow; // func_16D710(0x5CF7A0, atacante, animação, &vetor): arremesso em par inteiro
         void setFacing(uint8_t *rdram, uint32_t player, float th)
         {
             wrf(rdram, player + 0x94u, th * 4096.0f / 6.2831853f);
@@ -541,6 +542,43 @@ namespace mksm_rpg
                 const uint32_t save = saveBlock(rdram), mode = save ? rd32(rdram, save + 0x88u) : 9u;
                 if (save && mode <= 1u)
                     multalityLocked(rdram);
+                // Agarrão emprestado (Kung Lao) num corpo diferente (Kintaro, Goro...): a tentativa toca, mas o encosto que leva
+                // ao arremesso não acontece. Depois de alguns quadros da tentativa, chama o arremesso em par do próprio jogo,
+                // que acha o alvo à frente e põe os dois na animação (sem alvo, não faz nada).
+                for (uint32_t k = 0; k < 2 && g_pairThrow; ++k)
+                {
+                    static int ticks[2] = {};
+                    const uint32_t o = 0x5E6B40u + k * 0x33C0u, head = 0xB9000u + k * 0x800u, grab = head + 0x118u;
+                    const int32_t b = static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16);
+                    const bool fora = b == 66 || b == 67 || b == 68 || b == 47 || b == 57 || b == 58 || b == 81 || b == 64;
+                    const uint32_t agarra = rd32(rdram, grab), joga = rd32(rdram, grab + 0x38u * 14u) & 0xFFFFu;
+                    if (!rd32(rdram, 0x6826A8u + k * 4u) || !fora || !agarra || rd32(rdram, o + 0x20u) != agarra) { ticks[k] = 0; continue; }
+                    if (++ticks[k] != 8) continue;
+                    // Alvo: o jogo guarda em +0x1E10 o índice do alvo (objeto+0x68 - 1), calculado ao começar a entrada que
+                    // encostou; aqui, o inimigo ativo mais perto (até 600 unidades; o Kintaro alcança longe).
+                    {
+                        const float px = rdf(rdram, o + 0x80u), pz = rdf(rdram, o + 0x88u);
+                        float best = 600.0f * 600.0f; uint32_t alvo = 0;
+                        for (uint32_t i = 3; i < 16; ++i)
+                        {
+                            const uint32_t e = 0x5E3780u + i * 0x33C0u;
+                            if (rd32(rdram, e + 0x230u) != 2u) continue;
+                            const float dx = rdf(rdram, e + 0x80u) - px, dz = rdf(rdram, e + 0x88u) - pz, d2 = dx * dx + dz * dz;
+                            if (d2 < best) { best = d2; alvo = e; }
+                        }
+                        if (!alvo) continue;
+                        const uint32_t w = rd32(rdram, o + 0x1E10u);
+                        wr32(rdram, o + 0x1E10u, (w & 0xFFFF0000u) | ((rd32(rdram, alvo + 0x68u) - 1u) & 0xFFFFu));
+                    }
+                    const uint32_t vec = 0xBC700u + k * 0x800u;
+                    wr32(rdram, vec, rd32(rdram, o + 0xD0u)); wr32(rdram, vec + 4u, rd32(rdram, o + 0xD4u));
+                    wr32(rdram, vec + 8u, rd32(rdram, o + 0xD8u)); wr32(rdram, vec + 12u, 0u);
+                    const R5900Context saved = *ctx;
+                    ctx->r[4] = _mm_set_epi64x(0, 0x5CF7A0); ctx->r[5] = _mm_set_epi64x(0, o);
+                    ctx->r[6] = _mm_set_epi64x(0, joga); ctx->r[7] = _mm_set_epi64x(0, vec);
+                    g_pairThrow(rdram, ctx, runtime);
+                    *ctx = saved;
+                }
                 for (int k = 0; k < 2; ++k)
                     if (g_aim[k].ticks > 0)
                     {
@@ -661,16 +699,6 @@ namespace mksm_rpg
                             const uint32_t r = pr[1] < cnt && tab ? rd32(rdram, tab + pr[1] * 4u) : 0u;
                             if (r && r < PS2_RAM_SIZE && static_cast<int16_t>(rd32(rdram, r + 0x28u) >> 16) > 0) { agarra = pr[0]; joga = pr[1]; break; }
                         }
-                        // Kintaro 81: o golpe do R2 dele é o agarrão próprio (0x7BA, arremesso em par 0x7BB, feito para o corpo dele).
-                        // Usa esse no lugar do par do Kung Lao (que no corpo dele saía e não segurava); a cópia em R1+R2 guarda a sublista.
-                        uint32_t ownSub = 0;
-                        if (block == 81 && rd32(rdram, head + 0x510u) == 0x7BAu && rd32(rdram, head + 0x510u + 0x20u))
-                        {
-                            ownSub = rd32(rdram, head + 0x510u + 0x20u);
-                            uint32_t last = ownSub;
-                            for (uint32_t k = 0; k < 30 && rd32(rdram, last + 0x24u); ++k) last = rd32(rdram, last + 0x24u);
-                            agarra = 0x7BAu; joga = rd32(rdram, last) & 0xFFFFu;
-                        }
                         const uint32_t grab = head + 0x38u * 5u, throws = grab + 0x38u;
                         const uint32_t janela = agarra == 0x1C2u ? 0xD60040u : 0x860040u;
                         const bool ligado = root && rd32(rdram, root + 0x24u) == head && rd32(rdram, pre + 0x24u) == grab;
@@ -682,18 +710,9 @@ namespace mksm_rpg
                             std::memset(rdram + grab, 0, 0x38 * 15);
                             wr32(rdram, grab, agarra); wr32(rdram, grab + 0x10u, 0x141388u); wr32(rdram, grab + 0x14u, 2u);
                             wr32(rdram, grab + 0x1Cu, 0x40u); wr32(rdram, grab + 0x20u, throws); wr32(rdram, grab + 0x24u, rd32(rdram, pre + 0x24u));
-                            for (uint32_t i = 0, src = ownSub; i < 14; ++i)
+                            for (uint32_t i = 0; i < 14; ++i)
                             {
                                 const uint32_t at = throws + 0x38u * i;
-                                if (ownSub)
-                                {
-                                    std::memcpy(rdram + at, rdram + src, 0x38);
-                                    const uint32_t nx = rd32(rdram, src + 0x24u);
-                                    wr32(rdram, at, 0x01000000u | joga); wr32(rdram, at + 0x24u, nx && i < 13 ? at + 0x38u : 0u);
-                                    if (!nx) break;
-                                    src = nx;
-                                    continue;
-                                }
                                 wr32(rdram, at, 0x01000000u | joga); // todas em par: a 0x23 (arremesso comum) não segura, e é a que o tipo de inimigo das 13 primeiras chaves pegava
                                 wr32(rdram, at + 0x4u, 0x1101u); wr32(rdram, at + 0x10u, 0x640012u); wr32(rdram, at + 0x1Cu, janela);
                                 wr32(rdram, at + 0x24u, i == 13 ? 0u : at + 0x38u); wr32(rdram, at + 0x28u, 1u); wr32(rdram, at + 0x2Cu, keys[i]);
@@ -1054,6 +1073,7 @@ namespace mksm_rpg
         if (!selfTest())
             std::fprintf(stderr, "[rpg] autoteste da curva falhou (chaves RPG_* no mksm.ini?)\n");
         replace(runtime, 0x127E30u, hookBossBlock, g_origBossBlock);
+        g_pairThrow = runtime.lookupFunction(0x16D710u);
         replace(runtime, 0x128678u, hookFatFull, g_origFatFull);
         replace(runtime, 0x128630u, hookFat, g_origFat);
         replace(runtime, 0x1285C8u, hookFatOver, g_origFatOver);
