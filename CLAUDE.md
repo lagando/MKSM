@@ -11,6 +11,7 @@
 5. **[`PLANO_CORRECOES.md`](PLANO_CORRECOES.md):** save state de depuração, trava na saída da Wu Shi, HUD sumindo e textura parada (mesmo formato; é a prioridade atual).
 6. **[`PLANO.md`](PLANO.md):** histórico encerrado em 13/11, com a evidência de cada correção (seção 5A = fase 3D, GS, bloom). Consulte; não é mais o plano.
 7. **[`MODDING.md`](MODDING.md):** endereços e formatos do jogo.
+8. **[`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md):** jogador 3 de verdade (Kung Lao escondido para o agarrão; base para 3º e 4º jogador).
 
 **Mantenha o `ARQUITETURA.md` atualizado:** se você mudar threads, locks, o caminho de um quadro, interfaces ou descobrir uma armadilha nova, atualize a seção certa no mesmo commit.
 
