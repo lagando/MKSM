@@ -48,4 +48,5 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 6. Diário deste roteiro
 
+- **01/12 (tarde):** rastreio do agarrão (`PLANO_JOGADOR3.md` §1b) e da força do arremesso (`PLANO_PERSONAGENS.md`); tentativas de chegar sozinho aos Onis com o Kintaro + Kung Lao jogador 2 falharam (o roteiro do Goro's Lair só serve para o Liu Kang, `ARQUITETURA.md` §6). O save do J0 fica com o usuário.
 - **01/12:** roteiro criado. Release 1.4 publicado pelo usuário (links do README entregam a 1.4). Teste de instalação do zero do zip do Linux iniciado em `/run/media/valk/linux_arquivos/teste_release_1.4` (ISO por link simbólico, `JOBS=2`).
