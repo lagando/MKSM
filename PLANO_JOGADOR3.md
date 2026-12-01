@@ -12,6 +12,17 @@
 - **Funções que tratam os jogadores:** `func_3025D0` (objeto de luta do jogador j), chamado por `func_162E20`, `func_163790` e `func_164460`; `func_1CEE00` monta a sala e lê o lutador de cada jogador em `save+0xCC/0xD0`.
 - **O que falta no agarrão com o Kung Lao só na reserva** (medido com `savestate_kintaro_perto_inimigo.bin`): a tentativa `0x1C2` toca, a sublista casa, mas a entrada do arremesso (`0x1C6`) nunca chega a `func_1EAB58`/`func_16D710`. O "encosto" da tentativa não acontece.
 
+## 1b. Medido em 01/12 (antes do J0)
+
+Rastreio com `savestate_kintaro_perto_inimigo.bin` (Kintaro 81 + Kintaro, Kung Lao na reserva; o Kintaro posto atrás de um Oni a 150 unidades) e `capturas/savestates/johnny_r2_inimigo.bin` (Johnny, referência que agarra), com ganchos temporários em `func_16B138`, `func_16F1F8`, `func_2E7F30`, `func_2FEDB8`, `func_16AC90`, `func_1EAB58` e `func_16D710`:
+- **Caminho do arremesso:** o R2 casa o nó do agarrão e o comparador já põe na fila as 14 entradas da sublista. A cada quadro, `func_16B138` (consumidor da fila) chama `func_16F1F8(objeto, &nó)`, que testa a chave `+0x2C` de cada entrada com `func_2E7F30(objeto, chave)` e fica com a primeira que passa. A entrada que passa começa por `func_16AC90` → `func_1EAB58` → `func_16D710` (par).
+- **A chave que importa é a `0x18AE` ("alvo agarrado"):** passa quando `func_3237C8(0x6FB490, objeto)` devolve um alvo (`objeto+0x22FA`), com o alvo em `+0x2308` ≠ 1, `+0x2BB4` = 0 e `+0x3234` = 0. Johnny: passa no quadro 17 da tentativa; Kintaro: nunca.
+- **O vínculo nasce no acerto:** Johnny gera `func_2FEDB8(0, 0xB, 2)` (jogador 1 acerta o objeto `0xB`, tipo 2) logo no começo da tentativa `0xB58`. A tentativa `0x1C2` do Kung Lao no Kintaro **não gera nenhum acerto** (só inimigos acertando). Os argumentos da `func_2FEDB8` são índices de objeto, não ponteiros.
+- **Vaga `0x6FB148 + índice×8`** (registro da primeira animação do lutador, raiz da lista): o Kung Lao jogador 2 tem os dois valores; o da reserva fica com o primeiro zerado no índice 2 (o `hookRegAnims` devolve a vaga depois do registro). Preencher com o registro da `0x177` do Kung Lao na reserva (`0x21E9794`) não fez a tentativa acertar.
+- **Agarrão próprio do Kintaro** (`0x7BA` → `0x7BB`, testado em 26/11): acerta a 150 unidades; o usuário quer o agarrão dos outros. Misturar a tentativa `0x7BA` com o arremesso `0x1C6` do Kung Lao é recusado.
+- **Conclusão até aqui:** o que falta é o acerto da animação `0x1C2` no corpo do Kintaro. Se ele acontece com o Kung Lao jogador 2 de verdade (relato do usuário), a diferença está no que o jogo usa para achar os dados de ataque da animação. O J0 continua sendo o passo que decide.
+- **Próximos testes:** (1) J0 com o save que falta; (2) comparar, no Johnny, quem chama a `func_2FEDB8` (o `ra`) e de onde vem o dado de ataque da animação (`+0x430`/`+0x444` na pilha, `PLANO_PERSONAGENS.md`); (3) ver se a tentativa `0x1C2` acerta na Mileena com o Kung Lao na reserva (o usuário relatou que agarrava) — se acertar, o problema é o corpo do Kintaro, não a reserva.
+
 ## 2. Riscos
 
 - Os espaços de objeto depois do jogador 2 são dos inimigos: tomar um pode tirar um inimigo da sala ou ser sobrescrito pelo jogo.
