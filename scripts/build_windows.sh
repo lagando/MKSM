@@ -135,6 +135,8 @@ MODO RPG (opcional, só em jogo novo)
   golpes com animação bugada; e os que só andam (Noob Saibot, Smoke, Raiden, Kabal, Sonya...). Embaixo do nome aparece a situação.
   Fora dos monges e do Versus: R2 pega item do chão e agarra (o Kung Lao fica carregado por trás, sem entrar no jogo),
   L1 finaliza o chefe tonto e L2 defende (conta nos trechos que pedem defesa).
+  Especiais que o R2 escondia: R1 + quadrado, triângulo ou bola. Chefes sem vaga no R1 (Goros, Kano, Shang Tsung...):
+  R2 + botão logo depois do R2; nesses, um toque no R2 agarra ao soltar.
   No Ko-op, recomendado que um dos jogadores use um dos 4 clássicos (Liu Kang, Kung Lao, Sub-Zero ou Scorpion): alguns trechos
   da história pedem Brutality ou Multality, que só esses quatro fazem com certeza.
 

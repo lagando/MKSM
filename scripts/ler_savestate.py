@@ -9,7 +9,7 @@ Endereços: MODDING.md §5 e ARQUITETURA.md §5. Uso:
   scripts/ler_savestate.py SAVE anim ID [ID...]         (registro da animação; +0x2A = animação do agarrado)
   scripts/ler_savestate.py SAVE areas                   (áreas de memória do jogo em uso)
   scripts/ler_savestate.py SAVE tabela N VAGA [VAGA...] (tabela de animações por lutador; vaga 45 = defesa)
-  scripts/ler_savestate.py SAVE enxertos                (lista em pé do jogador 1: laço, enxertos e golpes próprios de R2/L1/R1)
+  scripts/ler_savestate.py SAVE enxertos                (lista em pé do jogador 1: laço, enxertos, cópias em R1+botão e golpes próprios de R2/L1/R1)
 """
 import struct
 import sys
@@ -128,7 +128,12 @@ def main():
         f8 = lambda x: r.u32(x + 8) | (r.u32(x + 0xC) << 32)
         own = lambda pred: ','.join(f'{r.u32(x):#x}' for x in orig if pred(x)) or '-'
         bt = lambda x: r.u32(x + 0x14) & 0xFFFF
+        bn = {0x80: 'quadrado', 0x10: 'triângulo', 0x20: 'bola', 0x2: 'R2'}
+        copias = ','.join(f'R1+{bn.get(r.u32(x + 0x14), hex(r.u32(x + 0x14)))}={r.u32(x):#x}' for x in nodes
+                          if 0xB9000 <= x < 0xBA000 and r.u32(x + 8) & 0x10000) or '-'
+        espera = r.u32(0xB9118 + 0x14) & 0xFFFF in (0, 0xFFFF) if 0xB9118 in nodes else False
         print(f'bloco {b}: raiz {r.u32(e):#x}, {len(orig)} nós próprios, laço {"SIM" if loop else "não"} | '
+              f'R1+botão {copias}, agarrão {"espera" if espera else "no R2"} | '
               f'item {"s" if 0xB9000 in nodes else "-"}, agarrão {r.u32(0xB9118) if 0xB9118 in nodes else 0:#x}, '
               f'correndo {"s" if r.u32(e + 0x38) == 0xD0000 else "-"}, L1 de finalizar {"s" if 0xBC000 in nodes else "-"}, '
               f'segurando {"enxertada" if r.u32(e + 0x44) == 0xBA000 else "própria" if r.u32(e + 0x44) else "-"} | '

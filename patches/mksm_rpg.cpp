@@ -265,6 +265,59 @@ namespace mksm_rpg
             }
             return 0;
         }
+        // Vagas de R1 + botão para os especiais que o agarrão no R2 escondia (hookFrame): src = nós próprios da lista em pé,
+        // dst = botão da cópia (0x80 quadrado, 0x10 triângulo, 0x20 bola). Ordem: "R2 + botão" no mesmo botão; R2 sozinho;
+        // R1 sozinho; "R2 + botão" em qualquer vaga. Ocupada = nó próprio com R1 segurado (+0x08 0x10000) e esse botão; o
+        // botão da raiz sem condição fica por último (ela casa antes das cópias). sobra = nó com R2 segurado sem cópia.
+        uint32_t planR1Copies(const uint8_t *rdram, uint32_t root, uint32_t src[3], uint32_t dst[3], bool &sobra)
+        {
+            static const uint32_t slots[3] = {0x80u, 0x10u, 0x20u};
+            const auto own = [](uint32_t n) { return n < 0xB9000u || n >= 0xD4000u; };
+            const uint32_t rootBt = rd32(rdram, root + 0x8u) == 0u ? rd32(rdram, root + 0x14u) : 0u;
+            uint32_t busy = 0, nsrc = 0;
+            for (uint32_t n = root, k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
+                if (own(n) && (rd32(rdram, n + 0x8u) & 0x10000u))
+                    for (uint32_t s : slots)
+                        if (rd32(rdram, n + 0x14u) == s) busy |= s;
+            const auto pick = [&](uint32_t same) -> uint32_t {
+                if (same) return busy & same ? 0u : same;
+                for (int last = 0; last < 2; ++last)
+                    for (uint32_t s : slots)
+                        if (!(busy & s) && (s == rootBt) == (last == 1)) return s;
+                return 0u; };
+            const auto taken = [&](uint32_t n) { for (uint32_t i = 0; i < nsrc; ++i) if (src[i] == n) return true; return false; };
+            for (int pass = 0; pass < 4; ++pass)
+                for (uint32_t n = root, k = 0; n && k < 300 && nsrc < 3; n = rd32(rdram, n + 0x24u), ++k)
+                {
+                    const uint32_t f8 = rd32(rdram, n + 0x8u), b = rd32(rdram, n + 0x14u);
+                    if (!own(n) || rd32(rdram, n + 0xCu) != 0u || taken(n)) continue;
+                    const bool r2b = f8 == 0x20000u && (b == 0x80u || b == 0x10u || b == 0x20u);
+                    if (!(pass == 0 || pass == 3 ? r2b : f8 == 0u && b == (pass == 1 ? 0x2u : 0x8u))) continue;
+                    if (const uint32_t s = pick(pass == 0 ? b : 0u)) busy |= s, src[nsrc] = n, dst[nsrc++] = s;
+                }
+            sobra = false;
+            for (uint32_t n = root, k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
+                if (own(n) && (rd32(rdram, n + 0x8u) & 0x20000u) && !taken(n)) sobra = true;
+            return nsrc;
+        }
+        // Agarrão que espera (lutadores com "R2 + botão" que sobrou): o agarrão no R2 descendo sairia antes do botão. Um passo
+        // por quadro; devolve o botão do nó do agarrão (+0x14): 0xFFFF não casa; 0 casa sem botão (com gf = 0x20000, só com o
+        // R2 segurado). Sai ao soltar um toque curto (< kGrabHold quadros) ou com o R2 segurado de kGrabHold a kGrabHold + 20
+        // quadros, se nenhum golpe saiu nesse meio-tempo (used, marcado no hookMatch).
+        struct GrabWait { int frames; bool used; };
+        constexpr int kGrabHold = 12; // 0,2 s
+        uint32_t grabWaitStep(GrabWait &w, bool r2, uint32_t &gf)
+        {
+            gf = 0u;
+            if (r2)
+            {
+                if (!w.used && ++w.frames >= kGrabHold && w.frames < kGrabHold + 20) { gf = 0x20000u; return 0u; }
+                return 0xFFFFu;
+            }
+            const bool tap = !w.used && w.frames > 0 && w.frames < kGrabHold;
+            w = {};
+            return tap ? 0u : 0xFFFFu;
+        }
         uint32_t saveBlock(const uint8_t *rdram) { return rd32(rdram, 0x4D8B80u); }
         // Lutador de cada jogador na história: save+0xCC (1) e save+0xD0 (2). Sozinho (save+0x88 = 0) só o jogador 1
         // está em campo — o 0xD0 guarda o último escolhido na tela, não um jogador 2. No co-op (0x88 = 1) os dois contam.
@@ -447,10 +500,13 @@ namespace mksm_rpg
         // A cada quadro de jogo: vida máxima com o atributo Vida e Regeneração. Sozinho, o jogador tem toda a
         // vida (save+0x90 × save+0x94); no co-op (save+0x88 = 1) a vida é um total dividido: cada um tem metade,
         // aqui com a Vida de cada um, e save+0x94 fica na média (o jogo soma as duas metades no save).
-        // Botões só do jogador (func_16C968(objeto, nó) → 1 se o nó casa com o controle): os nós enxertados em
+        // Botões só do jogador (func_16C968(objeto, nó) põe na fila o nó que já casou e devolve 1): os nós enxertados em
         // 0xB9000–0xBA000 (item, agarrão, R1+botão) não valem para inimigos, e o L1 original da Mileena/Jade não vale
         // para o jogador (L1 livre; o golpe foi copiado para R1+bola). A lista de golpes é uma só por bloco.
+        // Negar (devolver 0) não faz o casador procurar outro nó: ele zera os botões apertados e ativa a sublista do nó negado.
         PS2Runtime::RecompiledFunction g_origMatch;
+        GrabWait g_grabWait[2] = {}; // agarrão que espera, por jogador (grabWaitStep)
+        uint32_t g_moved[2][3] = {}; // originais do R2 e do R1 sozinhos que ganharam cópia em R1 + botão (negados ao jogador)
         float rdf(uint8_t *rdram, uint32_t a) { const uint32_t u = rd32(rdram, a); float f; std::memcpy(&f, &u, 4); return f; }
         void wrf(uint8_t *rdram, uint32_t a, float f) { uint32_t u; std::memcpy(&u, &f, 4); wr32(rdram, a, u); }
         // Jogar o item enxertado: o Liu Kang vira sozinho para o inimigo; a Mileena & cia. jogavam para onde estavam virados.
@@ -494,23 +550,35 @@ namespace mksm_rpg
             const bool copia = (node >= 0xB9000u && node < 0xBD000u) || (node >= 0xD0000u && node < 0xD4000u); // tudo que enxertamos (item, agarrão, R1+botão) é só do jogador
             const int32_t blk = player ? static_cast<int16_t>(rd32(rdram, obj + 0x1E0Cu) >> 16) : -1;
             const uint32_t bt = rd32(rdram, node + 0x14u);
-            if (blk == 68 && bt == 0x80u && !(rd32(rdram, node + 0x8u) & 0x10000u))
+            const uint32_t own = obj == 0x5E6B40u ? 0u : 1u;
+            // de quem são os enxertos: o jogador 2 com o mesmo bloco do 1 usa os do 1 (hookFrame)
+            const uint32_t j = own == 1u && blk == static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16) ? 0u : own;
+            if (player)
             {
-                const bool sameAsP1 = obj != 0x5E6B40u && blk == static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16); // enxertos do jogador 1
-                const uint32_t head = 0xB9000u + (obj == 0x5E6B40u || sameAsP1 ? 0u : 0x800u), r1sq = head + 0x510u;
-                if (node != r1sq && rd32(rdram, head + 0x24u) == r1sq && rd32(rdram, r1sq + 0x14u) == 0x80u)
-                {
-                    ctx->r[5] = _mm_set_epi64x(0, r1sq);
-                    g_origMatch(rdram, ctx, runtime);
-                    const bool r1 = getRegU32(ctx, 2) != 0u;
-                    ctx->r[4] = _mm_set_epi64x(0, obj); ctx->r[5] = _mm_set_epi64x(0, node);
-                    if (r1) { setReturnU32(ctx, 0u); return; }
-                }
+                const uint32_t held = rd32(rdram, obj + 0x278u); // segurados, no formato do controle (+0x14): R2 0x2, R1 0x8
+                // Agarrão que espera: um golpe que sai com o R2 segurado (ou o próprio agarrão) gasta o R2 até ele subir.
+                if ((held & 0x2u) || node == 0xB9000u + own * 0x800u + 0x118u)
+                    g_grabWait[own].used = true;
+                // R1 + botão: as cópias vêm logo depois da raiz; se a raiz é o mesmo botão sem R1 (o quadrado do Ermac chefe),
+                // ela casa antes. Com o R1 segurado, sai a cópia no lugar dela.
+                if (!copia && (held & 0x8u) && !(rd32(rdram, node + 0x8u) & 0x10000u) && blk >= 0 &&
+                    node == rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(blk) * 0x6Cu))
+                    for (uint32_t n = rd32(rdram, node + 0x24u), k = 0; n && k < 40; n = rd32(rdram, n + 0x24u), ++k)
+                        if (n >= 0xB9000u && n < 0xBA000u && (rd32(rdram, n + 0x8u) & 0x10000u) && rd32(rdram, n + 0x14u) == bt)
+                        {
+                            ctx->r[5] = _mm_set_epi64x(0, n);
+                            g_origMatch(rdram, ctx, runtime);
+                            ctx->r[4] = _mm_set_epi64x(0, obj); ctx->r[5] = _mm_set_epi64x(0, node);
+                            setReturnU32(ctx, 0u);
+                            return;
+                        }
             }
             // Jogador: o L1 sem condição (+0x08 = 0) da Mileena/Jade/Ermac chefe sai (foi copiado para R1+bola); no Ermac
-            // também o R1 sozinho (copiado para R1+triângulo) e o R2 dele (copiado para R1+R2; o R2 vira agarrão).
+            // também o R1 sozinho (copiado para R1+triângulo) e o R2 dele (copiado para R1+R2; o R2 vira agarrão); nos outros,
+            // os originais do R2 e do R1 sozinhos que ganharam cópia em R1 + botão (g_moved).
             if (player ? !copia && rd32(rdram, node + 0x8u) == 0u &&
-                             ((bt == 0x4u && (blk == 66 || blk == 67 || blk == 68)) || (blk == 68 && (bt == 0x8u || bt == 0x2u)) || (blk == 81 && bt == 0x2u))
+                             ((bt == 0x4u && (blk == 66 || blk == 67 || blk == 68)) || (blk == 68 && (bt == 0x8u || bt == 0x2u)) || (blk == 81 && bt == 0x2u) ||
+                              node == g_moved[j][0] || node == g_moved[j][1] || node == g_moved[j][2])
                        : copia)
             { setReturnU32(ctx, 0u); return; }
             g_origMatch(rdram, ctx, runtime);
@@ -611,6 +679,7 @@ namespace mksm_rpg
                 for (uint32_t j = 0; j < 2; ++j)
                 {
                     const int32_t block = static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16);
+                    g_moved[j][0] = g_moved[j][1] = g_moved[j][2] = 0u;
                     if (!objs[j] || block < 0 || block >= 256) continue;
                     // Ko-op com o mesmo lutador: a lista é uma só por bloco e já foi enxertada para o jogador 1; os nós servem aos dois.
                     if (j == 1 && objs[0] && block == static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16)) continue;
@@ -719,6 +788,47 @@ namespace mksm_rpg
                             }
                             wr32(rdram, pre + 0x24u, grab);
                         }
+                    }
+                    // Especiais que o R2 escondia (pedido do usuário, 01/12): o R2 é o agarrão em todos. O golpe do R2 sozinho, o do R1
+                    // sozinho (o R1 sozinho fica livre) e os "R2 + botão" ganham cópia em R1 + quadrado, triângulo ou bola nas vagas que
+                    // o lutador não usa (planR1Copies), em head+0x548, logo depois do agarrão; o hookMatch nega ao jogador os originais
+                    // do R2 e do R1 sozinhos e, com o R1 segurado, troca a raiz do mesmo botão pela cópia (a sublista que fica é a da
+                    // raiz). Os quatro de antes (Mileena, Jade, Ermac chefe, Kintaro 81) têm as cópias deles.
+                    bool sobra = false; // "R2 + botão" sem vaga no R1: o agarrão espera (abaixo)
+                    const uint32_t grabNode = head + 0x118u;
+                    if (fora && root && rd32(rdram, root + 0x24u) == head && block != 66 && block != 67 && block != 68 && block != 81)
+                    {
+                        uint32_t src[3] = {}, dst[3] = {};
+                        const uint32_t nsrc = planR1Copies(rdram, root, src, dst, sobra);
+                        const uint32_t cp = head + 0x548u, after = rd32(rdram, pre + 0x24u) == grabNode ? grabNode : pre;
+                        if (nsrc && rd32(rdram, after + 0x24u) != cp)
+                        {
+                            for (uint32_t i = 0; i < nsrc; ++i)
+                            {
+                                const uint32_t at = cp + i * 0x38u;
+                                std::memcpy(rdram + at, rdram + src[i], 0x38);
+                                wr32(rdram, at + 0x8u, 0x10000u); wr32(rdram, at + 0x14u, dst[i]);
+                                wr32(rdram, at + 0x24u, i + 1 < nsrc ? at + 0x38u : rd32(rdram, after + 0x24u));
+                            }
+                            wr32(rdram, after + 0x24u, cp);
+                        }
+                        for (uint32_t i = 0; i < nsrc; ++i)
+                            if (rd32(rdram, src[i] + 0x8u) == 0u) g_moved[j][i] = src[i];
+                    }
+                    // Agarrão que espera (grabWaitStep): com "R2 + botão" que sobrou, o agarrão não casa ao apertar o R2 (botão 0xFFFF,
+                    // impossível); R2 segurado + botão logo depois solta o especial.
+                    // shortcut: Ko-op com o mesmo lutador nos dois jogadores: o nó é um só e o agarrão não espera (sem R2 + botão).
+                    if (fora && root && rd32(rdram, root + 0x24u) == head && rd32(rdram, pre + 0x24u) == grabNode)
+                    {
+                        GrabWait &w = g_grabWait[j];
+                        uint32_t gb = 2u, gf = 0u;
+                        const bool shared = j == 0u && objs[1] && block == static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x33C0u + 0x1E0Cu) >> 16);
+                        if (sobra && !shared)
+                            gb = grabWaitStep(w, (rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x278u) & 0x2u) != 0u, gf); // +0x278: R2 = 0x2
+                        else
+                            w = {};
+                        if (rd32(rdram, grabNode + 0x14u) != gb) wr32(rdram, grabNode + 0x14u, gb);
+                        if (rd32(rdram, grabNode + 0x8u) != gf) wr32(rdram, grabNode + 0x8u, gf);
                     }
                     // Agarrão correndo (Kung Lao, como no Versus): fora do Versus a lista de correr (+0x38) era a própria lista parada
                     // ("Golpe correndo", acima) e, correndo, o R2 saía como o agarrão parado. Agora ela começa pelo agarrão correndo do
@@ -1339,6 +1449,39 @@ namespace mksm_rpg
                 return false;
             wr32(ram.data(), 0x164u, 0x140u); // nó que aponta para si (o caso de 26/11)
             if (listCycleEdge(ram.data(), 0x100u) != 0x140u)
+                return false;
+        }
+        { // vagas de R1 + botão: raiz quadrado sozinho, R1+triângulo (ocupa), R2+triângulo (sem vaga: sobra), R1 sozinho, R2
+          // sozinho. O R2 sozinho escolhe antes: bola (a raiz é quadrado, fica por último); o R1 sozinho fica com o quadrado.
+            std::vector<uint8_t> ram(0x400, 0);
+            const uint32_t nodes[5][2] = {{0u, 0x80u}, {0x10000u, 0x10u}, {0x20000u, 0x10u}, {0u, 0x8u}, {0u, 0x2u}};
+            for (uint32_t i = 0; i < 5; ++i)
+            {
+                const uint32_t at = 0x100u + i * 0x38u;
+                wr32(ram.data(), at + 0x8u, nodes[i][0]), wr32(ram.data(), at + 0x14u, nodes[i][1]), wr32(ram.data(), at + 0x24u, i < 4 ? at + 0x38u : 0u);
+            }
+            uint32_t src[3] = {}, dst[3] = {};
+            bool sobra = false;
+            if (planR1Copies(ram.data(), 0x100u, src, dst, sobra) != 2u || src[0] != 0x1E0u || dst[0] != 0x20u ||
+                src[1] != 0x1A8u || dst[1] != 0x80u || !sobra)
+                return false;
+        }
+        { // agarrão que espera: toque curto sai ao soltar; segurado sai no quadro kGrabHold; golpe no meio (used) cancela
+            GrabWait w{};
+            uint32_t gf = 0u;
+            for (int i = 0; i < 3; ++i)
+                if (grabWaitStep(w, true, gf) != 0xFFFFu) return false;
+            if (grabWaitStep(w, false, gf) != 0u || gf != 0u || grabWaitStep(w, false, gf) != 0xFFFFu)
+                return false;
+            for (int i = 1; i < kGrabHold; ++i)
+                if (grabWaitStep(w, true, gf) != 0xFFFFu) return false;
+            if (grabWaitStep(w, true, gf) != 0u || gf != 0x20000u)
+                return false;
+            w.used = true;
+            if (grabWaitStep(w, true, gf) != 0xFFFFu || grabWaitStep(w, false, gf) != 0xFFFFu)
+                return false;
+            grabWaitStep(w, true, gf), w.used = true; // R2 + botão no começo do toque
+            if (grabWaitStep(w, false, gf) != 0xFFFFu)
                 return false;
         }
         if (levelStartXp(c, 1) != 0 || levelStartXp(c, 3) != 700 || levelStartXp(e, 3) != 900)
