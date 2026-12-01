@@ -125,7 +125,8 @@ MODO RPG (opcional, só em jogo novo)
   sozinho). Fica no save. São 67, nesta ordem: monges e Versus (os únicos com fatality); com especiais (Shao Kahn, Goro, Kano,
   Shang Tsung, Inferno Scorpion, Ermac chefe, Kintaro); só golpes normais (Mileena, Jade, Jax, as versões
   de história do Versus como "Scorpion Boss", Shadow Priest, Orochi, inimigos...);
-  golpes com animação bugada; e os que só andam (Noob Saibot, Smoke, Raiden, Kabal, Sonya...). Embaixo do nome aparece a situação.
+  golpes com animação bugada; e os sem golpes próprios (Noob Saibot, Smoke, Raiden, Kabal, Sonya...), que usam os básicos do
+  Kung Lao. Embaixo do nome aparece a situação.
   Fora dos monges e do Versus: R2 pega item do chão e agarra (o Kung Lao fica carregado por trás, sem entrar no jogo),
   L1 finaliza o chefe tonto e L2 defende (conta nos trechos que pedem defesa).
   Especiais que o R2 escondia: R1 + quadrado, triângulo ou bola. Chefes sem vaga no R1 (Goros, Kano, Shang Tsung...):

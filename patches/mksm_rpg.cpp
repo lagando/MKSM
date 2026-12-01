@@ -265,40 +265,73 @@ namespace mksm_rpg
             }
             return 0;
         }
-        // Vagas de R1 + botão para os especiais que o agarrão no R2 escondia (hookFrame): src = nós próprios da lista em pé,
-        // dst = botão da cópia (0x80 quadrado, 0x10 triângulo, 0x20 bola). Ordem: "R2 + botão" no mesmo botão; R2 sozinho;
-        // R1 sozinho; "R2 + botão" em qualquer vaga. Ocupada = nó próprio com R1 segurado (+0x08 0x10000) e esse botão; o
-        // botão da raiz sem condição fica por último (ela casa antes das cópias). sobra = nó com R2 segurado sem cópia.
-        uint32_t planR1Copies(const uint8_t *rdram, uint32_t root, uint32_t src[3], uint32_t dst[3], bool &sobra)
+        // Vagas de R1/R2 + botão para os especiais que o agarrão no R2 escondia e para o golpe do L1 sozinho (o L1 só finaliza
+        // chefe) (hookFrame): src = nós próprios da lista em pé, dst = botão da cópia (0x80 quadrado, 0x10 triângulo, 0x20 bola),
+        // mod = o segurado da cópia (+0x08: 0x10000 R1, 0x20000 R2). No R1, nesta ordem: "R2 + botão" no mesmo botão; R2
+        // sozinho; R1 sozinho; L1 sozinho; "R2 + botão" em qualquer vaga. Os sozinhos sem vaga no R1 vão para um R2 + botão livre.
+        // Ocupada = nó próprio com esse segurado e esse botão; o botão da raiz sem condição fica por último (ela casa antes das
+        // cópias). sobra = nó com R2 segurado sem cópia, ou cópia no R2: o agarrão tem de esperar.
+        constexpr uint32_t kMaxCopies = 6;
+        uint32_t planR1Copies(const uint8_t *rdram, uint32_t root, uint32_t src[kMaxCopies], uint32_t dst[kMaxCopies], uint32_t mod[kMaxCopies], bool &sobra)
         {
-            static const uint32_t slots[3] = {0x80u, 0x10u, 0x20u};
-            const auto own = [](uint32_t n) { return n < 0xB9000u || n >= 0xD4000u; };
+            static const uint32_t slots[3] = {0x80u, 0x10u, 0x20u}, alone[3] = {0x2u, 0x8u, 0x4u}; // R2, R1 e L1 sozinhos
+            const auto own = [](uint32_t n) { return n < 0xB9000u || n >= 0xD6000u; };
             const uint32_t rootBt = rd32(rdram, root + 0x8u) == 0u ? rd32(rdram, root + 0x14u) : 0u;
-            uint32_t busy = 0, nsrc = 0;
+            uint32_t busy[2] = {0u, 0u}, nsrc = 0; // vagas ocupadas no R1 e no R2
             for (uint32_t n = root, k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
-                if (own(n) && (rd32(rdram, n + 0x8u) & 0x10000u))
+                if (own(n))
                     for (uint32_t s : slots)
-                        if (rd32(rdram, n + 0x14u) == s) busy |= s;
-            const auto pick = [&](uint32_t same) -> uint32_t {
-                if (same) return busy & same ? 0u : same;
+                        if (rd32(rdram, n + 0x14u) == s)
+                            busy[0] |= rd32(rdram, n + 0x8u) & 0x10000u ? s : 0u, busy[1] |= rd32(rdram, n + 0x8u) & 0x20000u ? s : 0u;
+            const auto pick = [&](int m, uint32_t same) -> uint32_t {
+                if (same) return busy[m] & same ? 0u : same;
                 for (int last = 0; last < 2; ++last)
                     for (uint32_t s : slots)
-                        if (!(busy & s) && (s == rootBt) == (last == 1)) return s;
+                        if (!(busy[m] & s) && (s == rootBt) == (last == 1)) return s;
                 return 0u; };
             const auto taken = [&](uint32_t n) { for (uint32_t i = 0; i < nsrc; ++i) if (src[i] == n) return true; return false; };
-            for (int pass = 0; pass < 4; ++pass)
-                for (uint32_t n = root, k = 0; n && k < 300 && nsrc < 3; n = rd32(rdram, n + 0x24u), ++k)
+            // passos 0 e 4: "R2 + botão" (mesmo botão / qualquer) no R1; 1–3: R2, R1 e L1 sozinhos no R1; 5–7: os mesmos no R2
+            for (int pass = 0; pass < 8; ++pass)
+                for (uint32_t n = root, k = 0; n && k < 300 && nsrc < kMaxCopies; n = rd32(rdram, n + 0x24u), ++k)
                 {
                     const uint32_t f8 = rd32(rdram, n + 0x8u), b = rd32(rdram, n + 0x14u);
                     if (!own(n) || rd32(rdram, n + 0xCu) != 0u || taken(n)) continue;
+                    const uint32_t want = pass >= 1 && pass <= 3 ? alone[pass - 1] : pass >= 5 ? alone[pass - 5] : 0u;
                     const bool r2b = f8 == 0x20000u && (b == 0x80u || b == 0x10u || b == 0x20u);
-                    if (!(pass == 0 || pass == 3 ? r2b : f8 == 0u && b == (pass == 1 ? 0x2u : 0x8u))) continue;
-                    if (const uint32_t s = pick(pass == 0 ? b : 0u)) busy |= s, src[nsrc] = n, dst[nsrc++] = s;
+                    if (!(pass == 0 || pass == 4 ? r2b : f8 == 0u && b == want)) continue;
+                    const int m = pass >= 5 ? 1 : 0;
+                    if (const uint32_t s = pick(m, pass == 0 ? b : 0u))
+                        busy[m] |= s, src[nsrc] = n, dst[nsrc] = s, mod[nsrc++] = m ? 0x20000u : 0x10000u;
                 }
             sobra = false;
             for (uint32_t n = root, k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
                 if (own(n) && (rd32(rdram, n + 0x8u) & 0x20000u) && !taken(n)) sobra = true;
+            for (uint32_t i = 0; i < nsrc; ++i)
+                if (mod[i] == 0x20000u) sobra = true;
             return nsrc;
+        }
+        // Lutador sem golpes: a lista em pé, fora os enxertos (0xB9000–0xD6000), só tem o nó vazio (anim 0xFFFF).
+        bool onlyEmptyNodes(const uint8_t *rdram, uint32_t root)
+        {
+            for (uint32_t n = root, k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
+                if ((n < 0xB9000u || n >= 0xD6000u) && rd32(rdram, n) != 0xFFFFu) return false;
+            return true;
+        }
+        // Golpes básicos de um doador (lutadores sem golpes, hookFrame): cópias rasas, em base, dos nós sem condição da lista
+        // que começa em src (botões de face sem o X, com ou sem direção, +0x0C = 0), encadeadas e terminando em next; as
+        // sublistas (combos) continuam as do doador. Devolve quantas copiou (até max).
+        uint32_t copyBasicNodes(uint8_t *rdram, uint32_t src, uint32_t base, uint32_t next, uint32_t max)
+        {
+            uint32_t nb = 0;
+            for (uint32_t n = src, k = 0; n && n < PS2_RAM_SIZE && k < 400 && nb < max; n = rd32(rdram, n + 0x24u), ++k)
+            {
+                const uint32_t b = rd32(rdram, n + 0x14u);
+                if ((rd32(rdram, n + 0x8u) & ~0xF00u) || rd32(rdram, n + 0xCu) || !b || (b & ~0xB0u)) continue;
+                std::memcpy(rdram + base + nb++ * 0x38u, rdram + n, 0x38);
+            }
+            for (uint32_t i = 0; i < nb; ++i)
+                wr32(rdram, base + i * 0x38u + 0x24u, i + 1 < nb ? base + (i + 1) * 0x38u : next);
+            return nb;
         }
         // Agarrão que espera (lutadores com "R2 + botão" que sobrou): o agarrão no R2 descendo sairia antes do botão. Um passo
         // por quadro; devolve o botão do nó do agarrão (+0x14): 0xFFFF não casa; 0 casa sem botão (com gf = 0x20000, só com o
@@ -503,10 +536,10 @@ namespace mksm_rpg
         // Botões só do jogador (func_16C968(objeto, nó) põe na fila o nó que já casou e devolve 1): os nós enxertados em
         // 0xB9000–0xBA000 (item, agarrão, R1+botão) não valem para inimigos, e o L1 original da Mileena/Jade não vale
         // para o jogador (L1 livre; o golpe foi copiado para R1+bola). A lista de golpes é uma só por bloco.
-        // Negar (devolver 0) não faz o casador procurar outro nó: ele zera os botões apertados e ativa a sublista do nó negado.
+        // Negar (devolver 0) não faz o casador procurar outro nó: ele zera os botões apertados, volta a lista ativa e sai do quadro.
         PS2Runtime::RecompiledFunction g_origMatch;
         GrabWait g_grabWait[2] = {}; // agarrão que espera, por jogador (grabWaitStep)
-        uint32_t g_moved[2][3] = {}; // originais do R2 e do R1 sozinhos que ganharam cópia em R1 + botão (negados ao jogador)
+        uint32_t g_moved[2][kMaxCopies] = {}; // originais do R2, R1 e L1 sozinhos que ganharam cópia em R1/R2 + botão (negados ao jogador)
         float rdf(uint8_t *rdram, uint32_t a) { const uint32_t u = rd32(rdram, a); float f; std::memcpy(&f, &u, 4); return f; }
         void wrf(uint8_t *rdram, uint32_t a, float f) { uint32_t u; std::memcpy(&u, &f, 4); wr32(rdram, a, u); }
         // Jogar o item enxertado: o Liu Kang vira sozinho para o inimigo; a Mileena & cia. jogavam para onde estavam virados.
@@ -547,7 +580,7 @@ namespace mksm_rpg
         {
             const uint32_t obj = getRegU32(ctx, 4), node = getRegU32(ctx, 5);
             const bool player = isPlayerObj(obj);
-            const bool copia = (node >= 0xB9000u && node < 0xBD000u) || (node >= 0xD0000u && node < 0xD4000u); // tudo que enxertamos (item, agarrão, R1+botão) é só do jogador
+            const bool copia = (node >= 0xB9000u && node < 0xBD000u) || (node >= 0xD0000u && node < 0xD6000u); // tudo que enxertamos (item, agarrão, R1+botão, golpes do Kung Lao) é só do jogador
             const int32_t blk = player ? static_cast<int16_t>(rd32(rdram, obj + 0x1E0Cu) >> 16) : -1;
             const uint32_t bt = rd32(rdram, node + 0x14u);
             const uint32_t own = obj == 0x5E6B40u ? 0u : 1u;
@@ -559,12 +592,13 @@ namespace mksm_rpg
                 // Agarrão que espera: um golpe que sai com o R2 segurado (ou o próprio agarrão) gasta o R2 até ele subir.
                 if ((held & 0x2u) || node == 0xB9000u + own * 0x800u + 0x118u)
                     g_grabWait[own].used = true;
-                // R1 + botão: as cópias vêm logo depois da raiz; se a raiz é o mesmo botão sem R1 (o quadrado do Ermac chefe),
-                // ela casa antes. Com o R1 segurado, sai a cópia no lugar dela.
-                if (!copia && (held & 0x8u) && !(rd32(rdram, node + 0x8u) & 0x10000u) && blk >= 0 &&
+                // R1/R2 + botão: as cópias vêm logo depois da raiz; se a raiz é o mesmo botão sem R1/R2 (o quadrado do Ermac chefe),
+                // ela casa antes. Com o R1 (ou o R2) segurado, sai a cópia no lugar dela; a lista ativa continua a de antes.
+                const uint32_t mods = (held & 0x8u ? 0x10000u : 0u) | (held & 0x2u ? 0x20000u : 0u); // R1/R2 segurados, no formato do +0x08
+                if (!copia && mods && !(rd32(rdram, node + 0x8u) & 0x30000u) && blk >= 0 &&
                     node == rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(blk) * 0x6Cu))
                     for (uint32_t n = rd32(rdram, node + 0x24u), k = 0; n && k < 40; n = rd32(rdram, n + 0x24u), ++k)
-                        if (n >= 0xB9000u && n < 0xBA000u && (rd32(rdram, n + 0x8u) & 0x10000u) && rd32(rdram, n + 0x14u) == bt)
+                        if (n >= 0xB9000u && n < 0xBA000u && (rd32(rdram, n + 0x8u) & mods) && rd32(rdram, n + 0x14u) == bt)
                         {
                             ctx->r[5] = _mm_set_epi64x(0, n);
                             g_origMatch(rdram, ctx, runtime);
@@ -575,10 +609,10 @@ namespace mksm_rpg
             }
             // Jogador: o L1 sem condição (+0x08 = 0) da Mileena/Jade/Ermac chefe sai (foi copiado para R1+bola); no Ermac
             // também o R1 sozinho (copiado para R1+triângulo) e o R2 dele (copiado para R1+R2; o R2 vira agarrão); nos outros,
-            // os originais do R2 e do R1 sozinhos que ganharam cópia em R1 + botão (g_moved).
+            // os originais do R2, do R1 e do L1 sozinhos que ganharam cópia em R1/R2 + botão (g_moved).
             if (player ? !copia && rd32(rdram, node + 0x8u) == 0u &&
                              ((bt == 0x4u && (blk == 66 || blk == 67 || blk == 68)) || (blk == 68 && (bt == 0x8u || bt == 0x2u)) || (blk == 81 && bt == 0x2u) ||
-                              node == g_moved[j][0] || node == g_moved[j][1] || node == g_moved[j][2])
+                              std::find(std::begin(g_moved[j]), std::end(g_moved[j]), node) != std::end(g_moved[j]))
                        : copia)
             { setReturnU32(ctx, 0u); return; }
             g_origMatch(rdram, ctx, runtime);
@@ -679,7 +713,7 @@ namespace mksm_rpg
                 for (uint32_t j = 0; j < 2; ++j)
                 {
                     const int32_t block = static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16);
-                    g_moved[j][0] = g_moved[j][1] = g_moved[j][2] = 0u;
+                    std::fill(std::begin(g_moved[j]), std::end(g_moved[j]), 0u);
                     if (!objs[j] || block < 0 || block >= 256) continue;
                     // Ko-op com o mesmo lutador: a lista é uma só por bloco e já foi enxertada para o jogador 1; os nós servem aos dois.
                     if (j == 1 && objs[0] && block == static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16)) continue;
@@ -789,28 +823,35 @@ namespace mksm_rpg
                             wr32(rdram, pre + 0x24u, grab);
                         }
                     }
-                    // Especiais que o R2 escondia (pedido do usuário, 01/12): o R2 é o agarrão em todos. O golpe do R2 sozinho, o do R1
-                    // sozinho (o R1 sozinho fica livre) e os "R2 + botão" ganham cópia em R1 + quadrado, triângulo ou bola nas vagas que
-                    // o lutador não usa (planR1Copies), em head+0x548, logo depois do agarrão; o hookMatch nega ao jogador os originais
-                    // do R2 e do R1 sozinhos e, com o R1 segurado, troca a raiz do mesmo botão pela cópia (a sublista que fica é a da
-                    // raiz). Os quatro de antes (Mileena, Jade, Ermac chefe, Kintaro 81) têm as cópias deles.
-                    bool sobra = false; // "R2 + botão" sem vaga no R1: o agarrão espera (abaixo)
+                    // Especiais que o R2 escondia (pedido do usuário, 01/12): o R2 é o agarrão em todos e o L1 só finaliza chefe. O golpe
+                    // do R2 sozinho, o do R1 sozinho, o do L1 sozinho e os "R2 + botão" ganham cópia em R1 + quadrado, triângulo ou bola
+                    // nas vagas que o lutador não usa (sem vaga, os sozinhos vão para um R2 + botão livre; planR1Copies), em head+0x548,
+                    // logo depois do agarrão; o hookMatch nega ao jogador os originais dos sozinhos e, com o R1/R2 segurado, troca a raiz
+                    // do mesmo botão pela cópia. As cópias são refeitas se não baterem com o plano (save state de outra versão). Os
+                    // quatro de antes (Mileena, Jade, Ermac chefe, Kintaro 81) têm as cópias deles.
+                    bool sobra = false; // "R2 + botão" sem vaga no R1 (ou cópia no R2): o agarrão espera (abaixo)
                     const uint32_t grabNode = head + 0x118u;
                     if (fora && root && rd32(rdram, root + 0x24u) == head && block != 66 && block != 67 && block != 68 && block != 81)
                     {
-                        uint32_t src[3] = {}, dst[3] = {};
-                        const uint32_t nsrc = planR1Copies(rdram, root, src, dst, sobra);
-                        const uint32_t cp = head + 0x548u, after = rd32(rdram, pre + 0x24u) == grabNode ? grabNode : pre;
-                        if (nsrc && rd32(rdram, after + 0x24u) != cp)
+                        uint32_t src[kMaxCopies] = {}, dst[kMaxCopies] = {}, mod[kMaxCopies] = {};
+                        const uint32_t nsrc = planR1Copies(rdram, root, src, dst, mod, sobra);
+                        const uint32_t cp = head + 0x548u, cpEnd = cp + kMaxCopies * 0x38u, after = rd32(rdram, pre + 0x24u) == grabNode ? grabNode : pre;
+                        bool igual = rd32(rdram, after + 0x24u) == cp || !nsrc; // as cópias ligadas batem com o plano?
+                        for (uint32_t i = 0; i < nsrc && igual; ++i)
+                            igual = rd32(rdram, cp + i * 0x38u) == rd32(rdram, src[i]) && rd32(rdram, cp + i * 0x38u + 0x8u) == mod[i] &&
+                                    rd32(rdram, cp + i * 0x38u + 0x14u) == dst[i];
+                        if (!igual || (!nsrc && rd32(rdram, after + 0x24u) == cp))
                         {
+                            uint32_t next = rd32(rdram, after + 0x24u);
+                            for (int k = 0; next >= cp && next < cpEnd && k < 8; ++k) next = rd32(rdram, next + 0x24u); // pula as cópias antigas
                             for (uint32_t i = 0; i < nsrc; ++i)
                             {
                                 const uint32_t at = cp + i * 0x38u;
                                 std::memcpy(rdram + at, rdram + src[i], 0x38);
-                                wr32(rdram, at + 0x8u, 0x10000u); wr32(rdram, at + 0x14u, dst[i]);
-                                wr32(rdram, at + 0x24u, i + 1 < nsrc ? at + 0x38u : rd32(rdram, after + 0x24u));
+                                wr32(rdram, at + 0x8u, mod[i]); wr32(rdram, at + 0x14u, dst[i]);
+                                wr32(rdram, at + 0x24u, i + 1 < nsrc ? at + 0x38u : next);
                             }
-                            wr32(rdram, after + 0x24u, cp);
+                            wr32(rdram, after + 0x24u, nsrc ? cp : next);
                         }
                         for (uint32_t i = 0; i < nsrc; ++i)
                             if (rd32(rdram, src[i] + 0x8u) == 0u) g_moved[j][i] = src[i];
@@ -829,6 +870,31 @@ namespace mksm_rpg
                             w = {};
                         if (rd32(rdram, grabNode + 0x14u) != gb) wr32(rdram, grabNode + 0x14u, gb);
                         if (rd32(rdram, grabNode + 0x8u) != gf) wr32(rdram, grabNode + 0x8u, gf);
+                    }
+                    // Lutadores sem golpes (a lista em pé é só o nó vazio, anim 0xFFFF: Noob Saibot, Smoke, Raiden, Kabal, Sonya,
+                    // Shang Tsung 63, Ermac 85, os dois monges, 5, 6 e 23): quadrado, triângulo e bola do Kung Lao, carregado na
+                    // reserva. Cópias rasas dos nós da lista em pé dele sem condição (botões de face sem o X; hoje são três), em
+                    // 0xD4000 + j*0x400, logo depois do agarrão; os combos (sublistas) continuam os dele. Saem se a lista dele mudar
+                    // ou a animação da raiz dela sair da memória.
+                    if (fora && root && rd32(rdram, root + 0x24u) == head)
+                    {
+                        const uint32_t base = 0xD4000u + j * 0x400u, end = base + 0x400u, kl = rd32(rdram, 0x5CCF88u + 0x6Cu);
+                        const uint32_t after = rd32(rdram, pre + 0x24u) == grabNode ? grabNode : pre;
+                        const auto resto = [&]() { uint32_t n = base; for (int k = 0; n >= base && n < end && k < 20; ++k) n = rd32(rdram, n + 0x24u); return n; };
+                        const uint32_t cntK = rd32(rdram, 0x6B3000u), tabK = rd32(rdram, 0x6B3008u);
+                        const uint32_t a0 = kl && kl < PS2_RAM_SIZE ? rd32(rdram, kl) & 0xFFFFu : 0u;
+                        const uint32_t rec = a0 && a0 < cntK && tabK ? rd32(rdram, tabK + a0 * 4u) : 0u;
+                        const bool ok = onlyEmptyNodes(rdram, root) && rec && rec < PS2_RAM_SIZE, ligado = rd32(rdram, after + 0x24u) == base;
+                        static uint32_t feito[2] = {}; // raiz da lista do Kung Lao usada nas cópias
+                        if (ok && (!ligado || feito[j] != kl))
+                        {
+                            const uint32_t next = ligado ? resto() : rd32(rdram, after + 0x24u);
+                            const uint32_t nb = copyBasicNodes(rdram, kl, base, next, 18);
+                            wr32(rdram, after + 0x24u, nb ? base : next);
+                            feito[j] = nb ? kl : 0u;
+                        }
+                        else if (!ok && ligado)
+                            wr32(rdram, after + 0x24u, resto()), feito[j] = 0u;
                     }
                     // Agarrão correndo (Kung Lao, como no Versus): fora do Versus a lista de correr (+0x38) era a própria lista parada
                     // ("Golpe correndo", acima) e, correndo, o R2 saía como o agarrão parado. Agora ela começa pelo agarrão correndo do
@@ -913,19 +979,24 @@ namespace mksm_rpg
                         for (uint32_t p = 0, n = root, k = 0; n && k < 200; p = n, n = rd32(rdram, n + 0x24u), ++k)
                         {
                             const uint32_t bt = rd32(rdram, n + 0x14u);
-                            if (bt == 0x4u && !l1) l1 = n;
+                            // as origens são nós próprios: o L1 de finalizar (0x29, enxertado) vem antes do L1 delas (de 01/12 a 02/12 o
+                            // R1+bola copiava a 0x29); as cópias (bola, triângulo) ainda contam para achar o nó de antes
+                            const bool enx = n >= 0xB9000u && n < 0xD6000u;
+                            if (bt == 0x4u && !l1 && !enx) l1 = n;
                             else if (bt == 0x20u && !prevCirc) prevCirc = p;
-                            else if (bt == 0x30u && !src) src = n;
-                            else if (bt == 0x90u && !alt) alt = n; // a Jade não tem triângulo+bola: usa o nó do quadrado+triângulo com outra animação
-                            else if (bt == 0x8u && !r1) r1 = n;
+                            else if (bt == 0x30u && !src && !enx) src = n;
+                            else if (bt == 0x90u && !alt && !enx) alt = n; // a Jade não tem triângulo+bola: usa o nó do quadrado+triângulo com outra animação
+                            else if (bt == 0x8u && !r1 && !enx) r1 = n;
                             else if (bt == 0x10u && !prevTri) prevTri = p; // os R1+botão vêm antes do botão sozinho, como no Versus
                         }
-                        if (l1 && prevCirc && rd32(rdram, prevCirc + 0x24u) != head + 0x4D8u) // cópia do golpe do L1 em R1+bola, antes da bola sozinha (o original fica; hookMatch o nega ao jogador)
+                        const uint32_t c = head + 0x4D8u;
+                        const bool cLigada = prevCirc && rd32(rdram, prevCirc + 0x24u) == c;
+                        if (l1 && prevCirc && (!cLigada || rd32(rdram, c) != rd32(rdram, l1))) // cópia do golpe do L1 em R1+bola, antes da bola sozinha (o original fica; hookMatch o nega ao jogador); refeita se não bate com o L1
                         {
-                            const uint32_t c = head + 0x4D8u;
+                            const uint32_t next = cLigada ? rd32(rdram, c + 0x24u) : rd32(rdram, prevCirc + 0x24u);
                             std::memcpy(rdram + c, rdram + l1, 0x38);
                             wr32(rdram, c + 0x14u, 0x20u); wr32(rdram, c + 0x8u, rd32(rdram, l1 + 0x8u) | 0x10000u);
-                            wr32(rdram, c + 0x24u, rd32(rdram, prevCirc + 0x24u)); wr32(rdram, prevCirc + 0x24u, c);
+                            wr32(rdram, c + 0x24u, next); wr32(rdram, prevCirc + 0x24u, c);
                         }
                         if (block == 68) src = r1;
                         else if (!src) src = alt;
@@ -1460,10 +1531,42 @@ namespace mksm_rpg
                 const uint32_t at = 0x100u + i * 0x38u;
                 wr32(ram.data(), at + 0x8u, nodes[i][0]), wr32(ram.data(), at + 0x14u, nodes[i][1]), wr32(ram.data(), at + 0x24u, i < 4 ? at + 0x38u : 0u);
             }
-            uint32_t src[3] = {}, dst[3] = {};
+            uint32_t src[kMaxCopies] = {}, dst[kMaxCopies] = {}, mod[kMaxCopies] = {};
             bool sobra = false;
-            if (planR1Copies(ram.data(), 0x100u, src, dst, sobra) != 2u || src[0] != 0x1E0u || dst[0] != 0x20u ||
-                src[1] != 0x1A8u || dst[1] != 0x80u || !sobra)
+            if (planR1Copies(ram.data(), 0x100u, src, dst, mod, sobra) != 2u || src[0] != 0x1E0u || dst[0] != 0x20u || mod[0] != 0x10000u ||
+                src[1] != 0x1A8u || dst[1] != 0x80u || mod[1] != 0x10000u || !sobra)
+                return false;
+            // como o Sub-Zero Boss: R1 + quadrado, triângulo e bola ocupados, R2 + quadrado e triângulo próprios; o L1 sozinho vai
+            // para R2 + bola
+            const uint32_t sz[6][2] = {{0x10000u, 0x80u}, {0x10000u, 0x10u}, {0x10000u, 0x20u}, {0x20000u, 0x80u}, {0x20000u, 0x10u}, {0u, 0x4u}};
+            for (uint32_t i = 0; i < 6; ++i)
+            {
+                const uint32_t at = 0x100u + i * 0x38u;
+                wr32(ram.data(), at + 0x8u, sz[i][0]), wr32(ram.data(), at + 0x14u, sz[i][1]), wr32(ram.data(), at + 0x24u, i < 5 ? at + 0x38u : 0u);
+            }
+            if (planR1Copies(ram.data(), 0x100u, src, dst, mod, sobra) != 1u || src[0] != 0x218u || dst[0] != 0x20u || mod[0] != 0x20000u || !sobra)
+                return false;
+        }
+        { // golpes emprestados: só os nós sem condição de botões de face (sem o X) viram cópia, encadeados até next; e "sem
+          // golpes" = só o nó vazio fora dos enxertos (0xB9000–0xD6000)
+            std::vector<uint8_t> ram(0xD7000, 0);
+            const uint32_t nodes[5][4] = {{0x1A7u, 0u, 0u, 0x80u}, {0x1D0u, 0x10010000u, 0u, 0x80u}, {0x193u, 0x100u, 0u, 0x10u},
+                                          {0x29u, 0u, 0x2000u, 0x4u}, {0x40u, 0u, 0u, 0x40u}};
+            for (uint32_t i = 0; i < 5; ++i)
+            {
+                const uint32_t at = 0x100u + i * 0x38u;
+                wr32(ram.data(), at, nodes[i][0]), wr32(ram.data(), at + 0x8u, nodes[i][1]), wr32(ram.data(), at + 0xCu, nodes[i][2]);
+                wr32(ram.data(), at + 0x14u, nodes[i][3]), wr32(ram.data(), at + 0x20u, 0x700u + i), wr32(ram.data(), at + 0x24u, i < 4 ? at + 0x38u : 0u);
+            }
+            if (copyBasicNodes(ram.data(), 0x100u, 0xD4000u, 0x7F0u, 18) != 2u || rd32(ram.data(), 0xD4000u) != 0x1A7u ||
+                rd32(ram.data(), 0xD4024u) != 0xD4038u || rd32(ram.data(), 0xD4038u) != 0x193u || rd32(ram.data(), 0xD4058u) != 0x702u ||
+                rd32(ram.data(), 0xD405Cu) != 0x7F0u)
+                return false;
+            wr32(ram.data(), 0x400u, 0xFFFFu), wr32(ram.data(), 0x424u, 0xB9000u), wr32(ram.data(), 0xB9024u, 0xD4000u), wr32(ram.data(), 0xD405Cu, 0u);
+            if (!onlyEmptyNodes(ram.data(), 0x400u))
+                return false;
+            wr32(ram.data(), 0xD405Cu, 0x100u); // depois dos enxertos, um nó próprio com golpe
+            if (onlyEmptyNodes(ram.data(), 0x400u))
                 return false;
         }
         { // agarrão que espera: toque curto sai ao soltar; segurado sai no quadro kGrabHold; golpe no meio (used) cancela
