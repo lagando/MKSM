@@ -21,7 +21,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 ## 2. Logo depois
 
 - [ ] **L1 Estátuas da moeda** (`PLANO_PERSONAGENS.md`): save do usuário no lugar; comparar o golpe de bola que quebra (Versus) com o que não quebra.
-- [ ] **L2 Agarrão correndo e chefes fora do agarrão** (`PLANO_PERSONAGENS.md`).
+- [ ] **L2 Agarrão correndo e chefes fora do agarrão** (`PLANO_PERSONAGENS.md`). **01/12:** agarrão correndo feito no código (agarrão correndo do Kung Lao, `0x1CD`); falta o teste do usuário. Chefes fora do agarrão: não feito.
 - [ ] **L3 Lutadores sem golpes** (Noob Saibot, Smoke, Raiden, Kabal, Sonya…): as tentativas de golpes emprestados de 25/11 falharam (pacote sem a lista; trocar o bloco quebra o modelo). Próxima ideia: enxertar nós com as animações do doador, como no agarrão, em vez de trocar o pacote.
 - [ ] **L4 Textura parada e escurecimento** (`PLANO_CORRECOES.md` fases 4 e 5): precisam da descrição e de um save state do usuário.
 - [ ] **L5 Balanceamento do RPG** (`PLANO_RPG.md` D3): o usuário joga um RPG do começo e ajusta pelas chaves `RPG_*`.

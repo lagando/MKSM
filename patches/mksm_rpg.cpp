@@ -480,7 +480,7 @@ namespace mksm_rpg
         {
             const uint32_t obj = getRegU32(ctx, 4), node = getRegU32(ctx, 5);
             const bool player = isPlayerObj(obj);
-            const bool copia = node >= 0xB9000u && node < 0xBD000u; // tudo que enxertamos (item, agarrão, R1+botão) é só do jogador
+            const bool copia = (node >= 0xB9000u && node < 0xBD000u) || (node >= 0xD0000u && node < 0xD4000u); // tudo que enxertamos (item, agarrão, R1+botão) é só do jogador
             const int32_t blk = player ? static_cast<int16_t>(rd32(rdram, obj + 0x1E0Cu) >> 16) : -1;
             const uint32_t bt = rd32(rdram, node + 0x14u);
             if (blk == 68 && bt == 0x80u && !(rd32(rdram, node + 0x8u) & 0x10000u))
@@ -705,6 +705,40 @@ namespace mksm_rpg
                             }
                             wr32(rdram, pre + 0x24u, grab);
                         }
+                    }
+                    // Agarrão correndo (Kung Lao, como no Versus): fora do Versus a lista de correr (+0x38) era a própria lista parada
+                    // ("Golpe correndo", acima) e, correndo, o R2 saía como o agarrão parado. Agora ela começa pelo agarrão correndo do
+                    // Kung Lao (nó 0x1CD em 0xD0000 + j*0x2000, com os 14 arremessos das mesmas chaves do parado; o último em par,
+                    // 0x1CE → 0x1CF; campos +0x04/+0x10/+0x1C como na lista do Kung Lao) e continua na lista parada. Os 5 nós 0x1EC com
+                    // +0x08 = 0x80010000 da lista de correr dele são uma variante condicional que existe também na parada: ficam de fora.
+                    // Kintaro 81: a tentativa é a do golpe de segurar dele (0x7BA), como no agarrão parado.
+                    if (foraVersus && root)
+                    {
+                        const uint32_t run = 0xD0000u + j * 0x2000u, runThrows = run + 0x38u, cntR = rd32(rdram, 0x6B3000u), tabR = rd32(rdram, 0x6B3008u);
+                        const auto carregada = [&](uint32_t a) { const uint32_t rec = a < cntR && tabR ? rd32(rdram, tabR + a * 4u) : 0u; return rec && rec < PS2_RAM_SIZE; };
+                        const uint32_t tentativa = block == 81 ? 0x7BAu : 0x1CDu;
+                        if (carregada(0x1CDu) && carregada(0x1CEu))
+                        {
+                            if (rd32(rdram, entry + 0x38u) != run || rd32(rdram, run) != tentativa)
+                            {
+                                static const uint32_t keysR[14] = {0x179a, 0x17b3, 0x17b6, 0x17b7, 0x17bc, 0x17c5, 0x17c6, 0x17c7, 0x17ca, 0x17cb, 0x17d1, 0x17d2, 0x17d8, 0x18ae};
+                                std::memset(rdram + run, 0, 0x38u * 15u);
+                                wr32(rdram, run, tentativa); wr32(rdram, run + 0x10u, 0x141388u); wr32(rdram, run + 0x14u, 2u);
+                                wr32(rdram, run + 0x1Cu, 0x40u); wr32(rdram, run + 0x20u, runThrows);
+                                for (uint32_t i = 0; i < 14; ++i)
+                                {
+                                    const uint32_t at = runThrows + 0x38u * i;
+                                    wr32(rdram, at, 0x01000000u | (i == 13 ? 0x1CEu : 0x23u));
+                                    wr32(rdram, at + 0x4u, 0x1501u); wr32(rdram, at + 0x10u, 0x640016u); wr32(rdram, at + 0x1Cu, 0x0DBF0040u);
+                                    wr32(rdram, at + 0x24u, i == 13 ? 0u : at + 0x38u); wr32(rdram, at + 0x28u, 1u); wr32(rdram, at + 0x2Cu, keysR[i]);
+                                }
+                                wr32(rdram, entry + 0x38u, run);
+                            }
+                            if (rd32(rdram, run + 0x24u) != root)
+                                wr32(rdram, run + 0x24u, root);
+                        }
+                        else if (rd32(rdram, entry + 0x38u) == run)
+                            wr32(rdram, entry + 0x38u, root); // Kung Lao saiu da memória: volta a lista parada
                     }
                     // Finalizar o chefe tonto com L1, como no Versus: nó L1 (anim 0x29) com a sublista do Kung Lao (lido de um save:
                     // 23 entradas por tipo de inimigo e a última, chave 0x18AC = alvo pronto para morrer, com a finalização 0x1EF dele).
