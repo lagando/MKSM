@@ -33,6 +33,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 
 - **Modo RPG opcional:** o XP dá níveis e cada nível dá um ponto de atributo (Força, Defesa, Vida, Roubo de vida, Regeneração, Sabedoria). No Ko-op, cada jogador tem o próprio nível. O nível e a barra de XP aparecem no HUD, no estilo do jogo. [Detalhes](#modo-rpg-opcional).
 - **67 lutadores na história e no Ko-op:** além dos monges e do Versus, Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, as versões Boss do Versus, inimigos da história e personagens cortados. Escolha com L2/R2 na tela de dificuldade de um jogo novo. [Detalhes](#outros-lutadores).
+- **Chefes e outros lutadores jogam como os do Versus:** R2 pega cabeça, espada e outros itens e faz o agarrão, L1 finaliza o chefe tonto, os golpes do R2/L1 foram para R1+botão e a defesa do Kintaro conta como defesa (os tutoriais passam). O agarrão e a finalização no L1 vêm do Kung Lao, carregado escondido quando ele não está na partida.
 - **Todos os lutadores do Versus liberados**, e Sub-Zero e Scorpion já na seleção da história.
 - **Ko-op com dois controles:** cada jogador remapeia os próprios botões (R3 no próprio controle), e o direcional para cima do controle 2 liga a defesa contínua.
 - **Gráfico de PC:** resolução interna até 4x, tela 16:9, FXAA, tela cheia e um menu com predefinições para PC fraco.
@@ -56,7 +57,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Som na gameplay | ✅ 48 kHz sem distorção; eco (reverb) do SPU2 aproximado (`PS2X_REVERB`) |
 | Som dos filmes | ✅ Tocado direto dos arquivos `.SFD` (sem chiado) |
 | Kung Lao como parceiro | ✅ Aparece (era invisível) |
-| Resto das fases testadas do início ao fim | 🟡 as 6 primeiras, até Reptile's Lair, 100%; as demais ainda não (ver [Testes das fases](#testes-das-fases)) |
+| Resto das fases testadas do início ao fim | 🟡 as 20 primeiras, até Scorpion's Lair, 100%; The Foundry 20%; as demais ainda não (ver [Testes das fases](#testes-das-fases)) |
 | Build para Windows | 🟡 Compila no próprio Windows com o kit do zip (`Instalar.bat`) ou a partir do Linux (`scripts/build_windows.sh`); já jogado num Windows de verdade, com pequenos engasgos (plano N22 no [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md)); abre também sem Vulkan (desenho pela CPU) |
 | Chão, paredes e raios de luz no Goro's Lair | ✅ Como no original (o VIF agora anda na frente da VU1: o jogo manda as cores de cada lote logo depois de começá-lo) |
 | Liu Kang girando parado (uma instrução MMI do R5900 lia o registrador errado) | ✅ Corrigido |
@@ -74,7 +75,7 @@ Estado detalhado: [`ESTADO.md`](ESTADO.md). Plano de desempenho com medições: 
 
 ## Testes das fases
 
-Quanto de cada fase já foi jogado do início ao fim na recompilação (situação em 19/11/2026). Legenda: ✅ 100% testada, 🟡 testada em parte, ⬜ 0% ainda não testada.
+Quanto de cada fase já foi jogado do início ao fim na recompilação (situação em 01/12/2026). Legenda: ✅ 100% testada, 🟡 testada em parte, ⬜ 0% ainda não testada.
 
 Ordem completa da campanha, com o menu inicial antes dela:
 
@@ -82,26 +83,26 @@ Ordem completa da campanha, com o menu inicial antes dela:
 |---|---|---|
 | — | Menu inicial — seleção de personagem e telas de save | ✅ 100% |
 | 1 | Goro's Lair — Covil de Goro | ✅ 100% |
-| 2 | Wu Shi Academy — Academia Shaolin | ✅ 100% (bug conhecido: em algumas lutas o HUD mostra só o texto) |
+| 2 | Wu Shi Academy — Academia Shaolin | ✅ 100% |
 | 3 | The Portal — Portal entre os reinos (área central) | ✅ 100% |
 | 4 | Evil Monastery — Monastério do Mal | ✅ 100% (bug conhecido: alguns vídeos com o som todo errado) |
 | 5 | Living Forest — Floresta Viva | ✅ 100% |
 | 6 | Reptile's Lair — Covil de Reptile | ✅ 100% |
-| 7 | The Portal — Retorno ao portal central | ⬜ 0% |
-| 8 | Soul Tombs — Tumbas das Almas | ⬜ 0% |
-| 9 | The Iron Maiden Room — Sala da Donzela de Ferro | ⬜ 0% |
-| 10 | The Spiked Ceiling Room — Sala do teto de espinhos | ⬜ 0% |
-| 11 | The Flaming Floor — Sala do chão em chamas | ⬜ 0% |
-| 12 | The Spinning Fan Room — Sala do ventilador giratório | ⬜ 0% |
-| 13 | The Soul Collector Room — Sala do coletor de almas | ⬜ 0% |
-| 14 | Wastelands — Terras Desoladas | ⬜ 0% |
-| 15 | Sub-Zero's Boat — Embarcação de Sub-Zero | ⬜ 0% |
-| 16 | Goro's Arena — Arena do confronto com Goro | ⬜ 0% |
-| 17 | The Portal — Retorno ao portal | ⬜ 0% |
-| 18 | The Dead Pool — Poço da Morte | ⬜ 0% |
-| 19 | Netherrealm — Submundo | ⬜ 0% |
-| 20 | Scorpion's Lair — Covil de Scorpion | ⬜ 0% |
-| 21 | The Foundry — Fundição | ⬜ 0% |
+| 7 | The Portal — Retorno ao portal central | ✅ 100% |
+| 8 | Soul Tombs — Tumbas das Almas | ✅ 100% |
+| 9 | The Iron Maiden Room — Sala da Donzela de Ferro | ✅ 100% |
+| 10 | The Spiked Ceiling Room — Sala do teto de espinhos | ✅ 100% |
+| 11 | The Flaming Floor — Sala do chão em chamas | ✅ 100% |
+| 12 | The Spinning Fan Room — Sala do ventilador giratório | ✅ 100% |
+| 13 | The Soul Collector Room — Sala do coletor de almas | ✅ 100% |
+| 14 | Wastelands — Terras Desoladas | ✅ 100% |
+| 15 | Sub-Zero's Boat — Embarcação de Sub-Zero | ✅ 100% |
+| 16 | Goro's Arena — Arena do confronto com Goro | ✅ 100% |
+| 17 | The Portal — Retorno ao portal | ✅ 100% |
+| 18 | The Dead Pool — Poço da Morte | ✅ 100% |
+| 19 | Netherrealm — Submundo | ✅ 100% |
+| 20 | Scorpion's Lair — Covil de Scorpion | ✅ 100% |
+| 21 | The Foundry — Fundição | 🟡 20% |
 | 22 | The Prison — Prisão onde estão Kitana e Johnny Cage | ⬜ 0% |
 | 23 | Kano's Secret Room — Sala do confronto secreto com Kano | ⬜ 0% |
 | 24 | Shao Kahn's Arena — Arena dos chefes finais | ⬜ 0% |

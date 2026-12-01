@@ -33,6 +33,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 
 - **Optional RPG mode:** XP gives levels and each level gives an attribute point (Strength, Defense, Health, Life steal, Regeneration, Wisdom). In Ko-op each player has their own level. The level and an XP bar show on the HUD, in the game's style. [Details](#rpg-mode-optional).
 - **67 fighters in the story and Ko-op:** besides the monks and the Versus roster, Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, the Boss versions of the Versus fighters, story enemies and cut characters. Pick one with L2/R2 on the difficulty screen of a new game. [Details](#other-fighters).
+- **Bosses and other fighters play like the Versus ones:** R2 picks up heads, swords and other items and does the grab, L1 finishes a dizzy boss, R2/L1 moves moved to R1+button, and Kintaro's block counts as a block (tutorials pass). The grab and the L1 finisher borrow Kung Lao, loaded in the background when he is not in the game.
 - **Every Versus fighter unlocked**, and Sub-Zero and Scorpion already in the story select.
 - **Ko-op with two controllers:** each player remaps their own buttons (R3 on their own controller), and up on controller 2's D-pad toggles a held block.
 - **PC graphics:** internal resolution up to 4x, 16:9, FXAA, fullscreen and a menu with presets for weak PCs.
@@ -56,7 +57,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Gameplay sound | ✅ 48 kHz without warble; SPU2 reverb approximated (`PS2X_REVERB`) |
 | Movie sound | ✅ Played straight from the `.SFD` files (no hiss) |
 | Kung Lao as partner | ✅ Visible (used to be invisible) |
-| Every other stage tested start to finish | 🟡 the first 6, up to Reptile's Lair, 100%; the rest not yet (see [Stage testing](#stage-testing)) |
+| Every other stage tested start to finish | 🟡 the first 20, up to Scorpion's Lair, 100%; The Foundry 20%; the rest not yet (see [Stage testing](#stage-testing)) |
 | Windows build | 🟡 Builds on Windows itself with the zip's kit (`Instalar.bat`) or from Linux (`scripts/build_windows.sh`); already played on real Windows, with small stutters (plan N22 in [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md)); also opens without Vulkan (CPU drawing) |
 | Floors, walls and light rays in Goro's Lair | ✅ As in the original (the VIF now runs ahead of VU1: the game sends each batch's colors right after starting it) |
 | Liu Kang spinning while standing (an R5900 MMI instruction read the wrong register) | ✅ Fixed |
@@ -74,7 +75,7 @@ Detailed state: [`ESTADO.md`](ESTADO.md). Performance plan with measurements: [`
 
 ## Stage testing
 
-How much of each stage has been played start to finish in the recompilation (as of 2026-11-19). Legend: ✅ 100% tested, 🟡 partially tested, ⬜ 0% not tested yet.
+How much of each stage has been played start to finish in the recompilation (as of 2026-12-01). Legend: ✅ 100% tested, 🟡 partially tested, ⬜ 0% not tested yet.
 
 Full campaign order, with the main menu before it:
 
@@ -82,26 +83,26 @@ Full campaign order, with the main menu before it:
 |---|---|---|
 | — | Main menu — character select and save screens | ✅ 100% |
 | 1 | Goro's Lair | ✅ 100% |
-| 2 | Wu Shi Academy | ✅ 100% (known bug: in some fights the HUD shows only the text) |
+| 2 | Wu Shi Academy | ✅ 100% |
 | 3 | The Portal — portal between the realms (central area) | ✅ 100% |
 | 4 | Evil Monastery | ✅ 100% (known bug: some movies have completely broken sound) |
 | 5 | Living Forest | ✅ 100% |
 | 6 | Reptile's Lair | ✅ 100% |
-| 7 | The Portal — back to the central portal | ⬜ 0% |
-| 8 | Soul Tombs | ⬜ 0% |
-| 9 | The Iron Maiden Room | ⬜ 0% |
-| 10 | The Spiked Ceiling Room | ⬜ 0% |
-| 11 | The Flaming Floor | ⬜ 0% |
-| 12 | The Spinning Fan Room | ⬜ 0% |
-| 13 | The Soul Collector Room | ⬜ 0% |
-| 14 | Wastelands | ⬜ 0% |
-| 15 | Sub-Zero's Boat | ⬜ 0% |
-| 16 | Goro's Arena — the fight with Goro | ⬜ 0% |
-| 17 | The Portal — back to the portal | ⬜ 0% |
-| 18 | The Dead Pool | ⬜ 0% |
-| 19 | Netherrealm | ⬜ 0% |
-| 20 | Scorpion's Lair | ⬜ 0% |
-| 21 | The Foundry | ⬜ 0% |
+| 7 | The Portal — back to the central portal | ✅ 100% |
+| 8 | Soul Tombs | ✅ 100% |
+| 9 | The Iron Maiden Room | ✅ 100% |
+| 10 | The Spiked Ceiling Room | ✅ 100% |
+| 11 | The Flaming Floor | ✅ 100% |
+| 12 | The Spinning Fan Room | ✅ 100% |
+| 13 | The Soul Collector Room | ✅ 100% |
+| 14 | Wastelands | ✅ 100% |
+| 15 | Sub-Zero's Boat | ✅ 100% |
+| 16 | Goro's Arena — the fight with Goro | ✅ 100% |
+| 17 | The Portal — back to the portal | ✅ 100% |
+| 18 | The Dead Pool | ✅ 100% |
+| 19 | Netherrealm | ✅ 100% |
+| 20 | Scorpion's Lair | ✅ 100% |
+| 21 | The Foundry | 🟡 20% |
 | 22 | The Prison — where Kitana and Johnny Cage are held | ⬜ 0% |
 | 23 | Kano's Secret Room — the secret fight with Kano | ⬜ 0% |
 | 24 | Shao Kahn's Arena — final bosses' arena | ⬜ 0% |
