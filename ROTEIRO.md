@@ -1,0 +1,51 @@
+# Roteiro geral: o que falta e em que ordem (01/12/2026)
+
+Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa ficam no plano citado; aqui fica **a ordem** e o que cada frente precisa para andar. Formato das tarefas, como nos outros planos: o que fazer, como verificar, quando está pronta. Ao terminar, marque `[x]` aqui e no plano de origem.
+
+**Pronto de verdade** (critério do usuário, `PLANO_DESEMPENHO.md` §9, mais o que veio depois):
+1. a história inteira, do começo ao Ending, sem travar, com os 4 monges e os 4 do Versus;
+2. os outros lutadores zeram ao menos no Ko-op com um dos 8, e os chefes também sozinhos;
+3. 60 quadros/s estáveis na máquina do usuário (i7-7700HQ + GTX 1050), no Linux e no Windows;
+4. RPG balanceado pelo usuário;
+5. instalação do zero pelos zips do release, sem internet, nos dois sistemas.
+
+## 1. Agora (próxima versão, 1.5)
+
+- [ ] **R1 Agarrão no Ko-op sem o Kung Lao jogando** (`PLANO_JOGADOR3.md`, J0–J4). O que se sabe (01/12): com o Kung Lao só na reserva, a tentativa `0x1C2` toca mas o arremesso `0x1C6` não começa. Diferença achada entre o Kung Lao de jogador 2 e o da reserva: a vaga `0x6FB148 + índice×8` (registro da primeira animação do lutador, raiz da lista) fica com o primeiro valor zerado no índice 2 (`hookRegAnims` devolve a vaga depois do registro). Preencher a vaga (`0x21E9794`, registro da `0x177` do Kung Lao na reserva) fez a tentativa durar mais, mas o arremesso ainda não começou. Próximo: J0 com um save do Kintaro 81 + Kung Lao jogador 2 encostado num inimigo comum (o jogo novo automático chega só à cena do Raiden, sem inimigos).
+  - *Pronto quando:* o usuário agarra com o Kintaro no Ko-op de dois Kintaros e na Mileena + Jade.
+- [ ] **R2 Shao Kahn no portão do arremesso** (README): conferir se o agarrão emprestado já passa o portão (no single o Kung Lao é jogador 2 de verdade). Save state no portão.
+- [ ] **R3 Força do arremesso do item** (`PLANO_PERSONAGENS.md`, "Força do arremesso"): achar a física de verdade da cabeça (o objeto em `+0x40`/`+0x60` é só a cópia de desenho). Ponto de partida: `0xCA341C` e `0x77F6B0`/`0x77F6C0` apontam para o objeto; comparar com o Liu Kang (`savestateluikangjogandocabecaeminimigo.bin`) logo depois de soltar.
+- [ ] **R4 The Foundry até o Ending** (usuário joga; `PLANO_DESEMPENHO.md` N14). A cada defeito: F9 (cena), F10 (captura) e F5 (save state), com o nome do arquivo na issue.
+- [ ] **R5 Testes pendentes do usuário:** L1 de finalizar chefe; mira do item no Shao Kahn; R2 e R1+R2 do Kintaro 81; Mileena e Jade com o agarrão.
+
+## 2. Logo depois
+
+- [ ] **L1 Estátuas da moeda** (`PLANO_PERSONAGENS.md`): save do usuário no lugar; comparar o golpe de bola que quebra (Versus) com o que não quebra.
+- [ ] **L2 Agarrão correndo e chefes fora do agarrão** (`PLANO_PERSONAGENS.md`).
+- [ ] **L3 Lutadores sem golpes** (Noob Saibot, Smoke, Raiden, Kabal, Sonya…): as tentativas de golpes emprestados de 25/11 falharam (pacote sem a lista; trocar o bloco quebra o modelo). Próxima ideia: enxertar nós com as animações do doador, como no agarrão, em vez de trocar o pacote.
+- [ ] **L4 Textura parada e escurecimento** (`PLANO_CORRECOES.md` fases 4 e 5): precisam da descrição e de um save state do usuário.
+- [ ] **L5 Balanceamento do RPG** (`PLANO_RPG.md` D3): o usuário joga um RPG do começo e ajusta pelas chaves `RPG_*`.
+
+## 3. Desempenho
+
+- [ ] **D1 Luta contra o Sub-Zero** (`PLANO_CORRECOES.md` §6, ~35–45 quadros/s): blocos maiores no JIT da VU1 (6.2) e a decodificação do GS (6.3). Medir com `capturas/savestates/luta_subzero.bin` e `PS2X_PERF=1`.
+- [ ] **D2 Windows** (`PLANO_DESEMPENHO.md` N22): engasgos com muitos inimigos (~40 quadros/s); medida com o `Jogar-medindo.bat` do usuário.
+- [ ] **D3 PGO do Windows a cada versão:** o perfil do zip é de 20/11 (funciona, mas não otimiza o que mudou). `scripts/build_windows.sh` + `scripts/pgo_windows.sh` antes de montar o zip (horas, por causa do código gerado).
+
+## 4. Distribuição e qualidade
+
+- [ ] **Q1 Teste de instalação a cada versão:** descompactar o zip do Linux numa pasta nova, ISO em `coloque_o_jogo_aqui`, `scripts/instalar.sh` sem internet (2–4 h) e abrir o jogo. Rodado para a 1.4 em 01/12 (resultado na seção 6).
+- [ ] **Q2 Publicar sem a página do GitHub:** instalar o `gh` e o usuário faz `gh auth login` uma vez; aí o release sai com um comando (roteiro no `ESTADO.md`, "Publicar uma versão").
+- [ ] **Q3 Autoteste dos enxertos de golpes:** um teste no `selfTest` do `mksm_rpg.cpp` (ou no `ps2x_tests`) que monta listas falsas numa RAM de mentira e confere que os enxertos não criam laço (já aconteceu: a lista da Jade, 26/11), não duplicam nós a cada quadro e respeitam a vaga ocupada.
+- [ ] **Q4 Separar o `mksm_rpg.cpp`** (~1.300 linhas): os enxertos de golpes e a reserva num `mksm_lutadores.cpp`, o RPG no `mksm_rpg.cpp`. Sem mudar comportamento; os testes e um save state por lutador conferem.
+- [x] **Q5 Notas da versão em inglês** no repositório: `notas/release_1.4.md` igual ao texto publicado (01/12).
+
+## 5. Futuro (só com pedido do usuário)
+
+- **3º e 4º jogador controláveis** (`PLANO_JOGADOR3.md` J6): multitap, câmera, HUD e vida para mais de dois.
+- **Fatality para quem não tem** (só monges e Versus têm animação de fatality nos dados).
+- **Inimigos mais fortes por nível no RPG** (`PLANO_RPG.md` D3, se o fim ficar fácil).
+
+## 6. Diário deste roteiro
+
+- **01/12:** roteiro criado. Release 1.4 publicado pelo usuário (links do README entregam a 1.4). Teste de instalação do zero do zip do Linux iniciado em `/run/media/valk/linux_arquivos/teste_release_1.4` (ISO por link simbólico, `JOBS=2`).

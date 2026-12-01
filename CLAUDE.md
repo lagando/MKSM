@@ -4,6 +4,7 @@
 
 ## Leia antes de mexer
 
+0. **[`ROTEIRO.md`](ROTEIRO.md):** as prioridades de todos os planos, em ordem (o que fazer agora e o que depende do usuário).
 1. **[`ARQUITETURA.md`](ARQUITETURA.md):** threads, locks, fluxo de um quadro, tempo/vsync, armadilhas do jogo, como testar sem bootar o jogo. Comece por aqui; não redescubra o que já está escrito.
 2. **[`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md):** o plano de execução. Leia as seções 1 a 4 (regras, mapa, rotinas com comandos prontos, armadilhas) e faça as tarefas da seção 6 **na ordem, uma por vez**, seguindo o formato de cada uma (o que fazer, como verificar, quando está pronta). Marque `[x]` e anote os números medidos na tarefa ao terminar.
 3. **[`PLANO_RPG.md`](PLANO_RPG.md):** o plano do modo RPG opcional (mesmo formato: tarefas na ordem; com o modo desligado, o jogo não pode mudar).

@@ -1,36 +1,38 @@
 # ShaolinMonks RPG 1.4
 
-## História
+## Story
 
-- **Testada até a Scorpion's Lair:** as 20 primeiras fases do início ao fim; The Foundry em 20%.
-- **HUD e personagens que sumiam em salas pesadas:** a lista de desenho da VU1 era cortada no meio. Corrigido: voltam o HUD, o brilho e os personagens (também o personagem que ficava invisível no Evil Monastery e o HUD que aparecia só com o texto na Wu Shi).
+- **Tested up to Scorpion's Lair:** the first 20 stages, start to finish; The Foundry at 20%.
+- **HUD and characters vanishing in heavy rooms:** VU1's draw list was being cut short. Fixed: the HUD, the glow and the characters are back (this also fixes the character turning invisible in the Evil Monastery and the Wu Shi HUD showing only text).
 
-## Lutadores
+## Fighters
 
-- **Chefes e outros lutadores jogam como os do Versus** (Mileena, Jade, Ermac chefe, os dois Goros, os dois Kintaros e o Shao Kahn):
-  - **R2** pega cabeça, espada e outros itens do chão e faz o agarrão;
-  - ao jogar a cabeça, o lutador vira para o inimigo mais perto;
-  - **L1** finaliza o chefe tonto;
-  - os golpes que ficavam no R2 e no L1 foram para R1+botão (L1 e L2 livres; no Kintaro de quatro braços, o golpe antigo do R2 está no R1+R2);
-  - a defesa do Kintaro conta como defesa (o tutorial do L2 passa).
-- O agarrão e a finalização no L1 vêm do Kung Lao, carregado escondido na memória quando ele não está na partida.
-- **Chefes jogáveis** causam 1,5× de dano na história e não travam mais a fatality.
-- **Golpes correndo** nos lutadores fora do Versus: correndo, os botões soltam o golpe normal.
-- **Lutadores que zeram a história:** os 4 monges 100%; Johnny Cage, Kitana, Reptile e Baraka 90%; os outros funcionam no Ko-op quando o outro jogador é um desses 8 (ele passa os bloqueios).
+- **Bosses and other fighters now play like the Versus ones** (Mileena, Jade, boss Ermac, both Goros, both Kintaros and Shao Kahn):
+  - **R2** picks up heads, swords and other items from the floor, and does the grab;
+  - when throwing a head, the fighter turns to the nearest enemy;
+  - **L1** finishes a dizzy boss;
+  - the moves that used R2 and L1 moved to R1+button (L1 and L2 stay free; on the four-armed Kintaro, his old R2 move is on R1+R2);
+  - Kintaro's block now counts as a block (the L2 tutorial passes).
+- The grab and the L1 finisher come from Kung Lao, loaded in the background when he is not in the game.
+- **Playable bosses** deal 1.5× damage in the story and no longer lock the fatality.
+- **Running attacks** for fighters outside the Versus roster: while running, buttons do the normal attack.
+- **Fighters that beat the story:** the 4 monks at 100%; Johnny Cage, Kitana, Reptile and Baraka at 90%; the rest work in Ko-op when the other player is one of those 8 (they clear the gates).
 
-## Por dentro
+## Under the hood
 
-- O runtime usa 64 MB de RAM (o dobro do PS2) para guardar o lutador extra; os save states de depuração antigos continuam carregando.
-- `MKSM_LUTADOR=81` (ou `81,1`) no `mksm.ini` força o lutador do jogador 1 (e 2) em cada sala, para testes.
+- The runtime uses 64 MB of RAM (twice the PS2's) to hold the extra fighter; old debug save states still load.
+- `MKSM_LUTADOR=81` (or `81,1`) in `mksm.ini` forces player 1's (and 2's) fighter in every room, for testing.
 
-## Problemas conhecidos
+## Known issues
 
-- O agarrão emprestado não engata quando o Kung Lao não é um dos jogadores e o outro jogador não é do Versus (por exemplo, Ko-op de dois Kintaros).
-- A cabeça jogada pelos lutadores fora do Versus cai perto (nos monges ela atravessa a sala).
-- Shao Kahn ainda trava no portão do arremesso.
-- Alguns vídeos e cutscenes tocam com o som errado ou sem som.
-- A luta contra o Sub-Zero cai para ~35–45 quadros/s.
+- The borrowed grab doesn't connect when Kung Lao isn't one of the players and the other player isn't a Versus fighter (for example, Ko-op with two Kintaros).
+- A head thrown by fighters outside the Versus roster lands close (with the monks it flies across the room).
+- Shao Kahn still gets stuck at the throw gate.
+- Some movies and cutscenes play with the wrong sound or no sound.
+- The fight against Sub-Zero drops to ~35–45 frames/s.
 
-## O resto
+## Everything else
 
-Tudo da [1.3.2](https://github.com/lagando/MKSM/releases/tag/v1.3.2).
+Everything from [1.3.2](https://github.com/lagando/MKSM/releases/tag/v1.3.2).
+
+**Download:** `ShaolinMonksRPG-Windows.zip` (Windows 10/11, includes the build kit) or `ShaolinMonksRPG-Linux.zip`. Unpack, put your own game ISO in `coloque_o_jogo_aqui` and double-click `Instalar.bat` (Windows) or `Instalar.sh` (Linux). The zips contain no game data.
