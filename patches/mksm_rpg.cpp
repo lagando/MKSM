@@ -1055,6 +1055,40 @@ namespace mksm_rpg
                     add(0xFFFFu, 0x4u, 0x141388u, 0x100u, 0x40u, true);
                     wr32(rdram, entry + 0x44u, held);
                 }
+                // Fatality emprestada (pedido do usuário, 01/12): o L1 abre o FINISH HIM só para quem tem gerente de golpes finais
+                // (8, um por lutador do Versus, 0x5BB2B8 + k*0x610, bloco em +0; func_121B28/func_125A98 procuram pelo bloco). Com o
+                // Kung Lao fora da partida (só na reserva), o gerente dele passa a ser do jogador de fora do Versus (o 1 antes do 2):
+                // o L1 abre o FINISH HIM com as setas e as fatalities do Kung Lao. Para quem não é do Versus o jogo não grava o pedido
+                // que abre as setas (0x5BAF20 + 0 = obj+0x68; no Liu Kang sai ~60 quadros depois da pose): gravamos com 40 quadros
+                // da pose do Kung Lao (0x1EF, que só sai do L1 de finalizar enxertado). Barra 400 e nível de fatality >= 1 seguem
+                // as regras do jogo. PLANO_PERSONAGENS.md, "Fatality para quem não tem".
+                {
+                    constexpr uint32_t kGerenteKL = 0x5BB2B8u + 0x610u, kPedido = 0x5BAF20u;
+                    const auto blocoDe = [&](uint32_t j) { return static_cast<int32_t>(static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16)); };
+                    int dono = -1;
+                    bool klJoga = false;
+                    for (uint32_t j = 0; j < 2; ++j)
+                        if (objs[j])
+                        {
+                            if (blocoDe(j) == 1) klJoga = true;
+                            else if (dono < 0 && foraVersus(blocoDe(j))) dono = static_cast<int>(j);
+                        }
+                    const uint32_t atual = rd32(rdram, kGerenteKL);
+                    static int pose = 0;
+                    if (atual == 1u || foraVersus(static_cast<int32_t>(atual))) // tabela montada (fora dela, não mexe)
+                    {
+                        const uint32_t quer = !klJoga && dono >= 0 ? static_cast<uint32_t>(blocoDe(static_cast<uint32_t>(dono))) : 1u;
+                        if (atual != quer) wr32(rdram, kGerenteKL, quer);
+                        const uint32_t o = 0x5E6B40u + static_cast<uint32_t>(dono < 0 ? 0 : dono) * 0x33C0u;
+                        if (quer != 1u && rd32(rdram, o + 0x24u) == 0x1EFu)
+                        {
+                            if (++pose == 40 && rd32(rdram, kPedido) == 0u && rd32(rdram, kGerenteKL + 0x2Cu) == 0u)
+                                wr32(rdram, kPedido, rd32(rdram, o + 0x68u));
+                        }
+                        else
+                            pose = 0;
+                    }
+                }
                 // Guarda contra laço na lista em pé: em 26/11 uma cópia enxertada apontou para si e o jogo travou ao percorrer a
                 // lista. Achando laço (só pode vir de um enxerto), corta a aresta que fecha o ciclo antes de o jogo usar a lista.
                 for (uint32_t j = 0; j < 2; ++j)

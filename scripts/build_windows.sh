@@ -156,7 +156,8 @@ Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou
    qualquer um dos 67 (segure para passar rápido; a situação aparece embaixo do nome).
    Na fase: golpes (quadrado, triângulo, bola), especiais (R1 + botão), lista em Start > Moves.
    Tente uma fatality quando a barra azul encher (veja os comandos em Start > Moves > Fatalities).
-   Fatality só existe para os monges e os do Versus. Os outros: golpes (e especiais em alguns), R2 pega item e agarra.
+   Os outros: golpes (e especiais em alguns), R2 pega item e agarra; sem o Kung Lao na partida, um deles usa as
+   fatalities do Kung Lao (L1 com a barra cheia).
 6. Ko-op: dois controles, Ko-op, cada um escolhe o lutador com L2/R2 no próprio controle (recomendado: um dos dois
    com Liu Kang, Kung Lao, Sub-Zero ou Scorpion, por causa dos trechos de Brutality/Multality).
    Controle 2 com botões trocados: R3 nele abre a aba Controles dele. Cima no controle 2: defesa contínua.

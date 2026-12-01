@@ -24,7 +24,7 @@
 
 ## Known issues
 
-- **Fatalities** still exist only for the monks and the Versus roster: the game looks the fighter up in a table of finishing moves that has only those eight, so L1 never opens FINISH HIM for the others yet.
+- **Fatalities for everyone else:** when Kung Lao is not in the game, a fighter outside the Versus roster borrows his fatalities. With the fatality bar full, L1 opens FINISH HIM and his arrows work (tested with the four-armed Kintaro). Only one such player at a time; with Kung Lao playing, nobody else gets them.
 - On the big fighters (both Goros, Kintaro, Shao Kahn), Kung Lao's grab attempt may miss their body, as it did on the four-armed Kintaro; not tested yet.
 - A head thrown by fighters outside the Versus roster lands close (with the monks it flies across the room).
 - Some movies and cutscenes play with the wrong sound or no sound.
