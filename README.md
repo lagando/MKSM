@@ -137,64 +137,64 @@ Which fighters can finish the story start to finish. The goal is to get all of t
 | Reptile | Versus | ✅ 90% tested |
 | Baraka | Versus | ✅ 90% tested |
 | Shao Kahn | Others | 🟡 being tested (up to the room after the fatality; stuck at the throw gate) |
-| Goro | Others | ⬜ not tested yet |
-| Goro (other) | Others | ⬜ not tested yet |
-| Kano | Others | ⬜ not tested yet |
-| Shang Tsung | Others | ⬜ not tested yet |
-| Inferno Scorpion | Others | ⬜ not tested yet |
-| Ermac | Others | ⬜ not tested yet |
-| Kintaro | Others | ⬜ not tested yet |
-| Kintaro (other) | Others | ⬜ not tested yet |
-| Mileena | Others | ⬜ not tested yet |
-| Jade | Others | ⬜ not tested yet |
-| Jax | Others | ⬜ not tested yet |
-| Scorpion Boss | Others | ⬜ not tested yet |
-| Baraka Boss | Others | ⬜ not tested yet |
-| Reptile Boss | Others | ⬜ not tested yet |
-| Kitana Boss | Others | ⬜ not tested yet |
-| Sub-Zero Boss | Others | ⬜ not tested yet |
-| Johnny Cage Boss | Others | ⬜ not tested yet |
-| Shadow Priest | Others | ⬜ not tested yet |
-| Orochi Hellbeast | Others | ⬜ not tested yet |
-| Red Dragon Merc | Others | ⬜ not tested yet |
-| Mask Guard | Others | ⬜ not tested yet |
-| Black Dragon Merc | Others | ⬜ not tested yet |
-| Shokan | Others | ⬜ not tested yet |
-| Oni Warlord | Others | ⬜ not tested yet |
-| Demon Captain | Others | ⬜ not tested yet |
-| Demon General | Others | ⬜ not tested yet |
-| Demon Archer | Others | ⬜ not tested yet |
-| Demon Handler | Others | ⬜ not tested yet |
-| Tarkata | Others | ⬜ not tested yet |
-| Stone Johnny Cage | Others | ⬜ not tested yet |
-| Bloody Skeleton | Others | ⬜ not tested yet |
-| Putrid Corpse | Others | ⬜ not tested yet |
-| Undead Corpse | Others | ⬜ not tested yet |
-| Elemental Knight | Others | ⬜ not tested yet |
-| Brother of Shadow | Others | ⬜ not tested yet |
-| Green Tarkata | Others | ⬜ not tested yet |
-| Living Tree Arms | Others | ⬜ not tested yet |
-| Banshee | Others | ⬜ not tested yet |
-| Living Tree Mouth | Others | ⬜ not tested yet |
-| Oni | Others | ⬜ not tested yet |
-| Female Ninja | Others | ⬜ not tested yet |
-| Ninja Wraith | Others | ⬜ not tested yet |
-| Chan Chan | Others | ⬜ not tested yet |
-| Nagiri Swamp | Others | ⬜ not tested yet |
-| Fire Oni | Others | ⬜ not tested yet |
-| Horned Oni | Others | ⬜ not tested yet |
-| Noob Saibot | Others | ⬜ not tested yet |
-| Smoke | Others | ⬜ not tested yet |
-| Raiden | Others | ⬜ not tested yet |
-| Kabal | Others | ⬜ not tested yet |
-| Sonya | Others | ⬜ not tested yet |
-| Shang Tsung (other) | Others | ⬜ not tested yet |
-| Ermac (Versus) | Others | ⬜ not tested yet |
-| Burning Monk | Others | ⬜ not tested yet |
-| Order of Light Monk | Others | ⬜ not tested yet |
-| Armor Lion | Others | ⬜ not tested yet |
-| Man in a suit | Others | ⬜ not tested yet |
-| Shiva | Others | ⬜ not tested yet |
+| Goro | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Goro (other) | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Kano | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Shang Tsung | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Inferno Scorpion | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Ermac | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Kintaro | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Kintaro (other) | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Mileena | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Jade | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Jax | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Scorpion Boss | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Baraka Boss | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Reptile Boss | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Kitana Boss | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Sub-Zero Boss | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Johnny Cage Boss | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Shadow Priest | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Orochi Hellbeast | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Red Dragon Merc | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Mask Guard | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Black Dragon Merc | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Shokan | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Oni Warlord | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Demon Captain | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Demon General | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Demon Archer | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Demon Handler | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Tarkata | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Stone Johnny Cage | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Bloody Skeleton | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Putrid Corpse | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Undead Corpse | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Elemental Knight | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Brother of Shadow | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Green Tarkata | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Living Tree Arms | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Banshee | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Living Tree Mouth | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Oni | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Female Ninja | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Ninja Wraith | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Chan Chan | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Nagiri Swamp | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Fire Oni | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Horned Oni | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Noob Saibot | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Smoke | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Raiden | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Kabal | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Sonya | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Shang Tsung (other) | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Ermac (Versus) | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Burning Monk | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Order of Light Monk | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Armor Lion | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Man in a suit | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
+| Shiva | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
 
 ## Requirements
 

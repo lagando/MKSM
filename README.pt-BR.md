@@ -137,64 +137,64 @@ Quais lutadores conseguem zerar a história do início ao fim. A meta é deixar 
 | Reptile | Versus | ✅ 90% testado |
 | Baraka | Versus | ✅ 90% testado |
 | Shao Kahn | Outros | 🟡 em teste (até a sala depois da fatality; trava no portão do arremesso) |
-| Goro | Outros | ⬜ ainda não testado |
-| Goro (outro) | Outros | ⬜ ainda não testado |
-| Kano | Outros | ⬜ ainda não testado |
-| Shang Tsung | Outros | ⬜ ainda não testado |
-| Inferno Scorpion | Outros | ⬜ ainda não testado |
-| Ermac | Outros | ⬜ ainda não testado |
-| Kintaro | Outros | ⬜ ainda não testado |
-| Kintaro (outro) | Outros | ⬜ ainda não testado |
-| Mileena | Outros | ⬜ ainda não testado |
-| Jade | Outros | ⬜ ainda não testado |
-| Jax | Outros | ⬜ ainda não testado |
-| Scorpion Boss | Outros | ⬜ ainda não testado |
-| Baraka Boss | Outros | ⬜ ainda não testado |
-| Reptile Boss | Outros | ⬜ ainda não testado |
-| Kitana Boss | Outros | ⬜ ainda não testado |
-| Sub-Zero Boss | Outros | ⬜ ainda não testado |
-| Johnny Cage Boss | Outros | ⬜ ainda não testado |
-| Shadow Priest | Outros | ⬜ ainda não testado |
-| Orochi Hellbeast | Outros | ⬜ ainda não testado |
-| Red Dragon Merc | Outros | ⬜ ainda não testado |
-| Mask Guard | Outros | ⬜ ainda não testado |
-| Black Dragon Merc | Outros | ⬜ ainda não testado |
-| Shokan | Outros | ⬜ ainda não testado |
-| Oni Warlord | Outros | ⬜ ainda não testado |
-| Demon Captain | Outros | ⬜ ainda não testado |
-| Demon General | Outros | ⬜ ainda não testado |
-| Demon Archer | Outros | ⬜ ainda não testado |
-| Demon Handler | Outros | ⬜ ainda não testado |
-| Tarkata | Outros | ⬜ ainda não testado |
-| Stone Johnny Cage | Outros | ⬜ ainda não testado |
-| Bloody Skeleton | Outros | ⬜ ainda não testado |
-| Putrid Corpse | Outros | ⬜ ainda não testado |
-| Undead Corpse | Outros | ⬜ ainda não testado |
-| Elemental Knight | Outros | ⬜ ainda não testado |
-| Brother of Shadow | Outros | ⬜ ainda não testado |
-| Green Tarkata | Outros | ⬜ ainda não testado |
-| Living Tree Arms | Outros | ⬜ ainda não testado |
-| Banshee | Outros | ⬜ ainda não testado |
-| Living Tree Mouth | Outros | ⬜ ainda não testado |
-| Oni | Outros | ⬜ ainda não testado |
-| Female Ninja | Outros | ⬜ ainda não testado |
-| Ninja Wraith | Outros | ⬜ ainda não testado |
-| Chan Chan | Outros | ⬜ ainda não testado |
-| Nagiri Swamp | Outros | ⬜ ainda não testado |
-| Oni de Fogo | Outros | ⬜ ainda não testado |
-| Oni de Chifre | Outros | ⬜ ainda não testado |
-| Noob Saibot | Outros | ⬜ ainda não testado |
-| Smoke | Outros | ⬜ ainda não testado |
-| Raiden | Outros | ⬜ ainda não testado |
-| Kabal | Outros | ⬜ ainda não testado |
-| Sonya | Outros | ⬜ ainda não testado |
-| Shang Tsung (outro) | Outros | ⬜ ainda não testado |
-| Ermac (Versus) | Outros | ⬜ ainda não testado |
-| Burning Monk | Outros | ⬜ ainda não testado |
-| Order of Light Monk | Outros | ⬜ ainda não testado |
-| Armor Lion | Outros | ⬜ ainda não testado |
-| Homem de terno | Outros | ⬜ ainda não testado |
-| Shiva | Outros | ⬜ ainda não testado |
+| Goro | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Goro (outro) | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Kano | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Shang Tsung | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Inferno Scorpion | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Ermac | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Kintaro | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Kintaro (outro) | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Mileena | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Jade | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Jax | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Scorpion Boss | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Baraka Boss | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Reptile Boss | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Kitana Boss | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Sub-Zero Boss | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Johnny Cage Boss | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Shadow Priest | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Orochi Hellbeast | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Red Dragon Merc | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Mask Guard | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Black Dragon Merc | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Shokan | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Oni Warlord | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Demon Captain | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Demon General | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Demon Archer | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Demon Handler | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Tarkata | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Stone Johnny Cage | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Bloody Skeleton | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Putrid Corpse | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Undead Corpse | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Elemental Knight | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Brother of Shadow | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Green Tarkata | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Living Tree Arms | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Banshee | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Living Tree Mouth | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Oni | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Female Ninja | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Ninja Wraith | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Chan Chan | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Nagiri Swamp | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Oni de Fogo | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Oni de Chifre | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Noob Saibot | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Smoke | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Raiden | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Kabal | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Sonya | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Shang Tsung (outro) | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Ermac (Versus) | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Burning Monk | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Order of Light Monk | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Armor Lion | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Homem de terno | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
+| Shiva | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
 
 <a id="requisitos"></a>
 
