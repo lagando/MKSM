@@ -36,7 +36,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 - [ ] **Q1 Teste de instalação a cada versão:** descompactar o zip do Linux numa pasta nova, ISO em `coloque_o_jogo_aqui`, `scripts/instalar.sh` sem internet (2–4 h) e abrir o jogo. Rodado para a 1.4 em 01/12 (resultado na seção 6).
 - [ ] **Q2 Publicar sem a página do GitHub:** instalar o `gh` e o usuário faz `gh auth login` uma vez; aí o release sai com um comando (roteiro no `ESTADO.md`, "Publicar uma versão").
-- [ ] **Q3 Autoteste dos enxertos de golpes:** um teste no `selfTest` do `mksm_rpg.cpp` (ou no `ps2x_tests`) que monta listas falsas numa RAM de mentira e confere que os enxertos não criam laço (já aconteceu: a lista da Jade, 26/11), não duplicam nós a cada quadro e respeitam a vaga ocupada.
+- [ ] **Q3 Autoteste dos enxertos de golpes:** **01/12, em parte:** guarda contra laço na lista em pé a cada quadro (`listCycleEdge`, corta e avisa) com autoteste no `selfTest`; falta o teste dos enxertos em si (não duplicar nós, respeitar vaga ocupada). um teste no `selfTest` do `mksm_rpg.cpp` (ou no `ps2x_tests`) que monta listas falsas numa RAM de mentira e confere que os enxertos não criam laço (já aconteceu: a lista da Jade, 26/11), não duplicam nós a cada quadro e respeitam a vaga ocupada.
 - [ ] **Q4 Separar o `mksm_rpg.cpp`** (~1.300 linhas): os enxertos de golpes e a reserva num `mksm_lutadores.cpp`, o RPG no `mksm_rpg.cpp`. Sem mudar comportamento; os testes e um save state por lutador conferem.
 - [x] **Q5 Notas da versão em inglês** no repositório: `notas/release_1.4.md` igual ao texto publicado (01/12).
 

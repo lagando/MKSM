@@ -237,6 +237,27 @@ namespace mksm_rpg
             return v;
         }
         void wr32(uint8_t *rdram, uint32_t addr, uint32_t v) { std::memcpy(rdram + (addr & PS2_RAM_MASK), &v, 4); }
+        // Nó cujo próximo (+0x24) fecha um ciclo na lista de golpes que começa em n; 0 se a lista termina. Floyd, com teto.
+        uint32_t listCycleEdge(const uint8_t *rdram, uint32_t n)
+        {
+            const auto next = [&](uint32_t a) { return a ? rd32(rdram, a + 0x24u) : 0u; };
+            uint32_t slow = n, fast = n;
+            for (int i = 0; i < 4000; ++i)
+            {
+                slow = next(slow), fast = next(next(fast));
+                if (!slow || !fast)
+                    return 0;
+                if (slow == fast)
+                {
+                    for (slow = n; slow != fast; slow = next(slow), fast = next(fast)) {} // início do ciclo
+                    uint32_t last = slow;
+                    for (int k = 0; k < 4000 && next(last) != slow; ++k)
+                        last = next(last);
+                    return last;
+                }
+            }
+            return 0;
+        }
         uint32_t saveBlock(const uint8_t *rdram) { return rd32(rdram, 0x4D8B80u); }
         // Lutador de cada jogador na história: save+0xCC (1) e save+0xD0 (2). Sozinho (save+0x88 = 0) só o jogador 1
         // está em campo — o 0xD0 guarda o último escolhido na tela, não um jogador 2. No co-op (0x88 = 1) os dois contam.
@@ -802,6 +823,21 @@ namespace mksm_rpg
                     add(0xFFFFu, 0x4u, 0x141388u, 0x100u, 0x40u, true);
                     wr32(rdram, entry + 0x44u, held);
                 }
+                // Guarda contra laço na lista em pé: em 26/11 uma cópia enxertada apontou para si e o jogo travou ao percorrer a
+                // lista. Achando laço (só pode vir de um enxerto), corta a aresta que fecha o ciclo antes de o jogo usar a lista.
+                for (uint32_t j = 0; j < 2; ++j)
+                {
+                    const int32_t block = static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16);
+                    if (!objs[j] || block < 0 || block >= 256)
+                        continue;
+                    if (const uint32_t cut = listCycleEdge(rdram, rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(block) * 0x6Cu)))
+                    {
+                        wr32(rdram, cut + 0x24u, 0u);
+                        static bool warned = false;
+                        if (!warned)
+                            warned = true, std::fprintf(stderr, "[rpg] laço na lista de golpes do bloco %d: cortado em 0x%X\n", block, cut);
+                    }
+                }
                 g_state.coop = mode == 1u;
                 const int32_t share = mode == 1u ? 2 : 1;
                 if (g_state.active && save && mode <= 1u)
@@ -1242,6 +1278,18 @@ namespace mksm_rpg
             return false;
         if (capFor(c, Sabedoria) != 5 || capFor(c, Forca) != 20)
             return false;
+        { // guarda de laço das listas de golpes: lista que termina → 0; ciclo → o nó que o fecha
+            std::vector<uint8_t> ram(0x400, 0);
+            wr32(ram.data(), 0x124u, 0x140u), wr32(ram.data(), 0x164u, 0x180u), wr32(ram.data(), 0x1A4u, 0u);
+            if (listCycleEdge(ram.data(), 0x100u) != 0u)
+                return false;
+            wr32(ram.data(), 0x1A4u, 0x140u);
+            if (listCycleEdge(ram.data(), 0x100u) != 0x180u)
+                return false;
+            wr32(ram.data(), 0x164u, 0x140u); // nó que aponta para si (o caso de 26/11)
+            if (listCycleEdge(ram.data(), 0x100u) != 0x140u)
+                return false;
+        }
         if (levelStartXp(c, 1) != 0 || levelStartXp(c, 3) != 700 || levelStartXp(e, 3) != 900)
             return false;
         const auto near = [](double a, double b) { return std::fabs(a - b) < 1e-9; };
