@@ -242,6 +242,7 @@ Referências do original em `RAIZ/referencias_original/`: `goro_1_kunglao_luta.w
 
 **Fase 6: o resto do jogo (com o usuário)**
 - [ ] N14 Avançar no jogo, apontando defeitos com F9 (antigas T15, T17)
+  - **01/12 (usuário):** as 20 primeiras fases, até Scorpion's Lair, jogadas do início ao fim; The Foundry em 20%. O bug do HUD só com texto na Wu Shi Academy foi resolvido. Falta: The Foundry (resto) até o Ending e as áreas extras (README, "Testes das fases").
 - [ ] N15 Saves, filmes do fim e dois controles (antigas T16, T18, T19)
   - **15/11, relatos do usuário jogando a pasta portátil:**
     - **Tela rosa de ~1 s antes de alguns filmes:** quando a janela não pegava um quadro do jogo naquela volta (boot, troca para um filme), o `UploadFrame` subia uma textura magenta de depuração herdada do PS2Recomp. Agora fica a última imagem (preta antes da primeira). Capturada no quadro 5 da janela no boot; não aparece mais.
@@ -792,6 +793,8 @@ Referências do original em `RAIZ/referencias_original/`: `goro_1_kunglao_luta.w
 
 ## 8. Onde estamos
 
+**01/12:** fases jogadas até Scorpion's Lair (20 de 28), The Foundry em 20% (N14). Lutadores que zeram a história: os 4 monges 100%; Johnny Cage, Kitana, Reptile e Baraka 90%; os outros 58 funcionam no Ko-op com um desses 8 passando os bloqueios. O trabalho de lutadores segue no `PLANO_PERSONAGENS.md` e no `PLANO_JOGADOR3.md`; desempenho sem mudança desde a N22.
+
 **17/11:** N22 aberta (60 quadros/s, fase 2: Windows e os vales que sobraram; plano na seção 7). Fora do desempenho: modo RPG, 67 lutadores e o nome ShaolinMonks RPG (`ESTADO.md`).
 
 **15/11 (resumo; a tabela abaixo é de 14/11):**
@@ -817,7 +820,7 @@ Referências do original em `RAIZ/referencias_original/`: `goro_1_kunglao_luta.w
 | Som | Bom (usuário); volumes no `mksm.ini`; eco 22 aprovado | — |
 | Controle | Dois controles (falta testar); vibração por porta | N15 |
 | Saves | Carregar funciona; autosave no meio da fase não testado | N15 |
-| Resto do jogo | Não jogado além da primeira sala | N14 |
+| Resto do jogo | Não jogado além da primeira sala (01/12: até Scorpion's Lair, ver o topo desta seção) | N14 |
 | Robustez | Árvore limpa (commit fixado + patches) compila e passa nos testes; uma trava no boot em 10 boots (com outra carga na máquina), não repetida em 9 boots seguidos | N16, N17 |
 
 ## 9. O que é "perfeito" (critério final)
