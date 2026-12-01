@@ -16,7 +16,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 - [ ] **R2 Shao Kahn no portão do arremesso** (README): conferir se o agarrão emprestado já passa o portão (no single o Kung Lao é jogador 2 de verdade). **01/12:** no corpo do Shao Kahn a tentativa do Kung Lao acerta e o arremesso em par sai (`fatality_shaokahn_inimigo.bin`, `PLANO_JOGADOR3.md` §1b); falta o usuário passar no portão. Save state no portão, se travar.
 - [ ] **R3 Força do arremesso do item** (`PLANO_PERSONAGENS.md`, "Força do arremesso"): achar a física de verdade da cabeça (o objeto em `+0x40`/`+0x60` é só a cópia de desenho). Ponto de partida: `0xCA341C` e `0x77F6B0`/`0x77F6C0` apontam para o objeto; comparar com o Liu Kang (`savestateluikangjogandocabecaeminimigo.bin`) logo depois de soltar.
 - [ ] **R4 The Foundry até o Ending** (usuário joga; `PLANO_DESEMPENHO.md` N14). A cada defeito: F9 (cena), F10 (captura) e F5 (save state), com o nome do arquivo na issue.
-- [ ] **R5 Testes pendentes do usuário:** L1 de finalizar chefe; mira do item no Shao Kahn; R2 e R1+R2 do Kintaro 81; Mileena e Jade com o agarrão.
+- [ ] **R5 Testes pendentes do usuário:** agarrão do Kintaro 81 (tentativa dele, arremesso do Kung Lao: encostar num inimigo e R2); agarrão correndo (correr ~1 s na direção do inimigo e R2) em qualquer lutador de fora do Versus; Shao Kahn no portão do arremesso; L1 de finalizar chefe; mira do item no Shao Kahn; R1+R2 do Kintaro 81 (golpe antigo); Mileena e Jade com o agarrão.
 
 ## 2. Logo depois
 
