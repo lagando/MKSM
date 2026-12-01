@@ -132,10 +132,10 @@ Quais lutadores conseguem zerar a história do início ao fim. A meta é deixar 
 | Kung Lao | Monge / história | ✅ 100% confirmado |
 | Sub-Zero | Monge / história | ✅ 100% confirmado |
 | Scorpion | Monge / história | ✅ 100% confirmado |
-| Johnny Cage | Versus | 🟡 em teste (chegou ao Reptile's Lair, com os portões de fatality, Multality e Brutality abertos) |
-| Kitana | Versus | ⬜ ainda não testado |
-| Reptile | Versus | ⬜ ainda não testado |
-| Baraka | Versus | ⬜ ainda não testado |
+| Johnny Cage | Versus | ✅ 90% testado |
+| Kitana | Versus | ✅ 90% testado |
+| Reptile | Versus | ✅ 90% testado |
+| Baraka | Versus | ✅ 90% testado |
 | Shao Kahn | Outros | 🟡 em teste (até a sala depois da fatality; trava no portão do arremesso) |
 | Goro | Outros | ⬜ ainda não testado |
 | Goro (outro) | Outros | ⬜ ainda não testado |

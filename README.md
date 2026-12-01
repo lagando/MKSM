@@ -132,10 +132,10 @@ Which fighters can finish the story start to finish. The goal is to get all of t
 | Kung Lao | Monk / story | ✅ 100% confirmed |
 | Sub-Zero | Monk / story | ✅ 100% confirmed |
 | Scorpion | Monk / story | ✅ 100% confirmed |
-| Johnny Cage | Versus | 🟡 being tested (reached Reptile's Lair, with the fatality, Multality and Brutality gates open) |
-| Kitana | Versus | ⬜ not tested yet |
-| Reptile | Versus | ⬜ not tested yet |
-| Baraka | Versus | ⬜ not tested yet |
+| Johnny Cage | Versus | ✅ 90% tested |
+| Kitana | Versus | ✅ 90% tested |
+| Reptile | Versus | ✅ 90% tested |
+| Baraka | Versus | ✅ 90% tested |
 | Shao Kahn | Others | 🟡 being tested (up to the room after the fatality; stuck at the throw gate) |
 | Goro | Others | ⬜ not tested yet |
 | Goro (other) | Others | ⬜ not tested yet |
