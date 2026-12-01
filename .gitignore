@@ -35,3 +35,4 @@ mksm.ini
 /dist/
 /vendor/
 .claude/settings.local.json
+__pycache__/

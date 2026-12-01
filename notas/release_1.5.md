@@ -3,6 +3,8 @@
 ## Fighters
 
 - **Every fighter outside the Versus roster** now gets what eight of them got in 1.4: **R2** picks up heads, swords and other items and grabs, the thrown head aims at the nearest enemy, and **L1** finishes a dizzy boss. Before, only Mileena, Jade, boss Ermac, both Goros, both Kintaros and Shao Kahn had it.
+- **L1 finisher** for fighters outside the Versus roster: the move was never being added (a wrong check), so L1 did nothing on a dizzy boss. It is added now.
+- The fighters that only walked (Noob Saibot, Smoke, Raiden, Kabal, Sonya and others) get R2 too: item pickup and the grab.
 - **Boss Ermac and Johnny Cage Boss** pick up items and grab: they have item lists of their own, and the pickup was being skipped (boss Ermac never had it in 1.4).
 - **Four-armed Kintaro can grab:** Kung Lao's grab attempt never connected on his body. He now reaches with his own grab move and then does the Versus throw (Kung Lao's paired throw).
 - **Running grab** for fighters outside the Versus roster (Mileena, Jade, boss Ermac, both Goros, both Kintaros and Shao Kahn): run for about a second and press **R2** for Kung Lao's running grab, with its own animation and enemy reaction. Before, R2 while running did the standing grab.

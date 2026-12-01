@@ -761,7 +761,9 @@ namespace mksm_rpg
                     {
                         const uint32_t fin = 0xBC000u + j * 0x800u, cntA = rd32(rdram, 0x6B3000u), tabA = rd32(rdram, 0x6B3008u);
                         const uint32_t rec = 0x1EFu < cntA && tabA ? rd32(rdram, tabA + 0x1EFu * 4u) : 0u;
-                        const bool temAnim = rec && rec < PS2_RAM_SIZE && static_cast<int16_t>(rd32(rdram, rec + 0x28u) >> 16) > 0;
+                        // Só carregada: a 0x1EF não é animação em par (+0x2A, a do agarrado, é 0 em todo save com o Kung Lao); com a
+                        // conferência do par, copiada do agarrão, o nó nunca entrava (achado em 01/12).
+                        const bool temAnim = rec && rec < PS2_RAM_SIZE;
                         uint32_t prevFin = 0, prevL1 = 0, last = 0;
                         for (uint32_t pv = 0, n = root, k = 0; n && k < 300; pv = n, n = rd32(rdram, n + 0x24u), ++k)
                         {
