@@ -390,6 +390,23 @@ O usuário escolhe, para a história (Single Player ou Ko-op), um dos lutadores 
 - chamar `func_16D710(0x5CF7A0, jogador, 0x1C6, &vetor)` à mão, com o alvo em `jogador+0x1E10`, faz o arremesso em par (retorna 1), mas o usuário achou ruim. As duas tentativas foram desfeitas (código do agarrão igual ao de `531894e`).
 - Continua no [`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md) (J0: confirmar que funciona com o Kung Lao como jogador 2 de verdade).
 
+**Save states úteis (fora do git; gravados por executáveis antigos: carregar com `MKSM_SAVESTATE_IGNORE_EXE=1`):**
+
+| Arquivo | O que mostra |
+|---|---|
+| `portatil/MKSM-linux/savestate_kintaro_perto_inimigo.bin` | Kintaro 81 (jogador 2 = outro Kintaro, Kung Lao na reserva) a 497 unidades de um Oni (bloco 15); teste do agarrão |
+| `portatil/MKSM-linux/savestate_kintaro_espada.bin` | Kintaro 81 em cima de uma espada (R2 pega) |
+| `portatil/MKSM-linux/savestate_kintaro_tutorial_defesa.bin` / `savestate_shao_tutorial_defesa.bin` | tutorial do L2 com o Kintaro 81 e com o Shao Kahn (comparação da defesa) |
+| `portatil/MKSM-linux/savestate_chefe_morrendo_kitana_kintaro.bin` | Inferno Scorpion pronto para morrer, Kintaro 81 + Kitana (L1 de finalizar) |
+| `portatil/MKSM-linux/savestate_kintaro_jogonovo.bin` | começo de um jogo novo com o Kintaro 81 (tabela de áreas de memória) |
+| `portatil/MKSM-linux/savestateluikangjogandocabecaeminimigo.bin` | Liu Kang com o Kung Lao de jogador 2: listas e animações de referência (agarrão `0x1C2`/`0x1C6`, L1 `0x1EF`) |
+| `portatil/MKSM-linux/savestate.bin` (27/11) | Mileena com cabeça (força do arremesso) |
+| `portatil/saves/coop_mileena_jade.bin`, `mileena_goro_sem_kunglao.bin` | co-ops sem o Kung Lao (reserva) |
+| `capturas/savestates/jade_cabeca_r2.bin`, `liukang_cabeca_r2.bin`, `johnny_r2_inimigo.bin`, `kitana_golpes_inimigo.bin` | pegar item e agarrar nos lutadores do Versus (referência) |
+| `capturas/savestates/sala_fatality_2111.bin`, `fatality_shaokahn_*.bin` | portões de fatality com chefe jogável |
+
+Ler a RAM de qualquer um: `scripts/ler_savestate.py SAVE jogadores|inimigos|entrada|lista|anim|areas|tabela` (ver o cabeçalho do script). Roteiro de teste automático: `ARQUITETURA.md` §7, "Golpes e agarrão com save state".
+
 **A fazer (pedidos do usuário):**
 - [ ] **Força do arremesso:** a cabeça sai fraca nos lutadores fora do Versus (no Liu Kang atravessa a sala). O objeto da cabeça (`+0x40`/`+0x60`) é só a cópia de desenho; falta achar a física de verdade (ver "Força do arremesso" acima).
 - [ ] **Outros objetos do R2:** ver quais outros objetos se usam com R2 na história e se funcionam nesses lutadores.

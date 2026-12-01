@@ -387,14 +387,18 @@ O repositório [OGmidway/mksm-recomp](https://github.com/OGmidway/mksm-recomp) (
 
 ---
 
-## Publicação (quando chegar a hora)
+## Publicar uma versão (roteiro, 01/12)
 
-Repositório privado: `https://github.com/lagando/MKSM` (SSH `git@github.com:lagando/MKSM.git`), já publicado com `README.md`, `PLANO.md`, `sm.toml`, `scripts/`, `patches/` e `.gitignore` (`*.iso`, `extraido/`, `extraido_full/`, `output/`, `out/`, `*.log`, `ps2_log.txt`, `/PS2Recomp/`, `/ps2_runtime.cpp`). O `PS2Recomp/` fica fora do git (clone local + patch); no futuro, submódulo ou fork (ler a licença antes). O snapshot atual do runtime está em `patches/runtime_atual.diff`, regenerado no estado run25 (inclui a injeção do `slot[3]`, a telemetria de `[run:tick]` e o observador `[run:trans]`).
+Repositório: `https://github.com/lagando/MKSM` (SSH `git@github.com:lagando/MKSM.git`). Os links de download do README apontam para `releases/latest/download/ShaolinMonksRPG-Windows.zip` e `-Linux.zip`: mantendo esses nomes nos arquivos do release, os links passam sozinhos para a versão nova. Nada do jogo vai nos zips (os scripts abortam se acharem ISO, ELF ou `.gsr`).
 
-```
-git -C PS2Recomp diff -- . ':!ps2xRuntime/src/runner' > patches/runtime_atual.diff
-cp PS2Recomp/ps2xRuntime/src/lib/game_overrides_mksm.cpp patches/game_overrides_mksm.cpp
-```
+1. **Notas:** `notas/release_<versão>.md` (modelo: as anteriores). Revisar com o usuário.
+2. **Patches em dia:** `scripts/atualizar_patches.sh /run/media/valk/linux_arquivos/projetos/ShaolinMonks/PS2Recomp`; árvore limpa e commit no `main`.
+3. **Zip do Linux** (~5 min): `scripts/montar_pacote_linux.sh` → `dist/ShaolinMonksRPG-Linux.zip`. Precisa do `PS2Recomp/out/build/_deps` (build configurado uma vez).
+4. **Zip do Windows** (~10 min): `scripts/montar_pacote_windows.sh /run/media/valk/linux_arquivos/kit_windows/dl/winlibs.zip` → `dist/ShaolinMonksRPG-Windows.zip`. Usa do `PS2Recomp/out/build-win` os shaders, o zip do FFmpeg e o perfil do PGO (`pgo/*.gcda`). Shader mudou: `scripts/build_windows.sh` antes. Perfil velho funciona (`-Wno-coverage-mismatch` ignora o perfil só onde o código mudou); para refazê-lo, `scripts/build_windows.sh` (mudança no `ps2_runtime.h`, como a RAM de 64 MB, recompila o código gerado: horas) e `scripts/pgo_windows.sh` (~15 min no Wine).
+5. **Conferir** (recomendado): descompactar o zip do Linux numa pasta nova, pôr o ISO em `coloque_o_jogo_aqui` e rodar `Instalar.sh` sem internet (2–4 h: recompila tudo); abrir o jogo e chegar à primeira luta. O do Windows, o usuário no Windows dele (`Instalar.bat`, algumas horas) ou o `.exe` do `build-win` no Wine.
+6. **README:** tamanhos dos zips na tabela "Download" (README.md e README.pt-BR.md).
+7. **Release no GitHub** (usuário; não há `gh` nesta máquina): na página Releases, "Draft a new release", tag `v<versão>` no `main`, título "ShaolinMonks RPG <versão>", texto do `notas/release_<versão>.md`, anexar os dois zips de `dist/`, publicar. Com `gh` instalado e logado pelo usuário: `gh release create v<versão> dist/ShaolinMonksRPG-*.zip -t "ShaolinMonks RPG <versão>" -F notas/release_<versão>.md`.
+8. **Links:** `curl -sI https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Linux.zip` responde 302 para o arquivo da versão nova (idem o do Windows).
+9. **Guardar:** mover os zips para `dist/v<versão>/` (como `dist/v1.3`, `dist/v1.3.1`).
 
-Mudanças de runtime até agora: `game_overrides_mksm.cpp`, `CMakeLists.txt` (target_sources), `GS.cpp`, `Support.h`, `CD.cpp` (log), `ps2_runtime.cpp` (injeção do `slot[3]` + telemetria), `EeScheduler.cpp` (prioridade 0), `Thread.cpp` (logs temporários, remover antes de publicar). Windows deve ser mais direto (MSVC é o alvo principal do PS2Recomp). No Linux/GCC: SSE4.1 e sem LTO.
-
+Etiquetas estranhas no repositório (não apagadas): `v1.3.1,` (com vírgula, aponta para a 1.3.1) e `versao-32mb` (último commit antes da RAM de 64 MB).
