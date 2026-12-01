@@ -284,8 +284,8 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 
 - **Ko-op: recomendado que um dos jogadores use um dos 4 clássicos** (Liu Kang, Kung Lao, Sub-Zero ou Scorpion). Alguns trechos da história pedem Brutality ou Multality, que só esses quatro fazem com certeza.
 - **Portões de Multality e Brutality:** quem não tem Multality ou Brutality (Johnny Cage e outros) passa pelos portões "faça uma Multality/Brutality" digitando as setas; o jogo cancela o golpe, mas o portão abre.
-- **Portões de fatality:** quando nenhum jogador tem fatality (nenhum monge nem lutador do Versus na partida), os portões "faça uma fatality" da história abrem sozinhos. O Shao Kahn também causa 2,5× de dano e leva 0,7× na história.
-- **Defesa (L2):** é a do próprio lutador. O Shao Kahn defende normalmente; quem não tem defesa nos dados de golpes simplesmente não defende.
+- **Portões de fatality:** quando nenhum jogador tem fatality (nenhum monge nem lutador do Versus na partida), os portões "faça uma fatality" da história abrem sozinhos. Os chefes jogáveis (Shao Kahn, os dois Goros e os dois Kintaros) causam 1,5× de dano na história.
+- **Defesa (L2):** é a do próprio lutador. O Shao Kahn defende normalmente, e a defesa do Kintaro conta como defesa (o tutorial do L2 passa); quem não tem defesa nos dados de golpes simplesmente não defende.
 - **Fora da lista:** quem quebra a câmera, não fica de pé ou trava (bichos, árvores, chefes gigantes e alguns cortados). Ficam anotados no [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 
 - **Ainda não é perfeito:** os lutadores do Versus foram feitos para luta 1 contra 1. A loja de golpes, as fatalities da história e as cutscenes (que continuam mostrando os monges) podem não casar. Dar golpes a quem não tem (e consertar a animação parada do Goro) exige misturar os pacotes de dados de dois personagens, o que ainda não foi descoberto. Situação, números dos personagens e a fórmula de dano do jogo: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).

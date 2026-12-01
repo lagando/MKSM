@@ -1,5 +1,7 @@
 # Áudio: estado atual e plano (05/11)
 
+> **Histórico (05/11).** Este plano levou ao som atual: os bancos de som do IOP, o SPU2 com reverb aproximado e os filmes tocados direto do `.SFD` funcionam (README, "Status"). O mapa atual de bancos e RPCs está no `ARQUITETURA.md` §8.
+
 ## Como está hoje
 
 - **SPU2 não é emulado.** No IOP (`ps2xIOP/src/emulator/core/iop_memory.cpp`), as escritas nos registradores do SPU2 (`0x1F900000`–`0x1FA00000`) só vão para um mapa. Uma DMA para o SPU2 (canais 4 e 7) só marca o status e dispara a interrupção depois de um atraso; os dados não vão para lugar nenhum. Não existe RAM de som nem vozes, e nada sai.

@@ -2,7 +2,17 @@
 ```markdown
 # ShaolinMonks RPG: recompilação estática de PS2 com PS2Recomp
 
-Escrito em 03/11/2026 (run101), com resumo atualizado em 15/11 logo abaixo. Documento feito para uma IA ou pessoa nova continuar sem contexto. Convenção: **[medido]** = visto em execução, **[lido]** = lido no código, **[memória]** = vem da memória da IA sobre o SDK do PS2, conferir antes de confiar. Este é o documento principal; `PLANO.md` tem o mesmo conteúdo com mais detalhes de investigação.
+Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo primeiro, 01/12). Documento feito para uma IA ou pessoa nova continuar sem contexto. Convenção: **[medido]** = visto em execução, **[lido]** = lido no código, **[memória]** = vem da memória da IA sobre o SDK do PS2, conferir antes de confiar. Este é o documento principal; `PLANO.md` tem o mesmo conteúdo com mais detalhes de investigação.
+
+## Resumo em 01/12/2026
+
+- **História:** as 20 primeiras fases, até Scorpion's Lair, jogadas do início ao fim pelo usuário; The Foundry em 20% (README, "Testes das fases"). O HUD que sumia na Wu Shi e a trava da saída da Wu Shi estão resolvidos (`PLANO_CORRECOES.md`).
+- **Lutadores que zeram a história:** os 4 monges 100%; Johnny Cage, Kitana, Reptile e Baraka 90%; Shao Kahn em teste (trava no portão do arremesso); os outros 58 funcionam no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios.
+- **Chefes e outros lutadores fora do Versus** (Mileena, Jade, Ermac chefe, Goros, Kintaros, Shao Kahn): R2 pega cabeça, espada e outros itens e faz o agarrão emprestado do Kung Lao; L1 finaliza o chefe tonto; os golpes que ocupavam R2/L1 foram para R1+botão; a defesa do Kintaro conta como defesa; chefes jogáveis causam 1,5× de dano. Detalhes e endereços no `PLANO_PERSONAGENS.md` ("Estado em 01/12") e no `MODDING.md` §5.
+- **RAM de 64 MB:** o Kung Lao é carregado inteiro como "jogador 3" na área `0x60` (`0x2000000`+) quando algum jogador é de fora do Versus e ele não está na partida (`ARQUITETURA.md` §5).
+- **Correções do runtime desde a 1.3.2:** DMA em cadeia não corta mais a lista da VU1 em salas pesadas (HUD, brilho e personagens sumindo; personagem invisível no Evil Monastery); heap do jogo até `0x1FF0000`; laço infinito na lista da Jade.
+- **Em aberto:** agarrão no co-op de dois Kintaros (o Kung Lao só na reserva; `PLANO_JOGADOR3.md`), força do arremesso do item, The Foundry até o Ending, balanceamento do RPG (D3), luta contra o Sub-Zero lenta (~33–44 quadros/s, `PLANO_CORRECOES.md` §6). Notas da próxima versão: `notas/release_1.4.md`.
+- **Depuração:** `MKSM_SAVESTATE=1` (F5/F6) e `MKSM_LUTADOR=81[,1]` (força os lutadores em toda sala montada).
 
 ## Resumo em 17/11/2026
 

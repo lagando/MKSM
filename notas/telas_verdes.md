@@ -1,5 +1,7 @@
 # Telas com lixo verde nas transições
 
+> **Resolvido.** A correção entrou no `gs_cpu_backend.cpp` (o backend lembra o PSM de cada página, `m_pagePsm`); ver o `ARQUITETURA.md` §5, "Telas CT16 na página 0". O texto abaixo fica como registro.
+
 ## Resumo
 
 O verde é uma **imagem de 16 bits (CT16) lida como CT32**. Nas telas de carregamento, o jogo desenha uma imagem CT16 de 512×448 na página 0 (a mesma página do framebuffer da cena) e troca o display para ela. Quando a tela volta para a cena, o display volta a ser CT32 640 de largura. Só que o quadro que a janela mostra nesse instante (a cópia de "quadro completo" do backend, ou a VRAM ao vivo) ainda tem a imagem de 16 bits na página 0. O preto CT16 com o bit de alfa (`0x8000`), lido em pares como CT32, dá `0x80008000`, ou seja, R=0, G=0x80, B=0: verde puro. Por cima aparecem as letras e logos da imagem, embaralhados.

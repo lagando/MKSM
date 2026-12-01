@@ -8,16 +8,18 @@
 2. **[`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md):** o plano de execução. Leia as seções 1 a 4 (regras, mapa, rotinas com comandos prontos, armadilhas) e faça as tarefas da seção 6 **na ordem, uma por vez**, seguindo o formato de cada uma (o que fazer, como verificar, quando está pronta). Marque `[x]` e anote os números medidos na tarefa ao terminar.
 3. **[`PLANO_RPG.md`](PLANO_RPG.md):** o plano do modo RPG opcional (mesmo formato: tarefas na ordem; com o modo desligado, o jogo não pode mudar).
 4. **[`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md):** lutadores do Versus (todos liberados) e o plano para jogá-los na história.
-5. **[`PLANO_CORRECOES.md`](PLANO_CORRECOES.md):** save state de depuração, trava na saída da Wu Shi, HUD sumindo e textura parada (mesmo formato; é a prioridade atual).
+5. **[`PLANO_CORRECOES.md`](PLANO_CORRECOES.md):** save state de depuração, trava da Wu Shi e HUD (resolvidos); sobram textura parada, escurecimento e a luta lenta contra o Sub-Zero (mesmo formato).
 6. **[`PLANO.md`](PLANO.md):** histórico encerrado em 13/11, com a evidência de cada correção (seção 5A = fase 3D, GS, bloom). Consulte; não é mais o plano.
 7. **[`MODDING.md`](MODDING.md):** endereços e formatos do jogo.
 8. **[`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md):** jogador 3 de verdade (Kung Lao escondido para o agarrão; base para 3º e 4º jogador).
+9. **[`ESTADO.md`](ESTADO.md):** resumo do estado, o mais novo no topo. Notas da próxima versão em [`notas/`](notas/).
 
 **Mantenha o `ARQUITETURA.md` atualizado:** se você mudar threads, locks, o caminho de um quadro, interfaces ou descobrir uma armadilha nova, atualize a seção certa no mesmo commit.
 
 ## Regras
 
 - **Commits e PRs:** só o usuário é autor. Nunca adicione `Co-Authored-By`, "Generated with Claude Code" ou qualquer atribuição a IA.
+- **Push:** só quando o usuário pedir, e direto no `main` (`git push origin HEAD:main`), sem pull request; o branch de trabalho acompanha.
 - **Legal:** nunca envie ao git o ISO, o ELF, `extraido*/`, `output/` (C++ gerado), binários, logs ou `gsrec/` (gravações com dados do jogo). Exceção autorizada pelo usuário (26/11): tabelas pequenas de dados de golpes tiradas da RAM (ex.: `patches/mksm_itens.inc`), que só servem junto com o jogo.
 - **`PS2Recomp/` não é commitado diretamente:**
   - Rode `scripts/atualizar_patches.sh`: regenera `patches/runtime_atual.diff` e copia os arquivos novos listados em `patches/arquivos.txt`.

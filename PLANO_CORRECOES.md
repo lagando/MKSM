@@ -4,6 +4,8 @@ Plano para os problemas que apareceram jogando a história em 17/11. Mesmo forma
 **na ordem, uma por vez**; cada uma diz o que fazer, como verificar e quando está pronta. Marque `[x]` e anote o que
 mediu. Leia antes o `ARQUITETURA.md` e as rotinas R3, R4 e R4b do `PLANO_DESEMPENHO.md` (§3).
 
+**Estado em 01/12:** fases 1 (save state), 2 (trava da Wu Shi) e 3 (HUD da Wu Shi) resolvidas, e os §5 e §7 também (DMA em cadeia, 24/11). O usuário jogou até Scorpion's Lair sem essas falhas. **Sobram:** 0.2 (ferramentas, em parte), 1.9 (resistência formal), fases 4 e 5 (precisam da descrição e de um save state do usuário), 6.1 (em parte) e o §6 (luta contra o Sub-Zero lenta).
+
 O save state vem primeiro porque cada teste da trava custa uns 10 minutos de jogo até o lugar; com ele, a mesma cena se
 repete em segundos e todas as fases seguintes andam mais rápido.
 
@@ -92,7 +94,7 @@ repete em segundos e todas as fases seguintes andam mais rápido.
     - Anote o caso no `ARQUITETURA.md` (armadilha: páginas de 16 bits têm 64 linhas) e no `PLANO_DESEMPENHO.md`.
   - **Verifique:** R3, R4 e R4b iguais aos valores esperados. Carregamento do Goro's Lair (R5) com a janela ≥ 35 fps e vsync 60/s.
   - **Pronto quando:** commit feito, o `grep DIAG_TEMP` vazio, e o diagnóstico reaplicado na árvore para as fases seguintes.
-- [ ] **0.2 Ferramentas de gravação no repositório**
+- [ ] **0.2 Ferramentas de gravação no repositório** **Em parte:** o `gsr_seq` está em `scripts/gsr/` e descrito no `ARQUITETURA.md` §7; faltam `gsr_stats`, `gsr_semfade` e `pilhas.py`.
   - **Faça:** ponha `gsr_stats`, `gsr_seq` e `gsr_semfade` como alvos em `ps2xTest/tools` (ao lado do `ps2x_gs_replay`) e o `pilhas.py` em `scripts/`. Descreva-os em uma linha cada no `ARQUITETURA.md` §6.
   - **Verifique:** compilam com `cmake --build PS2Recomp/out/build`; `gsr_stats gsrec/menu.gsr` lista os quadros.
   - **Pronto quando:** commit feito, com os arquivos novos em `patches/arquivos.txt`.
@@ -179,7 +181,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
 
 #### Tarefas
 
-- [ ] **1.1 Headers, num lote só (uma recompilação longa)**
+- [x] **1.1 Headers, num lote só (uma recompilação longa)** (feito 18/11; ver o resumo no começo da fase)
   - **Faça:**
     - No topo de cada header abaixo, ponha `namespace ps2x::savestate { class Writer; class Reader; }`.
     - Nas classes, acrescente as declarações públicas `void saveState(ps2x::savestate::Writer &w) const;` e `void loadState(ps2x::savestate::Reader &r);`. Os corpos vêm nas tarefas seguintes; por enquanto, deixe corpos vazios no `.cpp` de cada classe, para ligar.
@@ -198,7 +200,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - R3, R4 e R4b dão exatamente os valores esperados (nada mudou de comportamento);
     - o jogo abre e chega à fase (R5).
   - **Pronto quando:** compila, R3/R4/R4b batem, e nenhum header da lista precisa mudar de novo nesta fase.
-- [ ] **1.2 Utilitário, arquivo, teclas, aviso e teste automático (só RDRAM e scratchpad)**
+- [x] **1.2 Utilitário, arquivo, teclas, aviso e teste automático (só RDRAM e scratchpad)** (feito 18/11; ver o resumo no começo da fase)
   - **Faça:**
     - O `savestate_io.h` (1.0.6) e o `ps2_savestate.h/.cpp`, com: `request()`, `pending()`, `service(PS2Runtime&)`, cabeçalho, id do executável, tmp + renomear, validação tudo-ou-nada, aviso de 2 s e `MKSM_SAVESTATE_AUTO`.
     - O gancho no `EeScheduler::run()` (1.0.7).
@@ -213,7 +215,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - no cenário menu, `ram=` do carregado é igual ao do salvo;
     - com `MKSM_SAVESTATE` desligado, R5 igual a antes.
   - **Pronto quando:** as três coisas acima.
-- [ ] **1.3 Escalonador do EE e membros do runtime**
+- [x] **1.3 Escalonador do EE e membros do runtime** (feito 18/11; ver o resumo no começo da fase)
   - **Faça:**
     - **`EeScheduler::saveState`/`loadState`.** Grave todos os membros de dados, **menos:**
       - `m_runtime`, `m_rdram`;
@@ -230,7 +232,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - **Não grave do runtime:** backends de áudio, controle, ROM e VFS; interface de depuração; atomics `m_debug*`; `m_boundRdram`, `m_boundGSVram`.
   - **Verifique:** cenário menu, com `load` 7 s depois do `save`. Depois de carregar, o menu volta ao estado do save (veja pela captura F10 ou pelo `[perf]` sem erro) e o jogo segue 20 s sem `guest-branch`/`missing-target` no log.
   - **Pronto quando:** cinco rodadas do cenário menu sem travar.
-- [ ] **1.4 Memória, DMA, VIF, timers e GIF (`PS2Memory`, `GifArbiter`)**
+- [x] **1.4 Memória, DMA, VIF, timers e GIF (`PS2Memory`, `GifArbiter`)** (feito 18/11; ver o resumo no começo da fase)
   - **Faça:**
     - **Seção `EE.MEM`, grave:**
       - a memória das VU: VU0 código e dados de 4 KB cada, VU1 código e dados de 16 KB cada (`m_vu0Code`, `m_vu0Data`, `m_vu1Code`, `m_vu1Data`);
@@ -244,7 +246,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - **`GifArbiter`:** recuse salvar se `!empty()`. Não há mais nada a gravar.
   - **Verifique:** cenário luta. Depois de carregar, a luta continua com a imagem certa por 30 s, com `jogo` ≥ 50 quadros/s no `[perf]`.
   - **Pronto quando:** cenário luta sem travar e sem lixo na imagem (confira um F9 depois do carregamento, reproduzido com o `ps2x_gs_replay --ppm-each`).
-- [ ] **1.5 VU0 e VU1 (`VU1Interpreter`, as duas instâncias)**
+- [x] **1.5 VU0 e VU1 (`VU1Interpreter`, as duas instâncias)** (feito 18/11; ver o resumo no começo da fase)
   - **Faça:**
     - **Grave:** `m_state` (confira com `static_assert` que é trivialmente copiável; se não for, campo a campo), `m_flagPipeline`, `m_fdiv`, `m_efu`, `m_storePipeline`, `m_xgkick` (se tiver vetor, campo a campo), `m_vfReady`, `m_viReady`, `m_accReady`, `m_cycle`, `m_efuResourceReady`, `m_nextPipelineCycle`, `m_workingClip`, `m_currentUpperInstruction`, `m_viBranchBackupValue/Reg/Valid`, `m_stopRequested`, `m_pendingHaltD`, `m_pendingHaltT`.
     - **Não grave:** `m_decodedCodeCache`, `m_cached*`, `m_uncachedPair`, `m_jit`, `m_jitEnabled`, `m_active*`.
@@ -252,7 +254,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - **`invalidateCaches()`:** `m_decodedCodeCacheValid = false; m_cachedVuCode = nullptr; m_cachedMemory = nullptr; m_cachedCodeGeneration = 0;`.
   - **Verifique:** cenário luta com três carregamentos seguidos. Os personagens e o cenário 3D aparecem inteiros depois de cada um.
   - **Pronto quando:** sem polígonos faltando nem tremendo depois de carregar.
-- [ ] **1.6 GS**
+- [x] **1.6 GS** (feito 18/11; ver o resumo no começo da fase)
   - **Faça:**
     - **Seção `GS`, do `GS`, grave:** `m_ctx`, `m_prim`, `m_primRegister`, `m_prmodeRegister`, `m_curR/G/B/A`, `m_curQ`, `m_curS/T`, `m_curU/V`, `m_curFog`, `m_fogR/G/B`, `m_prmodecont`, `m_pabe`, `m_scanmsk`, `m_dimx`, `m_dthe`, `m_colclamp`, `m_texa`, `m_texclut`, `m_bitbltbuf`, `m_trxpos`, `m_trxreg`, `m_trxdir`, `m_vtxQueue`, `m_vtxCount`, `m_vtxIndex`, `m_preferredDisplaySourceFrame`, `m_preferredDisplayDestFbp`, `m_hasPreferredDisplaySource`.
     - **Não grave:** apresentação, depuração, `m_displaySnapshot`, mutexes, `m_localMemoryStorage`, `m_privRegs` (ponteiro; os registradores privilegiados já vão em `gs_regs`, na `EE.MEM`: confira para onde ele aponta).
@@ -260,7 +262,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - Faça tudo com o `m_stateMutex` do `GS` travado.
   - **Verifique:** salve na gameplay, ande, carregue. O primeiro quadro depois do carregamento mostra o lugar do save, sem tela verde, preta ou com lixo (F10 logo depois).
   - **Pronto quando:** dez carregamentos na gameplay, todos com a imagem certa.
-- [ ] **1.7 IOP**
+- [x] **1.7 IOP** (feito 18/11; ver o resumo no começo da fase)
   - **Faça (tudo dentro do `ps2xIOP`):**
     - Cada classe recebe `saveState(Writer&) const` e `loadState(Reader&)`; os headers internos do IOP não forçam recompilar o código gerado.
     - **`IopEmulator::Impl`** (`iop_emulator.cpp`):
@@ -277,7 +279,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - um carregamento antes de entrar numa sala nova não impede a sala de carregar (leitura de disco);
     - um carregamento no meio da luta funciona.
   - **Pronto quando:** som e carregamentos de fase funcionam depois do save state.
-- [ ] **1.8 Stubs do kernel e o resto**
+- [x] **1.8 Stubs do kernel e o resto** (feito 18/11; ver o resumo no começo da fase)
   - **Faça:** em cada `.cpp` abaixo, duas funções `void saveX(ps2x::savestate::Writer&)` e `void loadX(ps2x::savestate::Reader&)`, declaradas no `ps2_savestate.h`, cada uma com o mutex do arquivo travado.
     - `Kernel/Stubs/SIF.cpp`: `g_nextSifDmaTransferId`, `g_sifRegs`, `g_sifSregs`, `g_sifCmdHandlers` (confira o tipo), `g_sifCmdBuffer`, `g_sifSysCmdBuffer`, `g_sifCmdInitialized`.
     - `Kernel/Stubs/Pad.cpp`: `g_padPorts`, `g_rumble`. Não `g_padOverride*`, que é de teste.
@@ -293,7 +295,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - **Não grave** (e anote o motivo): contadores de log (`*LogCount`, `s_unknownCounts`), `ps2_pad.cpp` (entrada do PC), `ps2_vu1_thread.cpp` (fila vazia depois do `sync`), `ps2_spu2_stream.cpp` (só esvaziar), `Deci2.cpp` (depuração).
   - **Verifique:** salvar e carregar no menu de pausa, na gameplay e logo depois de um save do jogo no memory card. Durante um filme, a recusa aparece com o motivo.
   - **Pronto quando:** os quatro casos funcionam.
-- [ ] **1.9 Teste de resistência e documentação**
+- [ ] **1.9 Teste de resistência e documentação** **Documentação feita** (`ARQUITETURA.md` §9, `CLAUDE.md`); usado dezenas de vezes de 18/11 a 30/11 sem falha (inclusive com `MKSM_SAVESTATE_IGNORE_EXE=1` entre builds). Falta só a medição formal (10/10, 20 seguidos).
   - **Faça:** com o usuário, um save state antes do santuário da Wu Shi, uma vez com cada save (slot 1, Liu Kang; slot 2, Johnny Cage).
   - **Verifique:**
     - dez carregamentos seguidos, entrando na transição a cada vez: o comportamento se repete;
@@ -325,14 +327,14 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
   - **Faça:** com o que 2.1 e 2.2 mostrarem, confira no código do runtime o pedaço envolvido (SIF DMA, RPC, `IopCdvd`, `iop_kernel`, o stream do SPU2) contra o comportamento documentado do PS2 (pcsx2, ps2sdk).
   - **Verifique:** escrevendo a resposta certa na mão (diagnóstico) a transição segue.
   - **Pronto quando:** a causa está anotada aqui e no `MODDING.md`.
-- [ ] **2.4 Corrigir**. **Testado em 18/11: a trava continua.** Os bancos de som agora carregam (depois do END006 e no muro, todos com resposta 0) e o heap do IOP é reaproveitado; essa falha era real, mas não era a causa. No muro: a tela de LOADING (CT16, página 0, pelo caminho da CPU) fica ~8 s a 1–9 quadros/s, as leituras do disco terminam, e o jogo volta a 58–60 quadros/s com `0x4F4B68` = 1 e a cena desenhada (VU1 ~16 ms e GPU 39% por quadro). Mesmo assim o personagem não cai e a cutscene não começa: a lógica espera algo que os registros não mostram. Descartados: banco de som, resposta do `SFSV` (zerada é normal: o jogo nunca liga os avisos, funções `0x1700`/`0x1b00` do SNDF) e sala vazia. **Próximo:** o save state da fase 1, gravado logo antes do muro, para repetir a transição sem o usuário; no estado travado, RAM (F7), gravação (F9) e perfil (F8). Correção anterior, que fica: `game_overrides_mksm.cpp` liga 0x485540 ao stub que libera, e o `allocate` procura o primeiro espaço livre. No jogo, até o Goro's Lair, os buffers voltam sempre para `0x1a4f80` e os bancos carregam; R3 com 461/3.
+- [x] **2.4 Corrigir**. **Resolvido:** com a correção do heap (2.6), o usuário passou da Wu Shi e jogou até Scorpion's Lair (01/12). **Testado em 18/11: a trava continua.** Os bancos de som agora carregam (depois do END006 e no muro, todos com resposta 0) e o heap do IOP é reaproveitado; essa falha era real, mas não era a causa. No muro: a tela de LOADING (CT16, página 0, pelo caminho da CPU) fica ~8 s a 1–9 quadros/s, as leituras do disco terminam, e o jogo volta a 58–60 quadros/s com `0x4F4B68` = 1 e a cena desenhada (VU1 ~16 ms e GPU 39% por quadro). Mesmo assim o personagem não cai e a cutscene não começa: a lógica espera algo que os registros não mostram. Descartados: banco de som, resposta do `SFSV` (zerada é normal: o jogo nunca liga os avisos, funções `0x1700`/`0x1b00` do SNDF) e sala vazia. **Próximo:** o save state da fase 1, gravado logo antes do muro, para repetir a transição sem o usuário; no estado travado, RAM (F7), gravação (F9) e perfil (F8). Correção anterior, que fica: `game_overrides_mksm.cpp` liga 0x485540 ao stub que libera, e o `allocate` procura o primeiro espaço livre. No jogo, até o Goro's Lair, os buffers voltam sempre para `0x1a4f80` e os bancos carregam; R3 com 461/3.
   - **Faça:** a correção vai no subsistema achado em 2.3 (stub, IOP, CD, filme), não no jogo. Se for mesmo coisa do jogo, use um override no `game_overrides_mksm.cpp`.
   - **Verifique:**
     - a partir do save state, a transição passa 10 de 10 vezes, com os dois lutadores;
     - jogar 10 minutos na área seguinte;
     - R3, R4 e R4b.
   - **Pronto quando:** o usuário passa da Wu Shi jogando normalmente.
-- [ ] **2.6 Achar o que a cutscene do muro espera (com o save state)** **Causa achada (18/11):** o heap do jogo era ~1 MB menor que no PS2 (`ARQUITETURA.md` §5, "Fim do heap do jogo"); a cutscene não conseguia reservar o buffer do stream. Corrigido: heap até `0x1FF0000`, como no PS2; a memória do runtime foi para a área do kernel (`0x80000`-`0x100000`). Falta: o usuário criar um save state novo antes do muro com este executável (o pool é decidido no boot) e passar pela transição.
+- [x] **2.6 Achar o que a cutscene do muro espera (com o save state)** **Causa achada (18/11):** o heap do jogo era ~1 MB menor que no PS2 (`ARQUITETURA.md` §5, "Fim do heap do jogo"); a cutscene não conseguia reservar o buffer do stream. Corrigido: heap até `0x1FF0000`, como no PS2; a memória do runtime foi para a área do kernel (`0x80000`-`0x100000`). Falta: o usuário criar um save state novo antes do muro com este executável (o pool é decidido no boot) e passar pela transição.
   - **Estado de 18/11:**
     - Save state antes do muro: `capturas/savestates/muro_wushi_liukang.bin`, com o executável que o gravou (`ps2EntryRunner_muro`).
     - Para repetir: `MKSM_SAVESTATE=1 MKSM_SAVESTATE_AUTO="load@15" MKSM_AUTO_HOLD="x@20-20.3"`; a transição vai de ~24 a ~36 s.
@@ -346,14 +348,14 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     3. Despejar a RAM (`ram@N`) no estado travado e conferir o valor dessa condição; achar quem deveria mudá-la (watchpoint de novo).
     4. Comparar com o comportamento esperado do PS2 (o subsistema envolvido) e corrigir no runtime.
   - **Pronto quando:** com o save state, a cutscene começa depois do X, 10 de 10 vezes.
-- [ ] **2.5 Jogo se arrastando a 1 quadro/s (visto com o Liu Kang)**
+- [x] **2.5 Jogo se arrastando a 1 quadro/s (visto com o Liu Kang)** Não voltou depois da 2.6 (usuário jogou até Scorpion's Lair).
   - **Faça:** se o arrasto voltar depois de 2.4, as pilhas automáticas mostram que thread segura as outras. Corrija.
   - **Verifique:** três passagens pela transição sem arrasto.
   - **Pronto quando:** sem arrasto, ou com a causa anotada se não for reproduzível.
 
 ### Fase 3: HUD sumindo (barras de vida e energia)
 
-- [ ] **3.1 O jogo desenhou as barras?** **Achado (18/11):** nas 3 gravações F9 da floresta da Wu Shi, o jogo só manda o texto do HUD; a moldura e as barras não estão no fluxo do GS (CPU e GPU iguais), caso (a). Num dos casos, porém, a janela perdeu até o texto que a gravação tinha, possível caso (c), que a reprodução não pega porque começa com o cache da GPU vazio. Teste de 18/11: F6 (descarta os caches da GPU) não mudou nada, então não é o cache: o HUD e o fogo faltam já no que chega ao GS, e a causa está antes (EE ou VU1). **Atenção:** o F6 de diagnóstico ocupa a tecla prevista para carregar o save state (fase 1); tire-o antes de implementar a fase 1. Os diagnósticos dessa investigação ficaram fora do git, em `portatil/diag_temp.diff` (aplique na pasta `PS2Recomp` com `patch -p1`).
+- [x] **3.1 O jogo desenhou as barras?** **Achado (18/11):** nas 3 gravações F9 da floresta da Wu Shi, o jogo só manda o texto do HUD; a moldura e as barras não estão no fluxo do GS (CPU e GPU iguais), caso (a). Num dos casos, porém, a janela perdeu até o texto que a gravação tinha, possível caso (c), que a reprodução não pega porque começa com o cache da GPU vazio. Teste de 18/11: F6 (descarta os caches da GPU) não mudou nada, então não é o cache: o HUD e o fogo faltam já no que chega ao GS, e a causa está antes (EE ou VU1). **Atenção:** o F6 de diagnóstico ocupa a tecla prevista para carregar o save state (fase 1); tire-o antes de implementar a fase 1. Os diagnósticos dessa investigação ficaram fora do git, em `portatil/diag_temp.diff` (aplique na pasta `PS2Recomp` com `patch -p1`).
   - **Faça:**
     - nas 3 gravações F9 do Liu Kang, procure com o `gsr_seq` os sprites do HUD (canto superior esquerdo, desenhados depois da cena) e compare com uma gravação em que as barras aparecem (`gsrec/hud.gsr`);
     - reproduza as gravações pela CPU e pela GPU.
@@ -363,11 +365,11 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - (b) desenhou, mas elas ficaram escondidas (ordem, alfa ou brilho por cima);
     - (c) só a GPU erra.
 - [x] **3.2 Como é o HUD no jogo original** (usuário, 18/11): fora de combate não aparece nada; em combate aparece completo (orbe, moldura, barras, nome e EXP). O bug: na fase da Wu Shi (nunca no Goro's Lair), em combate some o desenho da vida e fica só o texto, e o texto aparece até fora de combate. **Suspeita:** a mesma falta de memória do muro (heap ~1 MB menor que no PS2; a fase da Wu Shi usa mais), impedindo os recursos da moldura de serem reservados. Testar com o executável de `16f080e` antes de investigar mais; se continuar, save state (F5) numa luta com o HUD quebrado.
-- [ ] **3.2 (texto original)**
+- [x] **3.2 (texto original)**
   - **Faça:** na gameplay, veja se as barras voltam ao bater num inimigo ou ao levar dano. Teste também com "Efeitos" desligado no menu Gráfico.
   - **Verifique:** com o save state, a mesma cena com e sem "Efeitos".
   - **Pronto quando:** está anotado se é comportamento do jogo (nada a corrigir) ou erro.
-- [ ] **3.3 Corrigir, se for erro**
+- [x] **3.3 Corrigir, se for erro** **Resolvido (usuário, 01/12):** o HUD não some mais; a causa provável é a do §7 (DMA em cadeia cortado em salas pesadas).
   - **Faça:** a correção no renderizador ou no runtime.
   - **Verifique:** as 3 gravações mostram as barras. Acrescente uma gravação do caso à R4b, com o hash novo.
   - **Pronto quando:** o HUD não some mais na gameplay.
@@ -421,13 +423,13 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
 
 **Tarefas (na ordem):**
 
-- [ ] **5.1 Achar o campo:** `ram@` antes e depois do toque, e comparar o objeto do jogador (`0x6826A8`) e o objeto de luta (`0x5E6B40`). Procurar um float que caia para 0 e volte devagar (transparência), um bit de visível ou um nível de luz.
+- [x] **5.1 Achar o campo:** `ram@` antes e depois do toque, e comparar o objeto do jogador (`0x6826A8`) e o objeto de luta (`0x5E6B40`). Procurar um float que caia para 0 e volte devagar (transparência), um bit de visível ou um nível de luz.
   - **Pronto quando:** existe um endereço que acompanha o some e volta.
-- [ ] **5.2 Quem escreve:** `watch@` nesse endereço (código de diagnóstico em `portatil/ps2_savestate_diag.cpp`, com o `g_diagCtx` no `EeScheduler`) e ler a função e a condição que ela confere.
+- [x] **5.2 Quem escreve:** `watch@` nesse endereço (código de diagnóstico em `portatil/ps2_savestate_diag.cpp`, com o `g_diagCtx` no `EeScheduler`) e ler a função e a condição que ela confere.
   - **Pronto quando:** se sabe o teste que esconde o personagem (luz, colisão, região, distância).
-- [ ] **5.3 Jogo ou emulação:** se o teste depende de um cálculo da VU0 ou VU1 (macro modo, luz por vértice, recorte), rodar o trecho com o JIT e com o interpretador e comparar. Se depende do EE, conferir as instruções do caminho (FPU, MMI).
+- [x] **5.3 Jogo ou emulação:** se o teste depende de um cálculo da VU0 ou VU1 (macro modo, luz por vértice, recorte), rodar o trecho com o JIT e com o interpretador e comparar. Se depende do EE, conferir as instruções do caminho (FPU, MMI).
   - **Pronto quando:** se sabe se é o jogo original ou um erro nosso.
-- [ ] **5.4 Corrigir** onde estiver o erro, e conferir com o save state que ele não some mais.
+- [x] **5.4 Corrigir** onde estiver o erro, e conferir com o save state que ele não some mais. (5.1–5.4 dispensadas: resolvido pela correção do §7.)
 
 ## 6. Luta contra o Sub-Zero lenta (23/11, a fazer)
 
@@ -459,10 +461,10 @@ Parece o mesmo defeito do §5 (personagem invisível) somado ao HUD sumindo (ant
 
 **Tarefas (na ordem):**
 
-- [ ] **7.1** Gravar a cena com F9 (`gsrec/sala_bugada.gsr`) logo depois de entrar e reproduzir no `ps2x_gs_replay` nos dois renderizadores (`PS2X_GS_HW=0` e `1`). Se o renderizador antigo mostrar o HUD e o Sub-Zero, o defeito é do renderizador novo (comparar os desenhos do HUD). Se nenhum mostrar, os desenhos não chegam ao GS: o problema está antes (EE/VIF/VU1).
-- [ ] **7.2** Se não chegam: comparar com `PS2X_VU_JIT=0` (sem JIT da VU1) e com `PS2X_VIF_FAST2=0`. Se o HUD ou o Sub-Zero voltam, o defeito é do JIT ou do caminho rápido do VIF: achar o bloco com `PS2X_VU_JIT_CHECK=1`.
-- [ ] **7.3** Se nada disso muda: ver se é o jogo que manda não desenhar (HUD com `0x4D8C20` = 0? objeto do Sub-Zero com flag de invisível?), lendo a RAM antes e depois do X (`ram@` da versão de depuração do save state).
-- [ ] **7.4** Corrigir, testar com este save state e com os do §5 (`johnny_parado`, `personagem_some`), e comparar a imagem de outras salas no replay (não pode mudar).
+- [x] **7.1** Gravar a cena com F9 (`gsrec/sala_bugada.gsr`) logo depois de entrar e reproduzir no `ps2x_gs_replay` nos dois renderizadores (`PS2X_GS_HW=0` e `1`). Se o renderizador antigo mostrar o HUD e o Sub-Zero, o defeito é do renderizador novo (comparar os desenhos do HUD). Se nenhum mostrar, os desenhos não chegam ao GS: o problema está antes (EE/VIF/VU1).
+- [x] **7.2** Se não chegam: comparar com `PS2X_VU_JIT=0` (sem JIT da VU1) e com `PS2X_VIF_FAST2=0`. Se o HUD ou o Sub-Zero voltam, o defeito é do JIT ou do caminho rápido do VIF: achar o bloco com `PS2X_VU_JIT_CHECK=1`.
+- [x] **7.3** Se nada disso muda: ver se é o jogo que manda não desenhar (HUD com `0x4D8C20` = 0? objeto do Sub-Zero com flag de invisível?), lendo a RAM antes e depois do X (`ram@` da versão de depuração do save state).
+- [x] **7.4** Corrigir, testar com este save state e com os do §5 (`johnny_parado`, `personagem_some`), e comparar a imagem de outras salas no replay (não pode mudar).
 
 **Resolvido (24/11):**
 - **Investigação:** o jogo marcava o HUD como ligado (`0x4D8C20` = 1). Na gravação do GS, os quadros paravam sempre no mesmo desenho, logo depois do 3D, sem nenhum sprite com textura (brilho e HUD), nos dois renderizadores, com e sem JIT da VU1 e com o VIF antigo. Esta sala manda ~88 mil triângulos por página, contra ~39 mil de uma sala comum.

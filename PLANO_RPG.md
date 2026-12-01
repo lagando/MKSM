@@ -290,6 +290,12 @@ O jogador do RPG cresce sem parar (pontos, golpes comprados). Por isso o jogo co
 
 ## 7. Tarefas (faça na ordem)
 
+### Situação em 01/12
+
+- **Feito:** A1–A7, B1–B6, C1–C5, D1, D2, D4 e D5 (detalhes abaixo). O RPG roda no single e no Ko-op, com o perfil de cada jogador.
+- **Falta só a D3 (balanceamento com o usuário).** Ajustes já pedidos por ele fora deste plano: chefes jogáveis causam 1,5× de dano e recebem dano normal (`kBossTuning` no `hookDamage`, vale com ou sem RPG; era 1,8× e 0,6×). O Desafio RPG (inimigos +30% de dano e de vida) não vale para o chefe que o jogador escolhe: o `hookDamage` decide por quem bate e quem apanha, não pelo lutador.
+- **A8 (Fúria):** não feita, sem medidor no jogo.
+
 ### Situação em 16/11 (implementado; endereços no `MODDING.md` §5)
 
 - **A1/A2 feitas:** o saldo é por jogador (não por personagem) e não existe acumulado no jogo; caminho 2 de 3.1: a troca de `func_174C30` soma a subida do saldo. XP do jogo inteiro ainda não medido.
