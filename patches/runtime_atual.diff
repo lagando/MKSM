@@ -7210,7 +7210,7 @@ index 8590f14..9b3156f 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..32367cc 100644
+index 45cb9d2..ea397f8 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7434,7 +7434,7 @@ index 45cb9d2..32367cc 100644
 +    struct Fighter { int id; const char *name; const char *tag; }; // tag: aviso pequeno embaixo do nome, ou nullptr
 +    // Ordem pedida pelo usuário (17/11): monges, Sub-Zero e Scorpion, o resto do Versus (os únicos com fatality nos
 +    // dados do jogo), quem tem especial, quem só tem golpe normal (Mileena, Jade, Jax e as versões de história do Versus
-+    // primeiro, depois mais golpes primeiro), golpe com animação bugada e, por último, quem só anda. Testados um a um pelo usuário; os que quebram a câmera ou não ficam de pé ficaram de
++    // primeiro, depois mais golpes primeiro), golpe com animação bugada e, por último, quem não tem golpes próprios (usa os do Kung Lao, mksm_rpg.cpp). Testados um a um pelo usuário; os que quebram a câmera ou não ficam de pé ficaram de
 +    // fora (PLANO_PERSONAGENS.md). Números = tabela de nomes do jogo (0x80 bytes cada).
 +    constexpr Fighter kFighters[] = {
 +        {0, "Liu Kang", nullptr}, {1, "Kung Lao", nullptr}, {88, "Sub-Zero", nullptr}, {82, "Scorpion", nullptr},
@@ -7460,10 +7460,10 @@ index 45cb9d2..32367cc 100644
 +        {20, "Ninja Wraith", "cortado · golpes, bugado"}, {24, "Chan Chan", "cortado · golpes, bugado"},
 +        {34, "Nagiri Swamp", "cortado · golpes, anda bugado"}, {33, "Oni de Fogo", "cortado · golpes, bugado"},
 +        {37, "Oni de Chifre", "cortado · golpes, muito bugado"},
-+        {53, "Noob Saibot", "sem golpes"}, {70, "Smoke", "sem golpes"}, {72, "Raiden", "sem golpes"}, {73, "Kabal", "sem golpes"},
-+        {75, "Sonya", "sem golpes"}, {63, "Shang Tsung (outro)", "sem golpes"}, {85, "Ermac (Versus)", "sem golpes"},
-+        {76, "Burning Monk", "sem golpes · meio bugado"}, {77, "Order of Light Monk", "sem golpes · meio bugado"},
-+        {5, "Armor Lion", "cortado · sem golpes"}, {6, "Homem de terno", "cortado · sem golpes"}, {23, "Shiva", "cortada · sem golpes"}};
++        {53, "Noob Saibot", "golpes do Kung Lao"}, {70, "Smoke", "golpes do Kung Lao"}, {72, "Raiden", "golpes do Kung Lao"}, {73, "Kabal", "golpes do Kung Lao"},
++        {75, "Sonya", "golpes do Kung Lao"}, {63, "Shang Tsung (outro)", "golpes do Kung Lao"}, {85, "Ermac (Versus)", "golpes do Kung Lao"},
++        {76, "Burning Monk", "golpes do Kung Lao · meio bugado"}, {77, "Order of Light Monk", "golpes do Kung Lao · meio bugado"},
++        {5, "Armor Lion", "cortado · golpes do Kung Lao"}, {6, "Homem de terno", "cortado · golpes do Kung Lao"}, {23, "Shiva", "cortada · golpes do Kung Lao"}};
 +    const Fighter *findFighter(int id)
 +    {
 +        for (const Fighter &f : kFighters)
