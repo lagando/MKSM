@@ -237,6 +237,13 @@ namespace mksm_rpg
             return v;
         }
         void wr32(uint8_t *rdram, uint32_t addr, uint32_t v) { std::memcpy(rdram + (addr & PS2_RAM_MASK), &v, 4); }
+        // x está na lista que começa em n (até 400 nós: a maior, a do Kintaro 81, tem ~200)?
+        bool inChain(const uint8_t *rdram, uint32_t n, uint32_t x)
+        {
+            for (int k = 0; n && k < 400; n = rd32(rdram, n + 0x24u), ++k)
+                if (n == x) return true;
+            return false;
+        }
         // Nó cujo próximo (+0x24) fecha um ciclo na lista de golpes que começa em n; 0 se a lista termina. Floyd, com teto.
         uint32_t listCycleEdge(const uint8_t *rdram, uint32_t n)
         {
@@ -476,6 +483,10 @@ namespace mksm_rpg
             g_aim[player == 0x5E6B40u ? 0 : 1] = {th, 20}; // o jogo desfaz o giro nos quadros seguintes: reaplica até soltar
         }
         bool isPlayerObj(uint32_t o) { return o == 0x5E6B40u || o == 0x5E6B40u + 0x33C0u; }
+        // Lutadores sem a lista de golpes completa: todos menos os monges e o Versus (Liu Kang 0, Kung Lao 1, Scorpion 82,
+        // Baraka 83, Reptile 84, Sub-Zero 88, Kitana 89, Johnny Cage 90). Ganham item, agarrão, agarrão correndo e L1 de
+        // finalizar. Do 91 em diante o jogo trava (PLANO_PERSONAGENS.md §2c).
+        bool foraVersus(int32_t b) { return b >= 2 && b < 91 && b != 82 && b != 83 && b != 84 && b != 88 && b != 89 && b != 90; }
         void hookMatch(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t obj = getRegU32(ctx, 4), node = getRegU32(ctx, 5);
@@ -485,7 +496,8 @@ namespace mksm_rpg
             const uint32_t bt = rd32(rdram, node + 0x14u);
             if (blk == 68 && bt == 0x80u && !(rd32(rdram, node + 0x8u) & 0x10000u))
             {
-                const uint32_t head = 0xB9000u + (obj == 0x5E6B40u ? 0u : 0x800u), r1sq = head + 0x510u;
+                const bool sameAsP1 = obj != 0x5E6B40u && blk == static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16); // enxertos do jogador 1
+                const uint32_t head = 0xB9000u + (obj == 0x5E6B40u || sameAsP1 ? 0u : 0x800u), r1sq = head + 0x510u;
                 if (node != r1sq && rd32(rdram, head + 0x24u) == r1sq && rd32(rdram, r1sq + 0x14u) == 0x80u)
                 {
                     ctx->r[5] = _mm_set_epi64x(0, r1sq);
@@ -503,7 +515,7 @@ namespace mksm_rpg
             { setReturnU32(ctx, 0u); return; }
             g_origMatch(rdram, ctx, runtime);
             // só nos lutadores que ganharam o item (os do Versus já miram sozinhos); qualquer lista em pé, anim 0x9A = jogar
-            if (player && (blk == 66 || blk == 67 || blk == 68 || blk == 47 || blk == 57 || blk == 58 || blk == 81 || blk == 64) && rd32(rdram, node) == 0x9Au && rd32(rdram, obj + 0x275Cu) != 0u && getRegU32(ctx, 2) != 0u)
+            if (player && foraVersus(blk) && rd32(rdram, node) == 0x9Au && rd32(rdram, obj + 0x275Cu) != 0u && getRegU32(ctx, 2) != 0u)
                 faceNearestEnemy(rdram, obj);
         }
 
@@ -521,8 +533,7 @@ namespace mksm_rpg
             const R5900Context args = *ctx;
             g_origLoadChar(rdram, ctx, runtime);
             if (player == 1 || player == 2) loaded[player - 1] = fighter;
-            const auto needs = [](int32_t f) { return f == 66 || f == 67 || f == 68 || f == 47 || f == 57 || f == 58 || f == 81 || f == 64; };
-            if (player != 2 || loaded[0] == 1 || loaded[1] == 1 || !(needs(loaded[0]) || needs(loaded[1]))) return; // só se algum jogador for de fora do Versus e o Kung Lao não estiver na partida
+            if (player != 2 || loaded[0] == 1 || loaded[1] == 1 || !(foraVersus(loaded[0]) || foraVersus(loaded[1]))) return; // só se algum jogador for de fora do Versus e o Kung Lao não estiver na partida
             const uint32_t e = 0x64E998u + kReserveArea * 0x68u, model = 0x64E998u + 0x21u * 0x68u;
             const uint32_t e0 = rd32(rdram, e);
             if (e0 != 0u && e0 != 0xFFFFFFFFu && e0 != 0x2000000u) return; // a área não está livre: não arrisca (0xFFFFFFFF = "UNDEFINED MEMORY BLOCK", livre)
@@ -601,6 +612,8 @@ namespace mksm_rpg
                 {
                     const int32_t block = static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16);
                     if (!objs[j] || block < 0 || block >= 256) continue;
+                    // Ko-op com o mesmo lutador: a lista é uma só por bloco e já foi enxertada para o jogador 1; os nós servem aos dois.
+                    if (j == 1 && objs[0] && block == static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16)) continue;
                     const uint32_t entry = 0x5CCF88u + static_cast<uint32_t>(block) * 0x6Cu, head = 0xB9000u + j * 0x800u;
                     const uint32_t root = rd32(rdram, entry);
                     // Defesa (L2) do Kintaro 81: na tabela de animações por lutador (0x62EEA8 + n*0x370), a vaga 45 (+0xB4) é a
@@ -619,8 +632,8 @@ namespace mksm_rpg
                     // 0x200000, 0x1000000), logo depois do da cabeça. O Kintaro 81 já tem as listas "segurando" de cada tipo; nos
                     // outros, as vagas vazias recebem a cópia (mksm_itens.inc, tirada do 81) em 0xC0000 + j*0x8000.
                     uint32_t tail = head;
-                    const bool foraVersus = block == 66 || block == 67 || block == 68 || block == 47 || block == 57 || block == 58 || block == 81 || block == 64;
-                    if (foraVersus && root && rd32(rdram, root + 0x24u) == head)
+                    const bool fora = foraVersus(block);
+                    if (fora && root && rd32(rdram, root + 0x24u) == head)
                     {
                         const uint32_t area = 0xC0000u + j * 0x8000u;
                         if (rd32(rdram, entry + kItemSlots[0] * 4u) == 0u)
@@ -671,8 +684,9 @@ namespace mksm_rpg
                         }
                         if (rd32(rdram, tail + 0x24u) == r2c) pre = r2c;
                     }
-                    // Goro (47, 57), Kintaro (58, 81) e Shao Kahn (64) também: o R2 deles só pega item (o do 81 foi para R1+R2, como o do Ermac).
-                    if ((block == 66 || block == 67 || block == 68 || block == 47 || block == 57 || block == 58 || block == 81 || block == 64) && ((block != 68 && block != 81) || pre != tail))
+                    // Todos os de fora do Versus (foraVersus): o agarrão vem antes dos golpes deles na lista, então um R2 próprio só sai
+                    // sem o par carregado (o do Ermac e o do 81 foram para R1+quadrado e R1+R2).
+                    if (fora && ((block != 68 && block != 81) || pre != tail))
                     {
                         static const uint32_t pares[][2] = {{0x1C2u, 0x1C6u}, {0x10Au, 0x10Eu}, {0xADAu, 0xADEu}, {0xB58u, 0xB5Du}};
                         const uint32_t cnt = rd32(rdram, 0x6B3000u), tab = rd32(rdram, 0x6B3008u);
@@ -712,7 +726,7 @@ namespace mksm_rpg
                     // 0x1CE → 0x1CF; campos +0x04/+0x10/+0x1C como na lista do Kung Lao) e continua na lista parada. Os 5 nós 0x1EC com
                     // +0x08 = 0x80010000 da lista de correr dele são uma variante condicional que existe também na parada: ficam de fora.
                     // Kintaro 81: a tentativa é a do golpe de segurar dele (0x7BA), como no agarrão parado.
-                    if (foraVersus && root)
+                    if (fora && root)
                     {
                         const uint32_t run = 0xD0000u + j * 0x2000u, runThrows = run + 0x38u, cntR = rd32(rdram, 0x6B3000u), tabR = rd32(rdram, 0x6B3008u);
                         const auto carregada = [&](uint32_t a) { const uint32_t rec = a < cntR && tabR ? rd32(rdram, tabR + a * 4u) : 0u; return rec && rec < PS2_RAM_SIZE; };
@@ -743,7 +757,7 @@ namespace mksm_rpg
                     // Finalizar o chefe tonto com L1, como no Versus: nó L1 (anim 0x29) com a sublista do Kung Lao (lido de um save:
                     // 23 entradas por tipo de inimigo e a última, chave 0x18AC = alvo pronto para morrer, com a finalização 0x1EF dele).
                     // A animação vem do Kung Lao, carregado na reserva quando não está na partida. Entra antes do primeiro L1 da lista.
-                    if (block == 66 || block == 67 || block == 68 || block == 47 || block == 57 || block == 58 || block == 81 || block == 64)
+                    if (fora)
                     {
                         const uint32_t fin = 0xBC000u + j * 0x800u, cntA = rd32(rdram, 0x6B3000u), tabA = rd32(rdram, 0x6B3008u);
                         const uint32_t rec = 0x1EFu < cntA && tabA ? rd32(rdram, tabA + 0x1EFu * 4u) : 0u;
@@ -816,9 +830,10 @@ namespace mksm_rpg
                         std::memset(rdram + at, 0, 0x38);
                         wr32(rdram, at, anim); wr32(rdram, at + 0x8u, flags); wr32(rdram, at + 0x10u, 0x141388u);
                         wr32(rdram, at + 0x14u, button); wr32(rdram, at + 0x1Cu, 0x40u); wr32(rdram, at + 0x24u, next); };
-                    // Nó de pegar item depois da raiz. Também em quem já tem a lista "segurando item" própria (Kintaro 81),
-                    // mas não tem o nó: sem ele o R2 não pegava nada.
-                    if (root && rd32(rdram, root + 0x24u) != head && (rd32(rdram, entry + 0x44u) == 0u || block == 81))
+                    // Nó de pegar item depois da raiz. Também em quem já tem a lista "segurando item" própria (Kintaro 81, Ermac
+                    // chefe), mas não tem o nó: sem ele o R2 não pegava nada. Só se ainda não estiver na lista: dois blocos com a mesma
+                    // raiz (o nó vazio dos lutadores sem golpes) reinseririam um na frente do outro e fechariam um laço.
+                    if (root && !inChain(rdram, root, head) && (rd32(rdram, entry + 0x44u) == 0u || fora))
                     {
                         node(head, 0x98u, 0x800000u, 0x2u, rd32(rdram, root + 0x24u));
                         wr32(rdram, root + 0x24u, head);
@@ -1315,7 +1330,7 @@ namespace mksm_rpg
         { // guarda de laço das listas de golpes: lista que termina → 0; ciclo → o nó que o fecha
             std::vector<uint8_t> ram(0x400, 0);
             wr32(ram.data(), 0x124u, 0x140u), wr32(ram.data(), 0x164u, 0x180u), wr32(ram.data(), 0x1A4u, 0u);
-            if (listCycleEdge(ram.data(), 0x100u) != 0u)
+            if (listCycleEdge(ram.data(), 0x100u) != 0u || !inChain(ram.data(), 0x100u, 0x180u) || inChain(ram.data(), 0x100u, 0x1C0u))
                 return false;
             wr32(ram.data(), 0x1A4u, 0x140u);
             if (listCycleEdge(ram.data(), 0x100u) != 0x180u)

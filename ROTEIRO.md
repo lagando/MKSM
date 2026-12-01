@@ -34,7 +34,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 4. Distribuição e qualidade
 
-- [ ] **Q1 Teste de instalação a cada versão:** descompactar o zip do Linux numa pasta nova, ISO em `coloque_o_jogo_aqui`, `scripts/instalar.sh` sem internet (2–4 h) e abrir o jogo. Rodado para a 1.4 em 01/12 (resultado na seção 6).
+- [ ] **Q1 Teste de instalação a cada versão:** descompactar o zip do Linux numa pasta nova, ISO em `coloque_o_jogo_aqui`, `scripts/instalar.sh` sem internet (2–4 h), `scripts/empacotar_linux.sh` e abrir o jogo. **1.4: passou em 01/12** (seção 6); falta o zip do Windows (precisa de um Windows) e repetir na 1.5.
 - [ ] **Q2 Publicar sem a página do GitHub:** instalar o `gh` e o usuário faz `gh auth login` uma vez; aí o release sai com um comando (roteiro no `ESTADO.md`, "Publicar uma versão").
 - [ ] **Q3 Autoteste dos enxertos de golpes:** **01/12, em parte:** guarda contra laço na lista em pé a cada quadro (`listCycleEdge`, corta e avisa) com autoteste no `selfTest`; falta o teste dos enxertos em si (não duplicar nós, respeitar vaga ocupada). um teste no `selfTest` do `mksm_rpg.cpp` (ou no `ps2x_tests`) que monta listas falsas numa RAM de mentira e confere que os enxertos não criam laço (já aconteceu: a lista da Jade, 26/11), não duplicam nós a cada quadro e respeitam a vaga ocupada.
 - [ ] **Q4 Separar o `mksm_rpg.cpp`** (~1.300 linhas): os enxertos de golpes e a reserva num `mksm_lutadores.cpp`, o RPG no `mksm_rpg.cpp`. Sem mudar comportamento; os testes e um save state por lutador conferem.
@@ -48,5 +48,6 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 6. Diário deste roteiro
 
+- **01/12 (noite):** teste de instalação do zip do Linux 1.4 numa pasta nova (`/run/media/valk/linux_arquivos/teste_release_1.4`, ISO por link simbólico, `JOBS=2`, `nice`): extraiu, usou o PS2Recomp do pacote sem internet, compilou os 13.787 passos (~3 h 40), `empacotar_linux.sh` montou `portatil/MKSM-linux` (3,6 GB) e o `jogar.sh` abriu o jogo no menu a 60 quadros/s. O LEIA-ME dos pacotes ainda dizia que fora do Versus não há defesa: corrigido nos dois scripts.
 - **01/12 (tarde):** rastreio do agarrão (`PLANO_JOGADOR3.md` §1b) e da força do arremesso (`PLANO_PERSONAGENS.md`); tentativas de chegar sozinho aos Onis com o Kintaro + Kung Lao jogador 2 falharam (o roteiro do Goro's Lair só serve para o Liu Kang, `ARQUITETURA.md` §6). O save do J0 fica com o usuário.
 - **01/12:** roteiro criado. Release 1.4 publicado pelo usuário (links do README entregam a 1.4). Teste de instalação do zero do zip do Linux iniciado em `/run/media/valk/linux_arquivos/teste_release_1.4` (ISO por link simbólico, `JOBS=2`).

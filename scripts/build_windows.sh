@@ -133,7 +133,8 @@ MODO RPG (opcional, só em jogo novo)
   Shang Tsung, Inferno Scorpion, Ermac chefe, Kintaro); só golpes normais (Mileena, Jade, Jax, as versões
   de história do Versus como "Scorpion Boss", Shadow Priest, Orochi, inimigos...);
   golpes com animação bugada; e os que só andam (Noob Saibot, Smoke, Raiden, Kabal, Sonya...). Embaixo do nome aparece a situação.
-  Fora dos monges e do Versus não há defesa de verdade: com L2 levam 20% do dano, mas trechos que pedem defender não avançam.
+  Fora dos monges e do Versus: R2 pega item do chão e agarra (o Kung Lao fica carregado por trás, sem entrar no jogo),
+  L1 finaliza o chefe tonto e L2 defende (conta nos trechos que pedem defesa).
   No Ko-op, recomendado que um dos jogadores use um dos 4 clássicos (Liu Kang, Kung Lao, Sub-Zero ou Scorpion): alguns trechos
   da história pedem Brutality ou Multality, que só esses quatro fazem com certeza.
 
@@ -152,7 +153,7 @@ Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou
    qualquer um dos 67 (segure para passar rápido; a situação aparece embaixo do nome).
    Na fase: golpes (quadrado, triângulo, bola), especiais (R1 + botão), lista em Start > Moves.
    Tente uma fatality quando a barra azul encher (veja os comandos em Start > Moves > Fatalities).
-   Fatality só existe para os monges e os do Versus. Os outros: golpes (e especiais em alguns), sem defesa de verdade.
+   Fatality só existe para os monges e os do Versus. Os outros: golpes (e especiais em alguns), R2 pega item e agarra.
 6. Ko-op: dois controles, Ko-op, cada um escolhe o lutador com L2/R2 no próprio controle (recomendado: um dos dois
    com Liu Kang, Kung Lao, Sub-Zero ou Scorpion, por causa dos trechos de Brutality/Multality).
    Controle 2 com botões trocados: R3 nele abre a aba Controles dele. Cima no controle 2: defesa contínua.
