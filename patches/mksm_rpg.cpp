@@ -661,6 +661,10 @@ namespace mksm_rpg
                             const uint32_t r = pr[1] < cnt && tab ? rd32(rdram, tab + pr[1] * 4u) : 0u;
                             if (r && r < PS2_RAM_SIZE && static_cast<int16_t>(rd32(rdram, r + 0x28u) >> 16) > 0) { agarra = pr[0]; joga = pr[1]; break; }
                         }
+                        // Kintaro 81: a tentativa do par (0x1C2 do Kung Lao) toca mas não acerta no corpo dele (nenhum acerto, func_2FEDB8,
+                        // com ele de atacante); a do golpe de segurar dele (0x7BA) acerta, grava o vínculo e o arremesso em par continua o do
+                        // par (0x1C6 → 0x1C7). Medido em 01/12 com savestate_kintaro_perto_inimigo.bin (PLANO_JOGADOR3.md §1b).
+                        if (agarra && block == 81) agarra = 0x7BAu;
                         const uint32_t grab = head + 0x38u * 5u, throws = grab + 0x38u;
                         const bool ligado = root && rd32(rdram, root + 0x24u) == head && rd32(rdram, pre + 0x24u) == grab;
                         if (ligado && (!agarra || rd32(rdram, grab) != agarra))
