@@ -533,8 +533,8 @@ namespace mksm_rpg
         // A cada quadro de jogo: vida máxima com o atributo Vida e Regeneração. Sozinho, o jogador tem toda a
         // vida (save+0x90 × save+0x94); no co-op (save+0x88 = 1) a vida é um total dividido: cada um tem metade,
         // aqui com a Vida de cada um, e save+0x94 fica na média (o jogo soma as duas metades no save).
-        // Botões só do jogador (func_16C968(objeto, nó) põe na fila o nó que já casou e devolve 1): os nós enxertados em
-        // 0xB9000–0xBA000 (item, agarrão, R1+botão) não valem para inimigos, e o L1 original da Mileena/Jade não vale
+        // Botões só do jogador (func_16C968(objeto, nó) põe na fila o nó que já casou e devolve 1): os nós enxertados (isGraft)
+        // não valem para inimigos (no lugar, o golpe próprio do mesmo botão, ownTwin), e o L1 original da Mileena/Jade não vale
         // para o jogador (L1 livre; o golpe foi copiado para R1+bola). A lista de golpes é uma só por bloco.
         // Negar (devolver 0) não faz o casador procurar outro nó: ele zera os botões apertados, volta a lista ativa e sai do quadro.
         PS2Runtime::RecompiledFunction g_origMatch;
@@ -576,11 +576,24 @@ namespace mksm_rpg
         // Baraka 83, Reptile 84, Sub-Zero 88, Kitana 89, Johnny Cage 90). Ganham item, agarrão, agarrão correndo e L1 de
         // finalizar. Do 91 em diante o jogo trava (PLANO_PERSONAGENS.md §2c).
         bool foraVersus(int32_t b) { return b >= 2 && b < 91 && b != 82 && b != 83 && b != 84 && b != 88 && b != 89 && b != 90; }
+        // Tudo que enxertamos (item, agarrão, R1/R2+botão, L1 de finalizar, agarrão correndo, golpes do Kung Lao) é só do jogador.
+        bool isGraft(uint32_t n) { return (n >= 0xB9000u && n < 0xBD000u) || (n >= 0xD0000u && n < 0xD6000u); }
+        // Inimigo com o bloco de um jogador (a lista é uma por bloco; os inimigos também passam pelo casador, medido em 02/12):
+        // o primeiro nó próprio depois do enxerto que casou, com o mesmo botão, se não tem condição (+0x08, +0x0C, segurados,
+        // proibidos e ignorados zerados: casaria do mesmo jeito sem o enxerto); 0 se não há ou se tem condição.
+        uint32_t ownTwin(const uint8_t *rdram, uint32_t node)
+        {
+            const uint32_t bt = rd32(rdram, node + 0x14u);
+            for (uint32_t n = rd32(rdram, node + 0x24u), k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
+                if (!isGraft(n) && rd32(rdram, n + 0x14u) == bt)
+                    return rd32(rdram, n + 0x8u) == 0u && rd32(rdram, n + 0xCu) == 0u && rd32(rdram, n + 0x18u) == 0u ? n : 0u;
+            return 0u;
+        }
         void hookMatch(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t obj = getRegU32(ctx, 4), node = getRegU32(ctx, 5);
             const bool player = isPlayerObj(obj);
-            const bool copia = (node >= 0xB9000u && node < 0xBD000u) || (node >= 0xD0000u && node < 0xD6000u); // tudo que enxertamos (item, agarrão, R1+botão, golpes do Kung Lao) é só do jogador
+            const bool copia = isGraft(node);
             const int32_t blk = player ? static_cast<int16_t>(rd32(rdram, obj + 0x1E0Cu) >> 16) : -1;
             const uint32_t bt = rd32(rdram, node + 0x14u);
             const uint32_t own = obj == 0x5E6B40u ? 0u : 1u;
@@ -607,6 +620,18 @@ namespace mksm_rpg
                             return;
                         }
             }
+            // Inimigo com o bloco de um jogador: o enxerto que casou para ele (o agarrão no R2) escondia o golpe próprio do mesmo
+            // botão (Shadow Priest, Mercs, Mask Guard...), e negar só faz o casador sair. Vai para a fila o nó próprio (ownTwin), como
+            // na troca da raiz acima (a sublista dele não entra). As cópias em R1/R2 + botão continuam negadas (a IA teria de segurar R1/R2).
+            if (!player && copia && !(rd32(rdram, node + 0x8u) & 0x30000u))
+                if (const uint32_t twin = ownTwin(rdram, node))
+                {
+                    ctx->r[5] = _mm_set_epi64x(0, twin);
+                    g_origMatch(rdram, ctx, runtime);
+                    ctx->r[4] = _mm_set_epi64x(0, obj); ctx->r[5] = _mm_set_epi64x(0, node);
+                    setReturnU32(ctx, 0u);
+                    return;
+                }
             // Jogador: o L1 sem condição (+0x08 = 0) da Mileena/Jade/Ermac chefe sai (foi copiado para R1+bola); no Ermac
             // também o R1 sozinho (copiado para R1+triângulo) e o R2 dele (copiado para R1+R2; o R2 vira agarrão); nos outros,
             // os originais do R2, do R1 e do L1 sozinhos que ganharam cópia em R1/R2 + botão (g_moved).
@@ -1619,6 +1644,21 @@ namespace mksm_rpg
                 return false;
             grabWaitStep(w, true, gf), w.used = true; // R2 + botão no começo do toque
             if (grabWaitStep(w, false, gf) != 0xFFFFu)
+                return false;
+        }
+        { // inimigo com o bloco de um jogador: depois do enxerto, o primeiro nó próprio do mesmo botão, só se não tem condição
+            std::vector<uint8_t> ram(0xBA000, 0);
+            wr32(ram.data(), 0xB9118u + 0x14u, 0x2u), wr32(ram.data(), 0xB9118u + 0x24u, 0x100u);  // enxerto R2 → próprio quadrado
+            wr32(ram.data(), 0x100u + 0x14u, 0x80u), wr32(ram.data(), 0x100u + 0x24u, 0xB9150u);   // → enxerto R2 → próprio R2
+            wr32(ram.data(), 0xB9150u + 0x14u, 0x2u), wr32(ram.data(), 0xB9150u + 0x24u, 0x138u);
+            wr32(ram.data(), 0x138u + 0x14u, 0x2u);
+            if (ownTwin(ram.data(), 0xB9118u) != 0x138u)
+                return false;
+            wr32(ram.data(), 0x138u + 0x8u, 0x800000u); // com condição: não arrisca
+            if (ownTwin(ram.data(), 0xB9118u) != 0u)
+                return false;
+            wr32(ram.data(), 0x138u + 0x8u, 0u), wr32(ram.data(), 0x138u + 0x14u, 0x10u); // nenhum próprio com esse botão
+            if (ownTwin(ram.data(), 0xB9118u) != 0u)
                 return false;
         }
         if (levelStartXp(c, 1) != 0 || levelStartXp(c, 3) != 700 || levelStartXp(e, 3) != 900)
