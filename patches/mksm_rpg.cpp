@@ -237,6 +237,9 @@ namespace mksm_rpg
             return v;
         }
         void wr32(uint8_t *rdram, uint32_t addr, uint32_t v) { std::memcpy(rdram + (addr & PS2_RAM_MASK), &v, 4); }
+        // Tudo que enxertamos (item, agarrão, R1/R2+botão, L1 de finalizar, agarrão correndo, golpes e especiais do Kung Lao) é
+        // só do jogador: 0xB9000–0xBD000, 0xD0000–0xD6000 e 0xD8000–0xDC000 (ARQUITETURA.md §1).
+        bool isGraft(uint32_t n) { return (n >= 0xB9000u && n < 0xBD000u) || (n >= 0xD0000u && n < 0xD6000u) || (n >= 0xD8000u && n < 0xDC000u); }
         // x está na lista que começa em n (até 400 nós: a maior, a do Kintaro 81, tem ~200)?
         bool inChain(const uint8_t *rdram, uint32_t n, uint32_t x)
         {
@@ -275,7 +278,7 @@ namespace mksm_rpg
         uint32_t planR1Copies(const uint8_t *rdram, uint32_t root, uint32_t src[kMaxCopies], uint32_t dst[kMaxCopies], uint32_t mod[kMaxCopies], bool &sobra)
         {
             static const uint32_t slots[3] = {0x80u, 0x10u, 0x20u}, alone[3] = {0x2u, 0x8u, 0x4u}; // R2, R1 e L1 sozinhos
-            const auto own = [](uint32_t n) { return n < 0xB9000u || n >= 0xD6000u; };
+            const auto own = [](uint32_t n) { return !isGraft(n); };
             const uint32_t rootBt = rd32(rdram, root + 0x8u) == 0u ? rd32(rdram, root + 0x14u) : 0u;
             uint32_t busy[2] = {0u, 0u}, nsrc = 0; // vagas ocupadas no R1 e no R2
             for (uint32_t n = root, k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
@@ -310,23 +313,28 @@ namespace mksm_rpg
                 if (mod[i] == 0x20000u) sobra = true;
             return nsrc;
         }
-        // Lutador sem golpes: a lista em pé, fora os enxertos (0xB9000–0xD6000), só tem o nó vazio (anim 0xFFFF).
+        // Lutador sem golpes: a lista em pé, fora os enxertos (isGraft), só tem o nó vazio (anim 0xFFFF).
         bool onlyEmptyNodes(const uint8_t *rdram, uint32_t root)
         {
             for (uint32_t n = root, k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
-                if ((n < 0xB9000u || n >= 0xD6000u) && rd32(rdram, n) != 0xFFFFu) return false;
+                if (!isGraft(n) && rd32(rdram, n) != 0xFFFFu) return false;
             return true;
         }
-        // Golpes básicos de um doador (lutadores sem golpes, hookFrame): cópias rasas, em base, dos nós sem condição da lista
-        // que começa em src (botões de face sem o X, com ou sem direção, +0x0C = 0), encadeadas e terminando em next; as
-        // sublistas (combos) continuam as do doador. Devolve quantas copiou (até max).
-        uint32_t copyBasicNodes(uint8_t *rdram, uint32_t src, uint32_t base, uint32_t next, uint32_t max)
+        // Golpes de um doador (lutadores sem golpes, hookFrame): cópias rasas, em base, encadeadas e terminando em next, dos nós
+        // da lista que começa em src que são golpe básico (botão de face sem o X, sem direção, +0x08 só com bits 0xF00, +0x0C = 0)
+        // ou especial de R1 + quadrado, triângulo ou bola (+0x08 com o R1, 0x10000, e o número do especial, 0x10000000,
+        // 0x20000000 ou 0x40000000; com as variações de direção e as condições de nível em +0x0C, func_1B89E0: o nível comprado
+        // na loja em save+0x1C4 + jogador×0x1C + especial, 1 num jogo novo). O R1 + R2 (0x80000000) fica de fora: R1 + R2 é
+        // livre fora do Versus. As sublistas (combos) continuam as do doador. Devolve quantas copiou (até max).
+        uint32_t copyBorrowedNodes(uint8_t *rdram, uint32_t src, uint32_t base, uint32_t next, uint32_t max)
         {
             uint32_t nb = 0;
             for (uint32_t n = src, k = 0; n && n < PS2_RAM_SIZE && k < 400 && nb < max; n = rd32(rdram, n + 0x24u), ++k)
             {
-                const uint32_t b = rd32(rdram, n + 0x14u);
-                if ((rd32(rdram, n + 0x8u) & ~0xF00u) || rd32(rdram, n + 0xCu) || !b || (b & ~0xB0u)) continue;
+                const uint32_t b = rd32(rdram, n + 0x14u), f8 = rd32(rdram, n + 0x8u);
+                const bool basic = !(f8 & ~0xF00u) && !rd32(rdram, n + 0xCu) && b && !(b & ~0xB0u);
+                const bool special = (f8 & 0x10000u) && (f8 & 0x70000000u) && !(f8 & 0x80000000u) && (b & 0xB0u) && !(b & 0x2u);
+                if (!basic && !special) continue;
                 std::memcpy(rdram + base + nb++ * 0x38u, rdram + n, 0x38);
             }
             for (uint32_t i = 0; i < nb; ++i)
@@ -576,8 +584,6 @@ namespace mksm_rpg
         // Baraka 83, Reptile 84, Sub-Zero 88, Kitana 89, Johnny Cage 90). Ganham item, agarrão, agarrão correndo e L1 de
         // finalizar. Do 91 em diante o jogo trava (PLANO_PERSONAGENS.md §2c).
         bool foraVersus(int32_t b) { return b >= 2 && b < 91 && b != 82 && b != 83 && b != 84 && b != 88 && b != 89 && b != 90; }
-        // Tudo que enxertamos (item, agarrão, R1/R2+botão, L1 de finalizar, agarrão correndo, golpes do Kung Lao) é só do jogador.
-        bool isGraft(uint32_t n) { return (n >= 0xB9000u && n < 0xBD000u) || (n >= 0xD0000u && n < 0xD6000u); }
         // Inimigo com o bloco de um jogador (a lista é uma por bloco; os inimigos também passam pelo casador, medido em 02/12):
         // o primeiro nó próprio depois do enxerto que casou, com o mesmo botão, se não tem condição (+0x08, +0x0C, segurados,
         // proibidos e ignorados zerados: casaria do mesmo jeito sem o enxerto); 0 se não há ou se tem condição.
@@ -588,6 +594,29 @@ namespace mksm_rpg
                 if (!isGraft(n) && rd32(rdram, n + 0x14u) == bt)
                     return rd32(rdram, n + 0x8u) == 0u && rd32(rdram, n + 0xCu) == 0u && rd32(rdram, n + 0x18u) == 0u ? n : 0u;
             return 0u;
+        }
+        // Barra de fatality: cada acerto soma o byte +0x66 do registro da animação que acertou (func_1757D0, do 2º acerto do
+        // combo em diante, medido em 02/12). As animações de inimigo têm 0, então os golpes próprios de quem não é do Versus
+        // nunca enchiam a barra. Põe `gain` onde é 0 nos golpes próprios da lista que começa em root e nas sublistas (combos);
+        // os enxertos ficam de fora (as animações deles são do Kung Lao). cnt/tab = registro global (0x6B3000/0x6B3008).
+        // shortcut: um valor só para todos os golpes (os do Liu Kang dão de 5 a 40); por golpe, se o usuário pedir.
+        uint32_t giveBarGain(uint8_t *rdram, uint32_t root, uint8_t gain, uint32_t cnt, uint32_t tab)
+        {
+            uint32_t stack[16], sp = 0, changed = 0, visits = 0;
+            stack[sp++] = root;
+            while (sp && visits < 2000)
+                for (uint32_t n = stack[--sp]; n && n < PS2_RAM_SIZE && visits < 2000; n = rd32(rdram, n + 0x24u), ++visits)
+                {
+                    if (isGraft(n))
+                        continue;
+                    const uint32_t a = rd32(rdram, n) & 0xFFFFu;
+                    const uint32_t rec = a != 0xFFFFu && a < cnt && tab ? rd32(rdram, tab + a * 4u) : 0u;
+                    if (rec && rec + 0x67u <= PS2_RAM_SIZE && rdram[rec + 0x66u] == 0u)
+                        rdram[rec + 0x66u] = gain, ++changed;
+                    if (const uint32_t sub = rd32(rdram, n + 0x20u); sub && sp < 16)
+                        stack[sp++] = sub;
+                }
+            return changed;
         }
         void hookMatch(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
@@ -898,14 +927,15 @@ namespace mksm_rpg
                     }
                     // Lutadores sem golpes (a lista em pé é só o nó vazio, anim 0xFFFF: Noob Saibot, Smoke, Raiden, Kabal, Sonya,
                     // Shang Tsung 63, Ermac 85, os dois monges, 5, 6 e 23): quadrado, triângulo e bola do Kung Lao, carregado na
-                    // reserva. Cópias rasas dos nós da lista em pé dele sem condição (botões de face sem o X; hoje são três), em
-                    // 0xD4000 + j*0x400, logo depois do agarrão; os combos (sublistas) continuam os dele. Saem se a lista dele mudar
-                    // ou a animação da raiz dela sair da memória.
+                    // reserva, e os especiais dele em R1 + quadrado, triângulo e bola (pedido do usuário, 02/12; no nível comprado na
+                    // loja, como nos monges). Cópias rasas dos nós da lista em pé dele (copyBorrowedNodes; hoje 3 básicos e 135
+                    // especiais, com as variações de direção), em 0xD8000 + j*0x2000, logo depois do agarrão; os combos (sublistas)
+                    // continuam os dele. Saem se a lista dele mudar ou a animação da raiz dela sair da memória.
                     if (fora && root && rd32(rdram, root + 0x24u) == head)
                     {
-                        const uint32_t base = 0xD4000u + j * 0x400u, end = base + 0x400u, kl = rd32(rdram, 0x5CCF88u + 0x6Cu);
+                        const uint32_t base = 0xD8000u + j * 0x2000u, end = base + 0x2000u, kl = rd32(rdram, 0x5CCF88u + 0x6Cu);
                         const uint32_t after = rd32(rdram, pre + 0x24u) == grabNode ? grabNode : pre;
-                        const auto resto = [&]() { uint32_t n = base; for (int k = 0; n >= base && n < end && k < 20; ++k) n = rd32(rdram, n + 0x24u); return n; };
+                        const auto resto = [&]() { uint32_t n = base; for (int k = 0; n >= base && n < end && k < 160; ++k) n = rd32(rdram, n + 0x24u); return n; };
                         const uint32_t cntK = rd32(rdram, 0x6B3000u), tabK = rd32(rdram, 0x6B3008u);
                         const uint32_t a0 = kl && kl < PS2_RAM_SIZE ? rd32(rdram, kl) & 0xFFFFu : 0u;
                         const uint32_t rec = a0 && a0 < cntK && tabK ? rd32(rdram, tabK + a0 * 4u) : 0u;
@@ -914,13 +944,16 @@ namespace mksm_rpg
                         if (ok && (!ligado || feito[j] != kl))
                         {
                             const uint32_t next = ligado ? resto() : rd32(rdram, after + 0x24u);
-                            const uint32_t nb = copyBasicNodes(rdram, kl, base, next, 18);
+                            const uint32_t nb = copyBorrowedNodes(rdram, kl, base, next, 0x2000u / 0x38u);
                             wr32(rdram, after + 0x24u, nb ? base : next);
                             feito[j] = nb ? kl : 0u;
                         }
                         else if (!ok && ligado)
                             wr32(rdram, after + 0x24u, resto()), feito[j] = 0u;
                     }
+                    // Barra de fatality com os golpes próprios (giveBarGain): 10 por acerto, como o soco do Liu Kang.
+                    if (fora && root)
+                        giveBarGain(rdram, root, 10u, rd32(rdram, 0x6B3000u), rd32(rdram, 0x6B3008u));
                     // Agarrão correndo (Kung Lao, como no Versus): fora do Versus a lista de correr (+0x38) era a própria lista parada
                     // ("Golpe correndo", acima) e, correndo, o R2 saía como o agarrão parado. Agora ela começa pelo agarrão correndo do
                     // Kung Lao (nó 0x1CD em 0xD0000 + j*0x2000, com os 14 arremessos das mesmas chaves do parado; o último em par,
@@ -1006,7 +1039,7 @@ namespace mksm_rpg
                             const uint32_t bt = rd32(rdram, n + 0x14u);
                             // as origens são nós próprios: o L1 de finalizar (0x29, enxertado) vem antes do L1 delas (de 01/12 a 02/12 o
                             // R1+bola copiava a 0x29); as cópias (bola, triângulo) ainda contam para achar o nó de antes
-                            const bool enx = n >= 0xB9000u && n < 0xD6000u;
+                            const bool enx = isGraft(n);
                             if (bt == 0x4u && !l1 && !enx) l1 = n;
                             else if (bt == 0x20u && !prevCirc) prevCirc = p;
                             else if (bt == 0x30u && !src && !enx) src = n;
@@ -1606,25 +1639,25 @@ namespace mksm_rpg
             if (planR1Copies(ram.data(), 0x100u, src, dst, mod, sobra) != 1u || src[0] != 0x218u || dst[0] != 0x20u || mod[0] != 0x20000u || !sobra)
                 return false;
         }
-        { // golpes emprestados: só os nós sem condição de botões de face (sem o X) viram cópia, encadeados até next; e "sem
-          // golpes" = só o nó vazio fora dos enxertos (0xB9000–0xD6000)
-            std::vector<uint8_t> ram(0xD7000, 0);
-            const uint32_t nodes[5][4] = {{0x1A7u, 0u, 0u, 0x80u}, {0x1D0u, 0x10010000u, 0u, 0x80u}, {0x193u, 0x100u, 0u, 0x10u},
-                                          {0x29u, 0u, 0x2000u, 0x4u}, {0x40u, 0u, 0u, 0x40u}};
-            for (uint32_t i = 0; i < 5; ++i)
+        { // golpes emprestados: viram cópia os básicos (face sem o X, sem condição) e os especiais de R1 + face (com o nível em
+          // +0x0C); o L1 de finalizar, o X e o R1 + R2 não; encadeados até next; e "sem golpes" = só o nó vazio fora dos enxertos
+            std::vector<uint8_t> ram(0xDC000, 0);
+            const uint32_t nodes[6][4] = {{0x1A7u, 0u, 0u, 0x80u}, {0x1D0u, 0x10010000u, 0x201u, 0x80u}, {0x193u, 0x100u, 0u, 0x10u},
+                                          {0x29u, 0u, 0x2000u, 0x4u}, {0x40u, 0u, 0u, 0x40u}, {0x1ECu, 0x80010000u, 0x201u, 0x2u}};
+            for (uint32_t i = 0; i < 6; ++i)
             {
                 const uint32_t at = 0x100u + i * 0x38u;
                 wr32(ram.data(), at, nodes[i][0]), wr32(ram.data(), at + 0x8u, nodes[i][1]), wr32(ram.data(), at + 0xCu, nodes[i][2]);
-                wr32(ram.data(), at + 0x14u, nodes[i][3]), wr32(ram.data(), at + 0x20u, 0x700u + i), wr32(ram.data(), at + 0x24u, i < 4 ? at + 0x38u : 0u);
+                wr32(ram.data(), at + 0x14u, nodes[i][3]), wr32(ram.data(), at + 0x20u, 0x700u + i), wr32(ram.data(), at + 0x24u, i < 5 ? at + 0x38u : 0u);
             }
-            if (copyBasicNodes(ram.data(), 0x100u, 0xD4000u, 0x7F0u, 18) != 2u || rd32(ram.data(), 0xD4000u) != 0x1A7u ||
-                rd32(ram.data(), 0xD4024u) != 0xD4038u || rd32(ram.data(), 0xD4038u) != 0x193u || rd32(ram.data(), 0xD4058u) != 0x702u ||
-                rd32(ram.data(), 0xD405Cu) != 0x7F0u)
+            if (copyBorrowedNodes(ram.data(), 0x100u, 0xD8000u, 0x7F0u, 146) != 3u || rd32(ram.data(), 0xD8000u) != 0x1A7u ||
+                rd32(ram.data(), 0xD8024u) != 0xD8038u || rd32(ram.data(), 0xD8038u) != 0x1D0u || rd32(ram.data(), 0xD8044u) != 0x201u ||
+                rd32(ram.data(), 0xD8070u) != 0x193u || rd32(ram.data(), 0xD8090u) != 0x702u || rd32(ram.data(), 0xD8094u) != 0x7F0u)
                 return false;
-            wr32(ram.data(), 0x400u, 0xFFFFu), wr32(ram.data(), 0x424u, 0xB9000u), wr32(ram.data(), 0xB9024u, 0xD4000u), wr32(ram.data(), 0xD405Cu, 0u);
+            wr32(ram.data(), 0x400u, 0xFFFFu), wr32(ram.data(), 0x424u, 0xB9000u), wr32(ram.data(), 0xB9024u, 0xD8000u), wr32(ram.data(), 0xD8094u, 0u);
             if (!onlyEmptyNodes(ram.data(), 0x400u))
                 return false;
-            wr32(ram.data(), 0xD405Cu, 0x100u); // depois dos enxertos, um nó próprio com golpe
+            wr32(ram.data(), 0xD8094u, 0x100u); // depois dos enxertos, um nó próprio com golpe
             if (onlyEmptyNodes(ram.data(), 0x400u))
                 return false;
         }
@@ -1659,6 +1692,19 @@ namespace mksm_rpg
                 return false;
             wr32(ram.data(), 0x138u + 0x8u, 0u), wr32(ram.data(), 0x138u + 0x14u, 0x10u); // nenhum próprio com esse botão
             if (ownTwin(ram.data(), 0xB9118u) != 0u)
+                return false;
+        }
+        { // ganho de barra: golpe próprio e o da sublista (combo) ganham, o enxerto e quem já tinha ganho não mudam
+            std::vector<uint8_t> ram(0xBA000, 0);
+            const uint32_t tab = 0x1000u, recA = 0x2000u, recB = 0x2100u, recC = 0x2200u, recD = 0x2300u;
+            wr32(ram.data(), tab + 1u * 4u, recA), wr32(ram.data(), tab + 2u * 4u, recB), wr32(ram.data(), tab + 3u * 4u, recC), wr32(ram.data(), tab + 4u * 4u, recD);
+            ram[recD + 0x66u] = 40u;
+            wr32(ram.data(), 0x100u, 1u), wr32(ram.data(), 0x124u, 0xB9118u), wr32(ram.data(), 0x120u, 0x200u); // próprio (anim 1) → enxerto
+            wr32(ram.data(), 0xB9118u, 2u), wr32(ram.data(), 0xB9118u + 0x24u, 0x300u);                         // enxerto (anim 2) → próprio
+            wr32(ram.data(), 0x300u, 4u);                                                                       // anim 4: já tinha 40
+            wr32(ram.data(), 0x200u, 0x01000003u);                                                              // sublista: anim 3
+            if (giveBarGain(ram.data(), 0x100u, 10u, 5u, tab) != 2u || ram[recA + 0x66u] != 10u || ram[recB + 0x66u] != 0u ||
+                ram[recC + 0x66u] != 10u || ram[recD + 0x66u] != 40u || giveBarGain(ram.data(), 0x100u, 10u, 5u, tab) != 0u)
                 return false;
         }
         if (levelStartXp(c, 1) != 0 || levelStartXp(c, 3) != 700 || levelStartXp(e, 3) != 900)
