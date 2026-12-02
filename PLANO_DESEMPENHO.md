@@ -105,7 +105,7 @@ Esperado nas duas linhas: raiden `4ff24d7ae57ce969`, fase4 `eb01c45fec2ce0b7`, m
 ```bash
 D=/tmp/mksm; rm -rf $D; mkdir -p $D; cd $D; cp /run/media/valk/linux_arquivos/projetos/ShaolinMonks/PS2Recomp/imgui.ini .
 PS2X_PERF=1 MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD=xs MKSM_AUTO_PAD_UNTIL=40 MKSM_AUTO_HOLD="x@45-45.3,x@50-50.3,x@55-55.3,x@60-60.3,x@65-65.3,x@70-70.3,x@75-75.3,x@80-80.3,x@85-85.3,x@90-90.3,x@95-95.3,x@100-100.3,x@105-105.3,x@110-110.3,x@115-115.3,x@120-120.3" timeout 130 /run/media/valk/linux_arquivos/projetos/ShaolinMonks/PS2Recomp/out/build/ps2xRuntime/ps2EntryRunner /run/media/valk/linux_arquivos/projetos/ShaolinMonks/extraido_full/SLUS_210.87 > log.txt 2>&1
-grep "perf\] janela" log.txt | awk -F'|' '{print NR*2"s", $3}' | tr '\n' ' '
+grep -a "perf\] t=[0-9.]* janela" log.txt | awk -F'|' '{print NR*2"s", $3}' | tr '\n' ' '
 ```
 Esperado: uma lista `2s vsync 60.0/s 4s ...`. **60/s = velocidade certa**; abaixo de 55 o jogo fica em câmera lenta. Linha do tempo: 0–40 s menus e seleção; ~48 s carregando a fase; 58–155 s a cutscene do Goro's Lair (o Raiden); depois a gameplay. Com o renderizador atual, as quedas conhecidas são em 64–68 s e 78–80 s (~33–36/s).
 - Para o **renderizador novo**, ponha `PS2X_GS_HW=1` no começo da linha do jogo.
