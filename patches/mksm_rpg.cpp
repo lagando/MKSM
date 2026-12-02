@@ -350,8 +350,8 @@ namespace mksm_rpg
         }
         // Golpe de qualquer lutador em qualquer lutador de fora do Versus (pedido do usuário, 02/12): no mksm.ini (o jogar.sh exporta
         // cada linha), GOLPE_<quem recebe>_<botão>=<doador>_<botão>, com os números da escolha de lutador (kFighters, ps2_runtime.cpp).
-        // Botões: Q quadrado, T triângulo, O bola, com R1 ou R2 na frente para segurado (R1T = R1 + triângulo). Valor vazio desliga
-        // uma troca de fábrica. O doador tem de estar carregado: um jogador, um inimigo da fase, o Kung Lao escondido (jogador 3) ou
+        // Botões: Q quadrado, T triângulo, O bola, com R1 ou R2 na frente para segurado (R1T = R1 + triângulo). Um valor que não é troca
+        // (=0; o vazio some no Jogar.bat do Windows) desliga uma troca de fábrica. O doador tem de estar carregado: um jogador, um inimigo da fase, o Kung Lao escondido (jogador 3) ou
         // um dos jogadores 4 e 5 escondidos, que o hookLoadChar carrega para as trocas (até dois doadores por sala).
         bool lerBotao(const char *s, Botao &b)
         {

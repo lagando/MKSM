@@ -84,6 +84,8 @@ if [[ ! -f "$OUT/mksm.ini" ]]; then  # o jogo regrava as chaves gráficas e mant
 fi
 grep -q 'RPG_' "$OUT/mksm.ini" || # pasta de antes do modo RPG: só acrescenta as chaves dele
   sed -n '/^# Modo RPG/,/^# Cada slot RPG/p' "$AQUI/scripts/jogar.sh" | crlf >> "$OUT/mksm.ini"
+grep -q 'GOLPE_' "$OUT/mksm.ini" || # pasta de antes das trocas de golpes: só acrescenta o exemplo
+  sed -n '/^# Golpe de outro lutador/,/^#   GOLPE_72/p' "$AQUI/scripts/jogar.sh" | crlf >> "$OUT/mksm.ini"
 
 crlf > "$OUT/LEIA-ME.txt" <<'EOF'
 ShaolinMonks RPG: Mortal Kombat: Shaolin Monks recompilado para PC, versão Windows portátil

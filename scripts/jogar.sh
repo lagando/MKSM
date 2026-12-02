@@ -35,6 +35,10 @@
 #   RPG_INIMIGO_DANO=30      % de dano a mais dos inimigos   RPG_INIMIGO_VIDA=30   % de vida a mais dos inimigos
 #   RPG_INIMIGO_POR_NIVEL=0  % a mais nos dois por nível do jogador
 # Cada slot RPG guarda o perfil em rpg_mc0_slot<n>.ini, ao lado deste mksm.ini (copie junto com o save).
+# Golpe de outro lutador em quem é de fora do Versus: GOLPE_<quem>_<botão>=<doador>_<botão>, com os números da
+#   escolha de lutador (README, "Outros lutadores"). Botões Q, T, O; com R1 ou R2 na frente, segurado (R1T = R1 + triângulo).
+#   GOLPE_75_R1T=74_T     R1 + triângulo da Sonya = triângulo do Jax (já vem assim, com GOLPE_75_R1O=74_O)
+#   GOLPE_72_R1T=74_T     o mesmo no Raiden      GOLPE_75_R1T=0   desliga a troca de fábrica
 # Menu "Gráfico": R3 nos menus, na pausa (Select) e no mapa, ou F1 a qualquer hora. As opções valem na
 # hora (renderizador e thread ao reiniciar) e ficam gravadas neste mksm.ini. F12: painel de depuração.
 # Dois controles: o segundo joga na porta 2; o teclado só no primeiro jogador.
