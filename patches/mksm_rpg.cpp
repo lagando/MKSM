@@ -585,14 +585,28 @@ namespace mksm_rpg
         // finalizar. Do 91 em diante o jogo trava (PLANO_PERSONAGENS.md §2c).
         bool foraVersus(int32_t b) { return b >= 2 && b < 91 && b != 82 && b != 83 && b != 84 && b != 88 && b != 89 && b != 90; }
         // Inimigo com o bloco de um jogador (a lista é uma por bloco; os inimigos também passam pelo casador, medido em 02/12):
-        // o primeiro nó próprio depois do enxerto que casou, com o mesmo botão, se não tem condição (+0x08, +0x0C, segurados,
-        // proibidos e ignorados zerados: casaria do mesmo jeito sem o enxerto); 0 se não há ou se tem condição.
-        uint32_t ownTwin(const uint8_t *rdram, uint32_t node)
+        // o nó próprio depois do enxerto que casou que o casador teria escolhido no lugar dele: o primeiro com o mesmo botão cujas
+        // exigências de segurado no +0x08 (0x100–0x80000, func_16B950: direções, botões de face, R1, R2, L1, L2) batem com os
+        // segurados do inimigo (held, obj+0x278); os que pedem um segurado que ele não tem são pulados, como no jogo (o R1 +
+        // triângulo antes do triângulo). Desiste (0) em condição que não sabe conferir (+0x0C, outros bits do +0x08, proibidos ou
+        // ignorados) ou sem nó próprio com esse botão.
+        uint32_t ownTwin(const uint8_t *rdram, uint32_t node, uint32_t held)
         {
+            static const uint32_t pad[12] = {0x2000u, 0x8000u, 0x1000u, 0x4000u, 0x80u, 0x40u, 0x10u, 0x20u, 0x8u, 0x2u, 0x4u, 0x1u};
             const uint32_t bt = rd32(rdram, node + 0x14u);
             for (uint32_t n = rd32(rdram, node + 0x24u), k = 0; n && k < 300; n = rd32(rdram, n + 0x24u), ++k)
-                if (!isGraft(n) && rd32(rdram, n + 0x14u) == bt)
-                    return rd32(rdram, n + 0x8u) == 0u && rd32(rdram, n + 0xCu) == 0u && rd32(rdram, n + 0x18u) == 0u ? n : 0u;
+            {
+                if (isGraft(n) || rd32(rdram, n + 0x14u) != bt)
+                    continue;
+                const uint32_t f8 = rd32(rdram, n + 0x8u);
+                if ((f8 & ~0xFFF00u) || rd32(rdram, n + 0xCu) || rd32(rdram, n + 0x18u))
+                    return 0u;
+                uint32_t need = 0u;
+                for (uint32_t b = 0; b < 12; ++b)
+                    if (f8 & (0x100u << b)) need |= pad[b];
+                if ((held & need) == need)
+                    return n;
+            }
             return 0u;
         }
         // Barra de fatality: cada acerto soma o byte +0x66 do registro da animação do atacante (func_1757D0, func_175998 e
@@ -655,7 +669,7 @@ namespace mksm_rpg
             // botão (Shadow Priest, Mercs, Mask Guard...), e negar só faz o casador sair. Vai para a fila o nó próprio (ownTwin), como
             // na troca da raiz acima (a sublista dele não entra). As cópias em R1/R2 + botão continuam negadas (a IA teria de segurar R1/R2).
             if (!player && copia && !(rd32(rdram, node + 0x8u) & 0x30000u))
-                if (const uint32_t twin = ownTwin(rdram, node))
+                if (const uint32_t twin = ownTwin(rdram, node, rd32(rdram, obj + 0x278u)))
                 {
                     ctx->r[5] = _mm_set_epi64x(0, twin);
                     g_origMatch(rdram, ctx, runtime);
@@ -1703,13 +1717,18 @@ namespace mksm_rpg
             wr32(ram.data(), 0x100u + 0x14u, 0x80u), wr32(ram.data(), 0x100u + 0x24u, 0xB9150u);   // → enxerto R2 → próprio R2
             wr32(ram.data(), 0xB9150u + 0x14u, 0x2u), wr32(ram.data(), 0xB9150u + 0x24u, 0x138u);
             wr32(ram.data(), 0x138u + 0x14u, 0x2u);
-            if (ownTwin(ram.data(), 0xB9118u) != 0x138u)
+            if (ownTwin(ram.data(), 0xB9118u, 0u) != 0x138u)
                 return false;
-            wr32(ram.data(), 0x138u + 0x8u, 0x800000u); // com condição: não arrisca
-            if (ownTwin(ram.data(), 0xB9118u) != 0u)
+            wr32(ram.data(), 0x138u + 0x8u, 0x800000u); // com condição que não sabe conferir: não arrisca
+            if (ownTwin(ram.data(), 0xB9118u, 0u) != 0u)
                 return false;
             wr32(ram.data(), 0x138u + 0x8u, 0u), wr32(ram.data(), 0x138u + 0x14u, 0x10u); // nenhum próprio com esse botão
-            if (ownTwin(ram.data(), 0xB9118u) != 0u)
+            if (ownTwin(ram.data(), 0xB9118u, 0u) != 0u)
+                return false;
+            // R1 + R2 (próprio, pede o R1 segurado) antes do R2 sozinho: sem o R1 pula para o sozinho; com o R1 fica o R1 + R2
+            wr32(ram.data(), 0x138u + 0x14u, 0x2u), wr32(ram.data(), 0x100u + 0x14u, 0x2u), wr32(ram.data(), 0x100u + 0x8u, 0x10000u);
+            wr32(ram.data(), 0xB9118u + 0x24u, 0x100u), wr32(ram.data(), 0x100u + 0x24u, 0x138u);
+            if (ownTwin(ram.data(), 0xB9118u, 0u) != 0x138u || ownTwin(ram.data(), 0xB9118u, 0x8u) != 0x100u)
                 return false;
         }
         if (levelStartXp(c, 1) != 0 || levelStartXp(c, 3) != 700 || levelStartXp(e, 3) != 900)
