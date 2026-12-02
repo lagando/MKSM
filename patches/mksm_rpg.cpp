@@ -595,10 +595,12 @@ namespace mksm_rpg
                     return rd32(rdram, n + 0x8u) == 0u && rd32(rdram, n + 0xCu) == 0u && rd32(rdram, n + 0x18u) == 0u ? n : 0u;
             return 0u;
         }
-        // Barra de fatality: cada acerto soma o byte +0x66 do registro da animação que acertou (func_1757D0, do 2º acerto do
-        // combo em diante, medido em 02/12). As animações de inimigo têm 0, então os golpes próprios de quem não é do Versus
-        // nunca enchiam a barra. Põe `gain` onde é 0 nos golpes próprios da lista que começa em root e nas sublistas (combos);
-        // os enxertos ficam de fora (as animações deles são do Kung Lao). cnt/tab = registro global (0x6B3000/0x6B3008).
+        // Barra de fatality: cada acerto soma o byte +0x66 do registro da animação do atacante (func_1757D0, func_175998 e
+        // func_175668, conforme o alvo; só do 2º acerto do combo em diante, func_174B90; medido em 02/12). As animações de inimigo
+        // têm 0, então os golpes próprios de quem não é do Versus nunca enchiam a barra. Põe `gain` onde é 0 nos golpes próprios da
+        // lista que começa em root e nas sublistas (combos); os enxertos ficam de fora (as animações deles são do Kung Lao).
+        // cnt/tab = registro global (0x6B3000/0x6B3008). Muda o registro (não um gancho que põe e tira em volta da chamada: a função
+        // recompilada pode parar num ponto do escalonador e terminar depois, fora do gancho; ARQUITETURA.md, armadilhas).
         // shortcut: um valor só para todos os golpes (os do Liu Kang dão de 5 a 40); por golpe, se o usuário pedir.
         uint32_t giveBarGain(uint8_t *rdram, uint32_t root, uint8_t gain, uint32_t cnt, uint32_t tab)
         {
@@ -951,8 +953,11 @@ namespace mksm_rpg
                         else if (!ok && ligado)
                             wr32(rdram, after + 0x24u, resto()), feito[j] = 0u;
                     }
-                    // Barra de fatality com os golpes próprios (giveBarGain): 10 por acerto, como o soco do Liu Kang.
-                    if (fora && root)
+                    // Barra de fatality com os golpes próprios (giveBarGain, 10 por acerto, o soco do Liu Kang), só para quem está com o
+                    // gerente de golpes finais emprestado (o bloco dele no +0 do gerente do Kung Lao, gravado no fim do hookFrame): encher a
+                    // barra de quem não tem gerente trava a sala da fatality (PLANO_PERSONAGENS.md, "Barra de fatality"). Com o Kung Lao
+                    // entrando, os lutadores são recarregados e os registros voltam a 0.
+                    if (fora && root && rd32(rdram, 0x5BB2B8u + 0x610u) == static_cast<uint32_t>(block))
                         giveBarGain(rdram, root, 10u, rd32(rdram, 0x6B3000u), rd32(rdram, 0x6B3008u));
                     // Agarrão correndo (Kung Lao, como no Versus): fora do Versus a lista de correr (+0x38) era a própria lista parada
                     // ("Golpe correndo", acima) e, correndo, o R2 saía como o agarrão parado. Agora ela começa pelo agarrão correndo do
@@ -1679,6 +1684,19 @@ namespace mksm_rpg
             if (grabWaitStep(w, false, gf) != 0xFFFFu)
                 return false;
         }
+        { // ganho de barra: golpe próprio e o da sublista (combo) ganham, o enxerto e quem já tinha ganho não mudam
+            std::vector<uint8_t> ram(0xBA000, 0);
+            const uint32_t tab = 0x1000u, recA = 0x2000u, recB = 0x2100u, recC = 0x2200u, recD = 0x2300u;
+            wr32(ram.data(), tab + 1u * 4u, recA), wr32(ram.data(), tab + 2u * 4u, recB), wr32(ram.data(), tab + 3u * 4u, recC), wr32(ram.data(), tab + 4u * 4u, recD);
+            ram[recD + 0x66u] = 40u;
+            wr32(ram.data(), 0x100u, 1u), wr32(ram.data(), 0x124u, 0xB9118u), wr32(ram.data(), 0x120u, 0x200u); // próprio (anim 1) → enxerto
+            wr32(ram.data(), 0xB9118u, 2u), wr32(ram.data(), 0xB9118u + 0x24u, 0x300u);                         // enxerto (anim 2) → próprio
+            wr32(ram.data(), 0x300u, 4u);                                                                       // anim 4: já tinha 40
+            wr32(ram.data(), 0x200u, 0x01000003u);                                                              // sublista: anim 3
+            if (giveBarGain(ram.data(), 0x100u, 10u, 5u, tab) != 2u || ram[recA + 0x66u] != 10u || ram[recB + 0x66u] != 0u ||
+                ram[recC + 0x66u] != 10u || ram[recD + 0x66u] != 40u || giveBarGain(ram.data(), 0x100u, 10u, 5u, tab) != 0u)
+                return false;
+        }
         { // inimigo com o bloco de um jogador: depois do enxerto, o primeiro nó próprio do mesmo botão, só se não tem condição
             std::vector<uint8_t> ram(0xBA000, 0);
             wr32(ram.data(), 0xB9118u + 0x14u, 0x2u), wr32(ram.data(), 0xB9118u + 0x24u, 0x100u);  // enxerto R2 → próprio quadrado
@@ -1692,19 +1710,6 @@ namespace mksm_rpg
                 return false;
             wr32(ram.data(), 0x138u + 0x8u, 0u), wr32(ram.data(), 0x138u + 0x14u, 0x10u); // nenhum próprio com esse botão
             if (ownTwin(ram.data(), 0xB9118u) != 0u)
-                return false;
-        }
-        { // ganho de barra: golpe próprio e o da sublista (combo) ganham, o enxerto e quem já tinha ganho não mudam
-            std::vector<uint8_t> ram(0xBA000, 0);
-            const uint32_t tab = 0x1000u, recA = 0x2000u, recB = 0x2100u, recC = 0x2200u, recD = 0x2300u;
-            wr32(ram.data(), tab + 1u * 4u, recA), wr32(ram.data(), tab + 2u * 4u, recB), wr32(ram.data(), tab + 3u * 4u, recC), wr32(ram.data(), tab + 4u * 4u, recD);
-            ram[recD + 0x66u] = 40u;
-            wr32(ram.data(), 0x100u, 1u), wr32(ram.data(), 0x124u, 0xB9118u), wr32(ram.data(), 0x120u, 0x200u); // próprio (anim 1) → enxerto
-            wr32(ram.data(), 0xB9118u, 2u), wr32(ram.data(), 0xB9118u + 0x24u, 0x300u);                         // enxerto (anim 2) → próprio
-            wr32(ram.data(), 0x300u, 4u);                                                                       // anim 4: já tinha 40
-            wr32(ram.data(), 0x200u, 0x01000003u);                                                              // sublista: anim 3
-            if (giveBarGain(ram.data(), 0x100u, 10u, 5u, tab) != 2u || ram[recA + 0x66u] != 10u || ram[recB + 0x66u] != 0u ||
-                ram[recC + 0x66u] != 10u || ram[recD + 0x66u] != 40u || giveBarGain(ram.data(), 0x100u, 10u, 5u, tab) != 0u)
                 return false;
         }
         if (levelStartXp(c, 1) != 0 || levelStartXp(c, 3) != 700 || levelStartXp(e, 3) != 900)
