@@ -274,7 +274,7 @@ namespace mksm_rpg
         // sozinho; R1 sozinho; L1 sozinho; "R2 + botão" em qualquer vaga. Os sozinhos sem vaga no R1 vão para um R2 + botão livre.
         // Ocupada = nó próprio com esse segurado e esse botão; o botão da raiz sem condição fica por último (ela casa antes das
         // cópias). sobra = nó com R2 segurado sem cópia, ou cópia no R2: o agarrão tem de esperar.
-        constexpr uint32_t kMaxCopies = 6;
+        constexpr uint32_t kMaxCopies = 10;
         uint32_t planR1Copies(const uint8_t *rdram, uint32_t root, uint32_t src[kMaxCopies], uint32_t dst[kMaxCopies], uint32_t mod[kMaxCopies], bool &sobra)
         {
             static const uint32_t slots[3] = {0x80u, 0x10u, 0x20u}, alone[3] = {0x2u, 0x8u, 0x4u}; // R2, R1 e L1 sozinhos
@@ -320,13 +320,17 @@ namespace mksm_rpg
                 if (!isGraft(n) && rd32(rdram, n) != 0xFFFFu) return false;
             return true;
         }
+        // Botão de um golpe (+0x14 apertado; f8 = o R1/R2 segurado do +0x08) e uma troca de golpe entre lutadores (GOLPE_*, abaixo).
+        struct Botao { uint32_t bt, f8; };
+        struct Troca { Botao recebe; int32_t doador; Botao doa; };
         // Golpes de um doador (lutadores sem golpes, hookFrame): cópias rasas, em base, encadeadas e terminando em next, dos nós
         // da lista que começa em src que são golpe básico (botão de face sem o X, sem direção, +0x08 só com bits 0xF00, +0x0C = 0)
         // ou especial de R1 + quadrado, triângulo ou bola (+0x08 com o R1, 0x10000, e o número do especial, 0x10000000,
         // 0x20000000 ou 0x40000000; com as variações de direção e as condições de nível em +0x0C, func_1B89E0: o nível comprado
         // na loja em save+0x1C4 + jogador×0x1C + especial, 1 num jogo novo). O R1 + R2 (0x80000000) fica de fora: R1 + R2 é
-        // livre fora do Versus. As sublistas (combos) continuam as do doador. Devolve quantas copiou (até max).
-        uint32_t copyBorrowedNodes(uint8_t *rdram, uint32_t src, uint32_t base, uint32_t next, uint32_t max)
+        // livre fora do Versus. Os golpes cujo botão de face + R1/R2 está em skip (as trocas do jogador) também ficam de fora.
+        // As sublistas (combos) continuam as do doador. Devolve quantas copiou (até max).
+        uint32_t copyBorrowedNodes(uint8_t *rdram, uint32_t src, uint32_t base, uint32_t next, uint32_t max, const Botao *skip = nullptr, uint32_t nskip = 0)
         {
             uint32_t nb = 0;
             for (uint32_t n = src, k = 0; n && n < PS2_RAM_SIZE && k < 400 && nb < max; n = rd32(rdram, n + 0x24u), ++k)
@@ -334,65 +338,102 @@ namespace mksm_rpg
                 const uint32_t b = rd32(rdram, n + 0x14u), f8 = rd32(rdram, n + 0x8u);
                 const bool basic = !(f8 & ~0xF00u) && !rd32(rdram, n + 0xCu) && b && !(b & ~0xB0u);
                 const bool special = (f8 & 0x10000u) && (f8 & 0x70000000u) && !(f8 & 0x80000000u) && (b & 0xB0u) && !(b & 0x2u);
-                if (!basic && !special) continue;
+                bool trocado = false;
+                for (uint32_t i = 0; i < nskip && !trocado; ++i)
+                    trocado = (b & 0xB0u) == skip[i].bt && (f8 & 0x30000u) == skip[i].f8;
+                if ((!basic && !special) || trocado) continue;
                 std::memcpy(rdram + base + nb++ * 0x38u, rdram + n, 0x38);
             }
             for (uint32_t i = 0; i < nb; ++i)
                 wr32(rdram, base + i * 0x38u + 0x24u, i + 1 < nb ? base + (i + 1) * 0x38u : next);
             return nb;
         }
-        // Lista em pé do Kung Lao carregado na reserva (área kReserveArea, o "jogador 3", quando ele não está na partida): o jogo não
-        // grava a entrada dela na tabela de listas (0x5CCF88 + 1*0x6C fica 0) e deixa os campos +0x20 (sublista) e +0x24 (próximo)
-        // dos nós como índices (1 = a raiz; 0 = nenhum), que ele só troca por endereços (raiz + (índice − 1) × 0x38) ao registrar
-        // a lista de um jogador de verdade (medido em 02/12 no Ko-op de dois lutadores de fora do Versus; confere nó a nó com a
-        // lista do jogo novo). A raiz é o R1 + quadrado do nível 5 (anim 0x1D0, +0x08 0x10010000, +0x0C 0x210, botão 0x80) com
-        // sublista 2 e próximo 3 (ou já trocados: raiz + 0x38 e raiz + 0x70). Devolve a raiz ou 0.
-        uint32_t findKungLaoListIn(const uint8_t *rdram, uint32_t base, uint32_t size)
+        // Golpe de qualquer lutador em qualquer lutador de fora do Versus (pedido do usuário, 02/12): no mksm.ini (o jogar.sh exporta
+        // cada linha), GOLPE_<quem recebe>_<botão>=<doador>_<botão>, com os números da escolha de lutador (kFighters, ps2_runtime.cpp).
+        // Botões: Q quadrado, T triângulo, O bola, com R1 ou R2 na frente para segurado (R1T = R1 + triângulo). Valor vazio desliga
+        // uma troca de fábrica. O doador tem de estar carregado: um jogador, um inimigo da fase, o Kung Lao escondido (jogador 3) ou
+        // um dos jogadores 4 e 5 escondidos, que o hookLoadChar carrega para as trocas (até dois doadores por sala).
+        bool lerBotao(const char *s, Botao &b)
         {
-            for (uint32_t a = base & ~3u; a + 0x38u <= base + size && a + 0x38u <= PS2_RAM_SIZE; a += 4u)
-                if (rd32(rdram, a) == 0x1D0u && rd32(rdram, a + 0x8u) == 0x10010000u && rd32(rdram, a + 0xCu) == 0x210u &&
-                    (rd32(rdram, a + 0x14u) & 0xFFFFu) == 0x80u &&
-                    ((rd32(rdram, a + 0x20u) == 2u && rd32(rdram, a + 0x24u) == 3u) ||
-                     (rd32(rdram, a + 0x20u) == a + 0x38u && rd32(rdram, a + 0x24u) == a + 0x70u)))
-                    return a;
-            return 0u;
+            b = {0u, 0u};
+            if (s[0] == 'R' && (s[1] == '1' || s[1] == '2'))
+                b.f8 = s[1] == '1' ? 0x10000u : 0x20000u, s += 2;
+            b.bt = s[0] == 'Q' ? 0x80u : s[0] == 'T' ? 0x10u : s[0] == 'O' ? 0x20u : 0u;
+            return b.bt && s[1] == '\0';
         }
-        // Troca no lugar os índices de +0x20/+0x24 por endereços (root + (índice − 1) × 0x38) nos nós alcançáveis a partir de root
-        // (índice 1). Confere tudo antes de escrever: um valor que não é nulo, endereço (>= 0x80000) nem índice até maxNodes faz
-        // desistir sem mexer em nada. Devolve quantos nós trocou (0 se desistiu ou se já estava trocado).
-        uint32_t resolveNodeIndices(uint8_t *rdram, uint32_t root, uint32_t maxNodes)
+        constexpr const char *kBotoes[9] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O"};
+        // Trocas de fábrica, valem sem a chave no mksm.ini: R1 + triângulo e R1 + bola da Sonya são o triângulo e a bola do Jax
+        // (pedido do usuário, 02/12).
+        struct TrocaPadrao { int32_t recebe; const char *botao, *valor; };
+        constexpr TrocaPadrao kTrocasPadrao[] = {{75, "R1T", "74_T"}, {75, "R1O", "74_O"}};
+        uint32_t trocasDe(int32_t f, Troca out[9])
         {
-            std::vector<uint8_t> seen(maxNodes + 1u, 0);
-            std::vector<uint32_t> todo{1u}, order;
-            seen[1] = 1;
-            while (!todo.empty())
+            uint32_t n = 0;
+            for (const char *bn : kBotoes)
             {
-                const uint32_t idx = todo.back();
-                todo.pop_back();
-                const uint32_t n = root + (idx - 1u) * 0x38u;
-                if (n + 0x38u > PS2_RAM_SIZE)
-                    return 0u;
-                order.push_back(idx);
-                for (const uint32_t off : {0x20u, 0x24u})
-                {
-                    const uint32_t v = rd32(rdram, n + off);
-                    if (v == 0u || v >= 0x80000u)
-                        continue;
-                    if (v > maxNodes)
-                        return 0u;
-                    if (!seen[v])
-                        seen[v] = 1, todo.push_back(v);
-                }
+                char chave[32];
+                std::snprintf(chave, sizeof chave, "GOLPE_%d_%s", static_cast<int>(f), bn);
+                const char *v = std::getenv(chave);
+                for (const TrocaPadrao &pd : kTrocasPadrao)
+                    if (!v && pd.recebe == f && std::strcmp(pd.botao, bn) == 0)
+                        v = pd.valor;
+                const char *sep = v ? std::strchr(v, '_') : nullptr;
+                Troca t{};
+                if (!sep || !lerBotao(bn, t.recebe) || !lerBotao(sep + 1, t.doa))
+                    continue;
+                t.doador = std::atoi(v);
+                if (t.doador >= 0 && t.doador < 91 && t.doador != f)
+                    out[n++] = t;
             }
-            uint32_t changed = 0;
-            for (const uint32_t idx : order)
-                for (const uint32_t off : {0x20u, 0x24u})
-                {
-                    const uint32_t at = root + (idx - 1u) * 0x38u + off, v = rd32(rdram, at);
-                    if (v != 0u && v < 0x80000u)
-                        wr32(rdram, at, root + (v - 1u) * 0x38u), changed += off == 0x24u;
-                }
-            return changed;
+            return n;
+        }
+        // O nó do doador para um botão: o primeiro da lista dele (fora os enxertos) com esse botão (+0x14 exato) e esse R1/R2
+        // segurado; os básicos (sem R1/R2) sem condição; entre as versões de nível de um especial (+0x0C), a do nível 1. 0 se não há.
+        uint32_t donorNode(const uint8_t *rdram, uint32_t root, Botao b)
+        {
+            uint32_t first = 0;
+            for (uint32_t n = root, k = 0; n && n < PS2_RAM_SIZE && k < 400; n = rd32(rdram, n + 0x24u), ++k)
+            {
+                const uint32_t f8 = rd32(rdram, n + 0x8u), fc = rd32(rdram, n + 0xCu);
+                if (isGraft(n) || rd32(rdram, n + 0x14u) != b.bt || (f8 & 0x30000u) != b.f8 || (!b.f8 && ((f8 & ~0xF00u) || fc)))
+                    continue;
+                if (!fc || (fc & 0x1Fu) == 0x1u)
+                    return n;
+                if (!first)
+                    first = n;
+            }
+            return first;
+        }
+        // Lutador carregado em cada jogador escondido (índices 2, 3 e 4 das tabelas por jogador: o 2 é o Kung Lao da reserva, o 3 e
+        // o 4 os doadores das trocas; hookLoadChar), guardado na RAM do jogo em 0xDC000 (livre): "MKSX" e três números (-1 = vazio).
+        // Na RAM, e não numa variável do runtime, porque o save state de depuração devolve a RAM sem refazer a carga da sala.
+        constexpr uint32_t kExtraInfo = 0xDC000u, kExtraMagic = 0x58534B4Du;
+        int32_t extraFighter(const uint8_t *rdram, uint32_t i)
+        {
+            return rd32(rdram, kExtraInfo) == kExtraMagic ? static_cast<int32_t>(rd32(rdram, kExtraInfo + 4u + i * 4u)) : -1;
+        }
+        void setExtraFighter(uint8_t *rdram, uint32_t i, int32_t f)
+        {
+            if (rd32(rdram, kExtraInfo) != kExtraMagic)
+                for (uint32_t k = 0; k < 3; ++k) wr32(rdram, kExtraInfo + 4u + k * 4u, 0xFFFFFFFFu);
+            wr32(rdram, kExtraInfo, kExtraMagic);
+            wr32(rdram, kExtraInfo + 4u + i * 4u, static_cast<uint32_t>(f));
+        }
+        // Lista em pé (registrada, com endereços) de um doador carregado: a da tabela de listas, se o jogo a gravou para o bloco
+        // (jogadores e inimigos da fase); senão a da vaga do jogador escondido que o carregou (0x6FB148 + índice×8 + 4: para eles o
+        // jogo registra a lista mas não grava a tabela; medido em 02/12 no Kung Lao da reserva, 207 nós e as 175 sublistas com
+        // endereço). 0 se o doador não está carregado.
+        uint32_t donorList(const uint8_t *rdram, int32_t d)
+        {
+            if (d < 0 || d >= 256)
+                return 0u;
+            if (const uint32_t t = rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(d) * 0x6Cu))
+                return t;
+            for (uint32_t i = 0; i < 3; ++i)
+                if (extraFighter(rdram, i) == d)
+                    if (const uint32_t r = rd32(rdram, 0x6FB148u + (i + 2u) * 8u + 4u); r && r < PS2_RAM_SIZE)
+                        return r;
+            return 0u;
         }
         // Agarrão que espera (lutadores com "R2 + botão" que sobrou): o agarrão no R2 descendo sairia antes do botão. Um passo
         // por quadro; devolve o botão do nó do agarrão (+0x14): 0xFFFF não casa; 0 casa sem botão (com gf = 0x20000, só com o
@@ -745,12 +786,54 @@ namespace mksm_rpg
         }
 
 
+        // Gerente de golpes finais do Kung Lao (o 2º de 8, 0x5BB2B8 + k*0x610; bloco em +0): emprestado ao jogador de fora do Versus
+        // quando o Kung Lao não joga (hookFrame, "Fatality emprestada").
+        constexpr uint32_t kGerenteKL = 0x5BB2B8u + 0x610u;
+        // L1 de finalizar (+0x0C 0x2000 chama func_125AF0(índice do objeto): "há quem finalizar?"; o jogo procura o gerente pelo bloco
+        // de quem apertou): com dois jogadores de fora do Versus no Ko-op, o gerente emprestado passa para quem apertou antes da
+        // procura (muda antes e deixa: ARQUITETURA.md §5, gancho que age depois). Os dois têm fatality, um de cada vez.
+        PS2Runtime::RecompiledFunction g_origCanFinish;
+        void hookCanFinish(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t idx = getRegU32(ctx, 4);
+            if (idx < 2u)
+            {
+                const uint32_t save = saveBlock(rdram), modo = save ? rd32(rdram, save + 0x88u) : 9u;
+                const uint32_t ativos[2] = {rd32(rdram, 0x6826A8u), modo == 1u ? rd32(rdram, 0x6826ACu) : 0u};
+                const auto bloco = [&](uint32_t j) { return static_cast<int32_t>(static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16)); };
+                const bool klJoga = (ativos[0] && bloco(0) == 1) || (ativos[1] && bloco(1) == 1);
+                const uint32_t atual = rd32(rdram, kGerenteKL);
+                if (ativos[idx] && !klJoga && foraVersus(bloco(idx)) && (atual == 1u || foraVersus(static_cast<int32_t>(atual))))
+                    wr32(rdram, kGerenteKL, static_cast<uint32_t>(bloco(idx)));
+            }
+            g_origCanFinish(rdram, ctx, runtime);
+        }
+
         // Terceiro lutador na reserva: sem o Kung Lao na partida, os lutadores fora do Versus não têm par de agarrão. Depois da
         // carga do jogador 2 (o jogo carrega um até no single), o Kung Lao inteiro é carregado como "jogador 3" (func_1CE6E8(3, 1, …)) na área de memória 0x60
         // (livre), criada nos 32 MB extras (0x2000000–0x3000000). Ele não entra na fase: só as animações ficam registradas.
         // Base para um terceiro/quarto jogador no futuro (PLANO_PERSONAGENS.md).
-        constexpr uint32_t kReserveArea = 0x60u, kReserveSlot = 0xCu;
+        constexpr uint32_t kReserveArea = 0x60u, kReserveSlot = 0xCu; // jogador 3 (Kung Lao)
+        // Jogadores 4 e 5 escondidos (pedido do usuário, 02/12): doadores das trocas de golpe, nas áreas 0x61 e 0x62 criadas em
+        // 0x3000000 e 0x3800000 (8 MB cada; um lutador carregado assim usa ~3,3 MB), com as vagas de pedido 0xD e 0xE (livres).
+        constexpr uint32_t kDonorArea = 0x61u, kDonorSlot = 0xDu;
         PS2Runtime::RecompiledFunction g_origLoadChar, g_origRequest, g_origRegAnims;
+        // Carrega `fighter` como o jogador escondido `player` (func_1CE6E8 com os argumentos da carga do jogador 2) na área `area`,
+        // criada em [base, base + size) dos 32 MB extras (cópia da área 0x21 com outro lugar). Falso se a área não estiver livre.
+        bool loadHidden(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, const R5900Context &args, uint32_t player, int32_t fighter,
+                        uint32_t area, uint32_t base, uint32_t size)
+        {
+            const uint32_t e = 0x64E998u + area * 0x68u, model = 0x64E998u + 0x21u * 0x68u, e0 = rd32(rdram, e);
+            if (e0 != 0u && e0 != 0xFFFFFFFFu && e0 != base)
+                return false; // a área não está livre: não arrisca (0xFFFFFFFF = "UNDEFINED MEMORY BLOCK", livre)
+            std::memcpy(rdram + e, rdram + model, 0x68u);
+            wr32(rdram, e + 0x0u, base); wr32(rdram, e + 0x4u, size);
+            wr32(rdram, e + 0x8u, base); wr32(rdram, e + 0xCu, base + size); wr32(rdram, e + 0x44u, size);
+            *ctx = args;
+            ctx->r[4] = _mm_set_epi64x(0, player); ctx->r[5] = _mm_set_epi64x(0, fighter); ctx->r[9] = _mm_set_epi64x(0, area);
+            g_origLoadChar(rdram, ctx, runtime);
+            return true;
+        }
         void hookLoadChar(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             static int32_t loaded[2] = {-1, -1};
@@ -758,37 +841,62 @@ namespace mksm_rpg
             const R5900Context args = *ctx;
             g_origLoadChar(rdram, ctx, runtime);
             if (player == 1 || player == 2) loaded[player - 1] = fighter;
-            if (player != 2 || loaded[0] == 1 || loaded[1] == 1 || !(foraVersus(loaded[0]) || foraVersus(loaded[1]))) return; // só se algum jogador for de fora do Versus e o Kung Lao não estiver na partida
-            const uint32_t e = 0x64E998u + kReserveArea * 0x68u, model = 0x64E998u + 0x21u * 0x68u;
-            const uint32_t e0 = rd32(rdram, e);
-            if (e0 != 0u && e0 != 0xFFFFFFFFu && e0 != 0x2000000u) return; // a área não está livre: não arrisca (0xFFFFFFFF = "UNDEFINED MEMORY BLOCK", livre)
-            std::memcpy(rdram + e, rdram + model, 0x68u);
-            wr32(rdram, e + 0x0u, 0x2000000u); wr32(rdram, e + 0x4u, 0x1000000u);
-            wr32(rdram, e + 0x8u, 0x2000000u); wr32(rdram, e + 0xCu, 0x3000000u); wr32(rdram, e + 0x44u, 0x1000000u);
+            if (player != 2) return; // depois da carga do jogador 2 (o jogo carrega um até no single)
             const R5900Context after = *ctx;
-            *ctx = args;
-            ctx->r[4] = _mm_set_epi64x(0, 3); ctx->r[5] = _mm_set_epi64x(0, 1); ctx->r[9] = _mm_set_epi64x(0, kReserveArea);
-            g_origLoadChar(rdram, ctx, runtime);
+            for (uint32_t k = 0; k < 3; ++k) // marcado antes da carga: o registro das animações (hookRegAnims) lê
+                setExtraFighter(rdram, k, -1);
+            // jogador 3: o Kung Lao, se algum jogador é de fora do Versus e ele não está na partida
+            if (loaded[0] != 1 && loaded[1] != 1 && (foraVersus(loaded[0]) || foraVersus(loaded[1])))
+            {
+                setExtraFighter(rdram, 0, 1);
+                if (!loadHidden(rdram, ctx, runtime, args, 3u, 1, kReserveArea, 0x2000000u, 0x1000000u))
+                    setExtraFighter(rdram, 0, -1);
+            }
+            // jogadores 4 e 5: doadores das trocas (GOLPE_*) dos jogadores de fora do Versus que ainda não estão carregados
+            const uint32_t save = saveBlock(rdram);
+            const int32_t ativos = save && rd32(rdram, save + 0x88u) == 1u ? 2 : 1;
+            for (int32_t q = 0; q < ativos; ++q)
+            {
+                Troca tr[9];
+                const uint32_t ntr = foraVersus(loaded[q]) ? trocasDe(loaded[q], tr) : 0u;
+                for (uint32_t t = 0; t < ntr; ++t)
+                {
+                    const int32_t d = tr[t].doador;
+                    if (d == loaded[0] || d == loaded[1] || d == extraFighter(rdram, 0) || d == extraFighter(rdram, 1) || d == extraFighter(rdram, 2))
+                        continue;
+                    const uint32_t k = extraFighter(rdram, 1) < 0 ? 0u : extraFighter(rdram, 2) < 0 ? 1u : 2u;
+                    if (k == 2u)
+                        break; // dois doadores por sala
+                    setExtraFighter(rdram, 1 + k, d);
+                    if (!loadHidden(rdram, ctx, runtime, args, 4u + k, d, kDonorArea + k, 0x3000000u + k * 0x800000u, 0x800000u))
+                        setExtraFighter(rdram, 1 + k, -1);
+                }
+            }
             *ctx = after;
         }
-        // O pedido do pacote de golpes do jogador 3 usaria a vaga 4 (a do jogador 2): usa uma vaga livre.
+        // O pedido do pacote de golpes de um jogador escondido usaria a vaga de um jogador de verdade: usa uma vaga livre.
         void hookRequest(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            if (getRegU32(ctx, 9) == kReserveArea) ctx->r[5] = _mm_set_epi64x(0, kReserveSlot);
+            const uint32_t area = getRegU32(ctx, 9);
+            if (area == kReserveArea) ctx->r[5] = _mm_set_epi64x(0, kReserveSlot);
+            else if (area == kDonorArea || area == kDonorArea + 1u) ctx->r[5] = _mm_set_epi64x(0, kDonorSlot + (area - kDonorArea));
             g_origRequest(rdram, ctx, runtime);
         }
-        // func_3205E0(índice do jogador, …) registra os golpes do lutador lido no objeto do jogador (+0x1E0E). O jogador 3 não
-        // tem objeto (0x5ED300 é de outro): durante a chamada põe o Kung Lao ali e depois devolve o objeto e a vaga 0x6FB158.
+        // func_3205E0(índice do jogador, …) registra os golpes do lutador lido no objeto do jogador (+0x1E0E). Os jogadores
+        // escondidos (índices 2 a 4) não têm objeto (0x5ED2C0 em diante são de inimigos): durante a chamada põe o lutador deles ali e
+        // depois devolve o objeto e a vaga 0x6FB148 + índice×8 (o jogo grava a lista registrada nela depois).
         void hookRegAnims(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
-            if (getRegU32(ctx, 4) != 2u) { g_origRegAnims(rdram, ctx, runtime); return; }
+            const uint32_t idx = getRegU32(ctx, 4);
+            const int32_t fighter = idx >= 2u && idx <= 4u ? extraFighter(rdram, idx - 2u) : -1;
+            if (fighter < 0) { g_origRegAnims(rdram, ctx, runtime); return; }
             static uint8_t obj[0x33C0];
             uint8_t slot[8];
-            const uint32_t o = 0x5E6B40u + 2u * 0x33C0u;
-            std::memcpy(obj, rdram + o, sizeof obj); std::memcpy(slot, rdram + 0x6FB158u, sizeof slot);
-            wr32(rdram, o + 0x1E0Cu, (rd32(rdram, o + 0x1E0Cu) & 0xFFFFu) | (1u << 16));
+            const uint32_t o = 0x5E6B40u + idx * 0x33C0u, vaga = 0x6FB148u + idx * 8u;
+            std::memcpy(obj, rdram + o, sizeof obj); std::memcpy(slot, rdram + vaga, sizeof slot);
+            wr32(rdram, o + 0x1E0Cu, (rd32(rdram, o + 0x1E0Cu) & 0xFFFFu) | (static_cast<uint32_t>(fighter) << 16));
             g_origRegAnims(rdram, ctx, runtime);
-            std::memcpy(rdram + o, obj, sizeof obj); std::memcpy(rdram + 0x6FB158u, slot, sizeof slot);
+            std::memcpy(rdram + o, obj, sizeof obj); std::memcpy(rdram + vaga, slot, sizeof slot);
         }
 
         void hookFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -819,6 +927,8 @@ namespace mksm_rpg
                 else if (limiar == 0xFFu && bloomGame != 0xFFFFFFFFu)
                     wr32(rdram, 0x4F6E98u, bloomGame);
                 const uint32_t objs[2] = {rd32(rdram, 0x6826A8u), mode == 1u ? rd32(rdram, 0x6826ACu) : 0u};
+                const bool kungLaoJoga = (objs[0] && static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16) == 1) ||
+                                         (objs[1] && static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x33C0u + 0x1E0Cu) >> 16) == 1);
                 // Golpe correndo: a lista de golpes de cada estado fica em 0x5CCF88 + bloco*0x6C (func_16A750);
                 // correndo, o jogo usa a do campo +0x38. Fora do Versus ela não existe (0) e, correndo, nenhum botão
                 // fazia nada. Com a lista parada (+0x00) ali, sai o golpe normal do botão.
@@ -957,7 +1067,33 @@ namespace mksm_rpg
                     if (fora && root && rd32(rdram, root + 0x24u) == head && block != 66 && block != 67 && block != 68 && block != 81)
                     {
                         uint32_t src[kMaxCopies] = {}, dst[kMaxCopies] = {}, mod[kMaxCopies] = {};
-                        const uint32_t nsrc = planR1Copies(rdram, root, src, dst, mod, sobra);
+                        uint32_t nsrc = planR1Copies(rdram, root, src, dst, mod, sobra), ntroca = 0;
+                        // Trocas de golpe (GOLPE_*) dos lutadores com golpes próprios: na frente do plano, no lugar da cópia do mesmo botão
+                        // (os sem golpes têm as deles nos emprestados, abaixo). Uma cópia de "R2 + botão" que sai deixa o agarrão esperando.
+                        if (!onlyEmptyNodes(rdram, root))
+                        {
+                            Troca tr[9];
+                            const uint32_t ntr = trocasDe(block, tr);
+                            for (uint32_t t = 0; t < ntr; ++t)
+                            {
+                                const uint32_t dn = donorNode(rdram, donorList(rdram, tr[t].doador), tr[t].doa);
+                                if (!dn)
+                                    continue;
+                                uint32_t w = 0;
+                                for (uint32_t i = 0; i < nsrc; ++i)
+                                    if (i < ntroca || dst[i] != tr[t].recebe.bt || (mod[i] & 0x30000u) != tr[t].recebe.f8)
+                                        src[w] = src[i], dst[w] = dst[i], mod[w] = mod[i], ++w;
+                                    else if (rd32(rdram, src[i] + 0x8u) & 0x20000u)
+                                        sobra = true;
+                                nsrc = w < kMaxCopies ? w : kMaxCopies - 1u; // sem vaga: perde a última cópia
+                                for (uint32_t i = nsrc; i > ntroca; --i)
+                                    src[i] = src[i - 1u], dst[i] = dst[i - 1u], mod[i] = mod[i - 1u];
+                                src[ntroca] = dn, dst[ntroca] = tr[t].recebe.bt, mod[ntroca] = tr[t].recebe.f8 | (rd32(rdram, dn + 0x8u) & ~0x30000u);
+                                ++ntroca, ++nsrc;
+                                if (tr[t].recebe.f8 & 0x20000u)
+                                    sobra = true;
+                            }
+                        }
                         const uint32_t cp = head + 0x548u, cpEnd = cp + kMaxCopies * 0x38u, after = rd32(rdram, pre + 0x24u) == grabNode ? grabNode : pre;
                         bool igual = rd32(rdram, after + 0x24u) == cp || !nsrc; // as cópias ligadas batem com o plano?
                         for (uint32_t i = 0; i < nsrc && igual; ++i)
@@ -966,7 +1102,7 @@ namespace mksm_rpg
                         if (!igual || (!nsrc && rd32(rdram, after + 0x24u) == cp))
                         {
                             uint32_t next = rd32(rdram, after + 0x24u);
-                            for (int k = 0; next >= cp && next < cpEnd && k < 8; ++k) next = rd32(rdram, next + 0x24u); // pula as cópias antigas
+                            for (uint32_t k = 0; next >= cp && next < cpEnd && k < kMaxCopies + 2u; ++k) next = rd32(rdram, next + 0x24u); // pula as cópias antigas
                             for (uint32_t i = 0; i < nsrc; ++i)
                             {
                                 const uint32_t at = cp + i * 0x38u;
@@ -976,7 +1112,7 @@ namespace mksm_rpg
                             }
                             wr32(rdram, after + 0x24u, nsrc ? cp : next);
                         }
-                        for (uint32_t i = 0; i < nsrc; ++i)
+                        for (uint32_t i = ntroca; i < nsrc; ++i)
                             if (rd32(rdram, src[i] + 0x8u) == 0u) g_moved[j][i] = src[i];
                     }
                     // Agarrão que espera (grabWaitStep): com "R2 + botão" que sobrou, o agarrão não casa ao apertar o R2 (botão 0xFFFF,
@@ -1002,45 +1138,49 @@ namespace mksm_rpg
                     // continuam os dele. Saem se a lista dele mudar ou a animação da raiz dela sair da memória.
                     if (fora && root && rd32(rdram, root + 0x24u) == head)
                     {
-                        const uint32_t base = 0xD8000u + j * 0x2000u, end = base + 0x2000u;
-                        uint32_t kl = rd32(rdram, 0x5CCF88u + 0x6Cu);
-                        if (!kl) // Kung Lao na reserva: a lista dele não está na tabela (findKungLaoListIn); procura uma vez por carga
-                        {
-                            static uint32_t chave = 0, achada = 0;
-                            const uint32_t area = 0x64E998u + kReserveArea * 0x68u, rb = rd32(rdram, area), rs = rd32(rdram, area + 4u);
-                            const uint32_t c1 = rd32(rdram, 0x6B3000u), t1 = rd32(rdram, 0x6B3008u);
-                            const uint32_t pose = 0x1EFu < c1 && t1 ? rd32(rdram, t1 + 0x1EFu * 4u) : 0u; // o Kung Lao está carregado
-                            if (pose && rb && rb != 0xFFFFFFFFu && rs && rs <= 0x1000000u) // a área tem 16 MB
-                            {
-                                if (chave != (pose ^ rb) || (achada && rd32(rdram, achada + 0x24u) != achada + 0x70u))
-                                    chave = pose ^ rb, achada = findKungLaoListIn(rdram, rb, rs);
-                                if (achada && rd32(rdram, achada + 0x24u) == 3u) // carga nova: índices ainda não trocados
-                                    resolveNodeIndices(rdram, achada, 4096u);
-                                kl = achada && rd32(rdram, achada + 0x24u) == achada + 0x70u ? achada : 0u;
-                            }
-                        }
+                        const uint32_t base = 0xD8000u + j * 0x2000u, end = base + 0x2000u, kl = donorList(rdram, 1);
                         const uint32_t after = rd32(rdram, pre + 0x24u) == grabNode ? grabNode : pre;
                         const auto resto = [&]() { uint32_t n = base; for (int k = 0; n >= base && n < end && k < 160; ++k) n = rd32(rdram, n + 0x24u); return n; };
                         const uint32_t cntK = rd32(rdram, 0x6B3000u), tabK = rd32(rdram, 0x6B3008u);
                         const uint32_t a0 = kl && kl < PS2_RAM_SIZE ? rd32(rdram, kl) & 0xFFFFu : 0u;
                         const uint32_t rec = a0 && a0 < cntK && tabK ? rd32(rdram, tabK + a0 * 4u) : 0u;
-                        const bool ok = onlyEmptyNodes(rdram, root) && rec && rec < PS2_RAM_SIZE, ligado = rd32(rdram, after + 0x24u) == base;
-                        static uint32_t feito[2] = {}; // raiz da lista do Kung Lao usada nas cópias
-                        if (ok && (!ligado || feito[j] != kl))
+                        const bool klOk = rec && rec < PS2_RAM_SIZE;
+                        // trocas de golpe (GOLPE_*): o nó do doador entra na frente, e o golpe do Kung Lao do mesmo botão sai
+                        Troca tr[9];
+                        Botao skip[9];
+                        const uint32_t ntr = onlyEmptyNodes(rdram, root) ? trocasDe(block, tr) : 0u;
+                        uint32_t dn[9] = {}, nskip = 0, sig = klOk ? kl : 0u;
+                        for (uint32_t t = 0; t < ntr; ++t)
+                            if ((dn[t] = donorNode(rdram, donorList(rdram, tr[t].doador), tr[t].doa)))
+                                skip[nskip++] = tr[t].recebe, sig = sig * 31u + dn[t];
+                        const bool ok = onlyEmptyNodes(rdram, root) && sig, ligado = rd32(rdram, after + 0x24u) == base;
+                        static uint32_t feito[2] = {}; // o que foi copiado (raiz do Kung Lao e nós dos doadores)
+                        if (ok && (!ligado || feito[j] != sig))
                         {
                             const uint32_t next = ligado ? resto() : rd32(rdram, after + 0x24u);
-                            const uint32_t nb = copyBorrowedNodes(rdram, kl, base, next, 0x2000u / 0x38u);
-                            wr32(rdram, after + 0x24u, nb ? base : next);
-                            feito[j] = nb ? kl : 0u;
+                            uint32_t nb = 0;
+                            for (uint32_t t = 0; t < ntr; ++t)
+                                if (dn[t])
+                                {
+                                    const uint32_t at = base + nb++ * 0x38u;
+                                    std::memcpy(rdram + at, rdram + dn[t], 0x38);
+                                    wr32(rdram, at + 0x8u, tr[t].recebe.f8 | (rd32(rdram, dn[t] + 0x8u) & ~0x30000u));
+                                    wr32(rdram, at + 0x14u, tr[t].recebe.bt);
+                                }
+                            const uint32_t nk = klOk ? copyBorrowedNodes(rdram, kl, base + nb * 0x38u, next, 0x2000u / 0x38u - nb, skip, nskip) : 0u;
+                            for (uint32_t i = 0; i < nb; ++i)
+                                wr32(rdram, base + i * 0x38u + 0x24u, i + 1 < nb ? base + (i + 1) * 0x38u : nk ? base + nb * 0x38u : next);
+                            wr32(rdram, after + 0x24u, nb + nk ? base : next);
+                            feito[j] = nb + nk ? sig : 0u;
                         }
                         else if (!ok && ligado)
                             wr32(rdram, after + 0x24u, resto()), feito[j] = 0u;
                     }
-                    // Barra de fatality com os golpes próprios (giveBarGain, 10 por acerto, o soco do Liu Kang), só para quem está com o
-                    // gerente de golpes finais emprestado (o bloco dele no +0 do gerente do Kung Lao, gravado no fim do hookFrame): encher a
-                    // barra de quem não tem gerente trava a sala da fatality (PLANO_PERSONAGENS.md, "Barra de fatality"). Com o Kung Lao
-                    // entrando, os lutadores são recarregados e os registros voltam a 0.
-                    if (fora && root && rd32(rdram, 0x5BB2B8u + 0x610u) == static_cast<uint32_t>(block))
+                    // Barra de fatality com os golpes próprios (giveBarGain, 10 por acerto, o soco do Liu Kang), só com o Kung Lao fora da
+                    // partida: aí qualquer jogador de fora do Versus pega o gerente emprestado no L1 (hookCanFinish); sem gerente possível,
+                    // encher a barra trava a sala da fatality (PLANO_PERSONAGENS.md, "Barra de fatality"). Com o Kung Lao entrando, os
+                    // lutadores são recarregados e os registros voltam a 0.
+                    if (fora && root && !kungLaoJoga)
                         giveBarGain(rdram, root, 10u, rd32(rdram, 0x6B3000u), rd32(rdram, 0x6B3008u));
                     // Agarrão correndo (Kung Lao, como no Versus): fora do Versus a lista de correr (+0x38) era a própria lista parada
                     // ("Golpe correndo", acima) e, correndo, o R2 saía como o agarrão parado. Agora ela começa pelo agarrão correndo do
@@ -1209,7 +1349,7 @@ namespace mksm_rpg
                 // da pose do Kung Lao (0x1EF, que só sai do L1 de finalizar enxertado). Barra 400 e nível de fatality >= 1 seguem
                 // as regras do jogo. PLANO_PERSONAGENS.md, "Fatality para quem não tem".
                 {
-                    constexpr uint32_t kGerenteKL = 0x5BB2B8u + 0x610u, kPedido = 0x5BAF20u;
+                    constexpr uint32_t kPedido = 0x5BAF20u;
                     const auto blocoDe = [&](uint32_t j) { return static_cast<int32_t>(static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16)); };
                     int dono = -1;
                     bool klJoga = false;
@@ -1223,9 +1363,17 @@ namespace mksm_rpg
                     static int pose = 0;
                     if (atual == 1u || foraVersus(static_cast<int32_t>(atual))) // tabela montada (fora dela, não mexe)
                     {
-                        const uint32_t quer = !klJoga && dono >= 0 ? static_cast<uint32_t>(blocoDe(static_cast<uint32_t>(dono))) : 1u;
+                        // o gerente fica com quem o pegou no L1 (hookCanFinish) enquanto ele jogar; senão, o primeiro de fora do Versus
+                        bool atualJoga = false;
+                        for (uint32_t j = 0; j < 2; ++j)
+                            if (objs[j] && foraVersus(blocoDe(j)) && static_cast<uint32_t>(blocoDe(j)) == atual)
+                                atualJoga = true;
+                        const uint32_t quer = klJoga || dono < 0 ? 1u : atualJoga ? atual : static_cast<uint32_t>(blocoDe(static_cast<uint32_t>(dono)));
                         if (atual != quer) wr32(rdram, kGerenteKL, quer);
-                        const uint32_t o = 0x5E6B40u + static_cast<uint32_t>(dono < 0 ? 0 : dono) * 0x33C0u;
+                        uint32_t o = 0x5E6B40u; // quem tem o bloco do gerente (o que está na pose, se forem os dois)
+                        for (uint32_t j = 0, achou = 0; j < 2; ++j)
+                            if (objs[j] && static_cast<uint32_t>(blocoDe(j)) == quer && (!achou || rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x24u) == 0x1EFu))
+                                o = 0x5E6B40u + j * 0x33C0u, achou = 1;
                         if (quer != 1u && rd32(rdram, o + 0x24u) == 0x1EFu)
                         {
                             if (++pose == 40 && rd32(rdram, kPedido) == 0u && rd32(rdram, kGerenteKL + 0x2Cu) == 0u)
@@ -1482,6 +1630,7 @@ namespace mksm_rpg
         if (!selfTest())
             std::fprintf(stderr, "[rpg] autoteste da curva falhou (chaves RPG_* no mksm.ini?)\n");
         replace(runtime, 0x127E30u, hookBossBlock, g_origBossBlock);
+        replace(runtime, 0x125AF0u, hookCanFinish, g_origCanFinish);
         replace(runtime, 0x128678u, hookFatFull, g_origFatFull);
         replace(runtime, 0x128630u, hookFat, g_origFat);
         replace(runtime, 0x1285C8u, hookFatOver, g_origFatOver);
@@ -1738,6 +1887,9 @@ namespace mksm_rpg
                 wr32(ram.data(), at, nodes[i][0]), wr32(ram.data(), at + 0x8u, nodes[i][1]), wr32(ram.data(), at + 0xCu, nodes[i][2]);
                 wr32(ram.data(), at + 0x14u, nodes[i][3]), wr32(ram.data(), at + 0x20u, 0x700u + i), wr32(ram.data(), at + 0x24u, i < 5 ? at + 0x38u : 0u);
             }
+            const Botao semR1Q[1] = {{0x80u, 0x10000u}}; // troca no R1 + quadrado: o especial do doador nesse botão sai
+            if (copyBorrowedNodes(ram.data(), 0x100u, 0xD9000u, 0x7F0u, 146, semR1Q, 1) != 2u || rd32(ram.data(), 0xD9038u) != 0x193u)
+                return false;
             if (copyBorrowedNodes(ram.data(), 0x100u, 0xD8000u, 0x7F0u, 146) != 3u || rd32(ram.data(), 0xD8000u) != 0x1A7u ||
                 rd32(ram.data(), 0xD8024u) != 0xD8038u || rd32(ram.data(), 0xD8038u) != 0x1D0u || rd32(ram.data(), 0xD8044u) != 0x201u ||
                 rd32(ram.data(), 0xD8070u) != 0x193u || rd32(ram.data(), 0xD8090u) != 0x702u || rd32(ram.data(), 0xD8094u) != 0x7F0u)
@@ -1767,21 +1919,27 @@ namespace mksm_rpg
             if (grabWaitStep(w, false, gf) != 0xFFFFu)
                 return false;
         }
-        { // lista do Kung Lao na reserva: acha a raiz com índices (sublista 2, próximo 3) e troca os índices por endereços
-            std::vector<uint8_t> ram(0x3000, 0);
-            const auto no = [&](uint32_t at, uint32_t anim, uint32_t f8, uint32_t fc, uint32_t bt, uint32_t sub, uint32_t next) {
-                wr32(ram.data(), at, anim), wr32(ram.data(), at + 0x8u, f8), wr32(ram.data(), at + 0xCu, fc);
-                wr32(ram.data(), at + 0x14u, bt), wr32(ram.data(), at + 0x20u, sub), wr32(ram.data(), at + 0x24u, next); };
-            no(0x1000u, 0x1D0u, 0x10010000u, 0x210u, 0x80u, 2u, 3u);   // índice 1: a raiz
-            no(0x1038u, 0x1D1u, 0u, 0u, 0u, 0u, 0u);                    // 2: sublista
-            no(0x1070u, 0xFFFFu, 0x4u, 0u, 0x100u, 0u, 0u);             // 3: nó final
-            no(0x2000u, 0x1D0u, 0x10010000u, 0x208u, 0x80u, 4u, 5u);    // parecida, outro nível: não é a raiz
-            if (findKungLaoListIn(ram.data(), 0x800u, 0x2000u) != 0x1000u || resolveNodeIndices(ram.data(), 0x1000u, 16u) != 1u ||
-                rd32(ram.data(), 0x1020u) != 0x1038u || rd32(ram.data(), 0x1024u) != 0x1070u || findKungLaoListIn(ram.data(), 0x800u, 0x2000u) != 0x1000u ||
-                resolveNodeIndices(ram.data(), 0x1000u, 16u) != 0u)
+        { // trocas de golpe: lê o botão, o padrão da Sonya (sem chave no ambiente) e escolhe o nó do doador
+            Botao b{};
+            if (!lerBotao("R1T", b) || b.bt != 0x10u || b.f8 != 0x10000u || !lerBotao("O", b) || b.bt != 0x20u || b.f8 != 0u ||
+                lerBotao("R3Q", b) || lerBotao("TT", b) || lerBotao("", b))
                 return false;
-            no(0x1000u, 0x1D0u, 0x10010000u, 0x210u, 0x80u, 2u, 99u);  // índice fora do limite: não mexe em nada
-            if (resolveNodeIndices(ram.data(), 0x1000u, 16u) != 0u || rd32(ram.data(), 0x1020u) != 2u)
+            Troca tr[9];
+            if (!std::getenv("GOLPE_75_R1T") && !std::getenv("GOLPE_75_R1O") &&
+                (trocasDe(75, tr) != 2u || tr[0].doador != 74 || tr[0].recebe.bt != 0x10u || tr[0].recebe.f8 != 0x10000u ||
+                 tr[0].doa.bt != 0x10u || tr[0].doa.f8 != 0u || tr[1].recebe.bt != 0x20u || tr[1].doa.bt != 0x20u))
+                return false;
+            std::vector<uint8_t> ram(0x1000, 0);
+            // lista do doador: R1+triângulo do nível 5, R1+triângulo do nível 1, triângulo com condição, triângulo sem condição
+            const uint32_t nos[4][3] = {{0x10010000u, 0x210u, 0x10u}, {0x10010000u, 0x201u, 0x10u}, {0u, 0x2000u, 0x10u}, {0x100u, 0u, 0x10u}};
+            for (uint32_t i = 0; i < 4; ++i)
+            {
+                const uint32_t at = 0x100u + i * 0x38u;
+                wr32(ram.data(), at + 0x8u, nos[i][0]), wr32(ram.data(), at + 0xCu, nos[i][1]), wr32(ram.data(), at + 0x14u, nos[i][2]);
+                wr32(ram.data(), at + 0x24u, i < 3 ? at + 0x38u : 0u);
+            }
+            if (donorNode(ram.data(), 0x100u, {0x10u, 0x10000u}) != 0x138u || donorNode(ram.data(), 0x100u, {0x10u, 0u}) != 0x1A8u ||
+                donorNode(ram.data(), 0x100u, {0x20u, 0u}) != 0u)
                 return false;
         }
         { // ganho de barra: golpe próprio e o da sublista (combo) ganham, o enxerto e quem já tinha ganho não mudam

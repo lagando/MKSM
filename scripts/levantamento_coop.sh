@@ -43,7 +43,7 @@ for j in (0, 1):
             break
         seen.append(n); n = u(n + 0x24)
     kl = sum(1 for x in seen if 0xD8000 <= x < 0xDC000)
-    out.append(f'j{j + 1} bloco {blk} {len(seen)} nós laço {"SIM" if loop else "não"} golpes do Kung Lao {kl}')
+    out.append(f'j{j + 1} bloco {blk} {len(seen)} nós laço {"SIM" if loop else "não"} emprestados {kl}')
 out.append(f'gerente do Kung Lao {u(0x5BB2B8 + 0x610)}')
 print(' | '.join(out))
 PY

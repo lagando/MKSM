@@ -128,8 +128,10 @@ MODO RPG (opcional, só em jogo novo)
   golpes com animação bugada; e os sem golpes próprios (Noob Saibot, Smoke, Raiden, Kabal, Sonya...), que usam os golpes do
   Kung Lao e os especiais dele (R1 + quadrado, triângulo ou bola). Embaixo do nome aparece a situação.
   Fora dos monges e do Versus: R2 pega item do chão e agarra (o Kung Lao fica carregado por trás, sem entrar no jogo),
-  L1 com a barra de fatality cheia abre as fatalities do Kung Lao (um jogador por vez, sem o Kung Lao na partida)
+  L1 com a barra de fatality cheia abre as fatalities do Kung Lao (no Ko-op os dois, um de cada vez; sem o Kung Lao na partida)
   e L2 defende (conta nos trechos que pedem defesa).
+  Golpe de qualquer lutador: GOLPE_<quem>_<botão>=<doador>_<botão> no mksm.ini (botões Q, T, O, com R1 ou R2 na frente;
+  ex.: GOLPE_75_R1T=74_T, R1 + triângulo da Sonya = triângulo do Jax, que já vem assim).
   Especiais que o R2 escondia: R1 + quadrado, triângulo ou bola. Chefes sem vaga no R1 (Goros, Kano, Shang Tsung...):
   R2 + botão logo depois do R2; nesses, um toque no R2 agarra ao soltar.
   No Ko-op, recomendado que um dos jogadores use um dos 4 clássicos (Liu Kang, Kung Lao, Sub-Zero ou Scorpion): alguns trechos

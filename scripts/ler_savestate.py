@@ -133,7 +133,7 @@ def main():
                           for x in nodes if 0xB9000 <= x < 0xBA000 and x not in (0xB9118, 0xB9918) and r.u32(x + 8) & 0x30000) or '-'
         espera = r.u32(0xB9118 + 0x14) & 0xFFFF in (0, 0xFFFF) if 0xB9118 in nodes else False
         print(f'bloco {b}: raiz {r.u32(e):#x}, {len(orig)} nós próprios, laço {"SIM" if loop else "não"} | '
-              f'R1/R2+botão {copias}, agarrão {"espera" if espera else "no R2"}, golpes do Kung Lao {sum(0xD8000 <= x < 0xDC000 or 0xD4000 <= x < 0xD6000 for x in nodes) or "-"} | '
+              f'R1/R2+botão {copias}, agarrão {"espera" if espera else "no R2"}, emprestados {sum(0xD8000 <= x < 0xDC000 or 0xD4000 <= x < 0xD6000 for x in nodes) or "-"} | '
               f'item {"s" if 0xB9000 in nodes else "-"}, agarrão {r.u32(0xB9118) if 0xB9118 in nodes else 0:#x}, '
               f'correndo {"s" if r.u32(e + 0x38) == 0xD0000 else "-"}, L1 de finalizar {"s" if 0xBC000 in nodes else "-"}, '
               f'segurando {"enxertada" if r.u32(e + 0x44) == 0xBA000 else "própria" if r.u32(e + 0x44) else "-"} | '
