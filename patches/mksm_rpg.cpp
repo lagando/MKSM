@@ -341,6 +341,59 @@ namespace mksm_rpg
                 wr32(rdram, base + i * 0x38u + 0x24u, i + 1 < nb ? base + (i + 1) * 0x38u : next);
             return nb;
         }
+        // Lista em pé do Kung Lao carregado na reserva (área kReserveArea, o "jogador 3", quando ele não está na partida): o jogo não
+        // grava a entrada dela na tabela de listas (0x5CCF88 + 1*0x6C fica 0) e deixa os campos +0x20 (sublista) e +0x24 (próximo)
+        // dos nós como índices (1 = a raiz; 0 = nenhum), que ele só troca por endereços (raiz + (índice − 1) × 0x38) ao registrar
+        // a lista de um jogador de verdade (medido em 02/12 no Ko-op de dois lutadores de fora do Versus; confere nó a nó com a
+        // lista do jogo novo). A raiz é o R1 + quadrado do nível 5 (anim 0x1D0, +0x08 0x10010000, +0x0C 0x210, botão 0x80) com
+        // sublista 2 e próximo 3 (ou já trocados: raiz + 0x38 e raiz + 0x70). Devolve a raiz ou 0.
+        uint32_t findKungLaoListIn(const uint8_t *rdram, uint32_t base, uint32_t size)
+        {
+            for (uint32_t a = base & ~3u; a + 0x38u <= base + size && a + 0x38u <= PS2_RAM_SIZE; a += 4u)
+                if (rd32(rdram, a) == 0x1D0u && rd32(rdram, a + 0x8u) == 0x10010000u && rd32(rdram, a + 0xCu) == 0x210u &&
+                    (rd32(rdram, a + 0x14u) & 0xFFFFu) == 0x80u &&
+                    ((rd32(rdram, a + 0x20u) == 2u && rd32(rdram, a + 0x24u) == 3u) ||
+                     (rd32(rdram, a + 0x20u) == a + 0x38u && rd32(rdram, a + 0x24u) == a + 0x70u)))
+                    return a;
+            return 0u;
+        }
+        // Troca no lugar os índices de +0x20/+0x24 por endereços (root + (índice − 1) × 0x38) nos nós alcançáveis a partir de root
+        // (índice 1). Confere tudo antes de escrever: um valor que não é nulo, endereço (>= 0x80000) nem índice até maxNodes faz
+        // desistir sem mexer em nada. Devolve quantos nós trocou (0 se desistiu ou se já estava trocado).
+        uint32_t resolveNodeIndices(uint8_t *rdram, uint32_t root, uint32_t maxNodes)
+        {
+            std::vector<uint8_t> seen(maxNodes + 1u, 0);
+            std::vector<uint32_t> todo{1u}, order;
+            seen[1] = 1;
+            while (!todo.empty())
+            {
+                const uint32_t idx = todo.back();
+                todo.pop_back();
+                const uint32_t n = root + (idx - 1u) * 0x38u;
+                if (n + 0x38u > PS2_RAM_SIZE)
+                    return 0u;
+                order.push_back(idx);
+                for (const uint32_t off : {0x20u, 0x24u})
+                {
+                    const uint32_t v = rd32(rdram, n + off);
+                    if (v == 0u || v >= 0x80000u)
+                        continue;
+                    if (v > maxNodes)
+                        return 0u;
+                    if (!seen[v])
+                        seen[v] = 1, todo.push_back(v);
+                }
+            }
+            uint32_t changed = 0;
+            for (const uint32_t idx : order)
+                for (const uint32_t off : {0x20u, 0x24u})
+                {
+                    const uint32_t at = root + (idx - 1u) * 0x38u + off, v = rd32(rdram, at);
+                    if (v != 0u && v < 0x80000u)
+                        wr32(rdram, at, root + (v - 1u) * 0x38u), changed += off == 0x24u;
+                }
+            return changed;
+        }
         // Agarrão que espera (lutadores com "R2 + botão" que sobrou): o agarrão no R2 descendo sairia antes do botão. Um passo
         // por quadro; devolve o botão do nó do agarrão (+0x14): 0xFFFF não casa; 0 casa sem botão (com gf = 0x20000, só com o
         // R2 segurado). Sai ao soltar um toque curto (< kGrabHold quadros) ou com o R2 segurado de kGrabHold a kGrabHold + 20
@@ -949,7 +1002,23 @@ namespace mksm_rpg
                     // continuam os dele. Saem se a lista dele mudar ou a animação da raiz dela sair da memória.
                     if (fora && root && rd32(rdram, root + 0x24u) == head)
                     {
-                        const uint32_t base = 0xD8000u + j * 0x2000u, end = base + 0x2000u, kl = rd32(rdram, 0x5CCF88u + 0x6Cu);
+                        const uint32_t base = 0xD8000u + j * 0x2000u, end = base + 0x2000u;
+                        uint32_t kl = rd32(rdram, 0x5CCF88u + 0x6Cu);
+                        if (!kl) // Kung Lao na reserva: a lista dele não está na tabela (findKungLaoListIn); procura uma vez por carga
+                        {
+                            static uint32_t chave = 0, achada = 0;
+                            const uint32_t area = 0x64E998u + kReserveArea * 0x68u, rb = rd32(rdram, area), rs = rd32(rdram, area + 4u);
+                            const uint32_t c1 = rd32(rdram, 0x6B3000u), t1 = rd32(rdram, 0x6B3008u);
+                            const uint32_t pose = 0x1EFu < c1 && t1 ? rd32(rdram, t1 + 0x1EFu * 4u) : 0u; // o Kung Lao está carregado
+                            if (pose && rb && rb != 0xFFFFFFFFu && rs && rs <= 0x1000000u) // a área tem 16 MB
+                            {
+                                if (chave != (pose ^ rb) || (achada && rd32(rdram, achada + 0x24u) != achada + 0x70u))
+                                    chave = pose ^ rb, achada = findKungLaoListIn(rdram, rb, rs);
+                                if (achada && rd32(rdram, achada + 0x24u) == 3u) // carga nova: índices ainda não trocados
+                                    resolveNodeIndices(rdram, achada, 4096u);
+                                kl = achada && rd32(rdram, achada + 0x24u) == achada + 0x70u ? achada : 0u;
+                            }
+                        }
                         const uint32_t after = rd32(rdram, pre + 0x24u) == grabNode ? grabNode : pre;
                         const auto resto = [&]() { uint32_t n = base; for (int k = 0; n >= base && n < end && k < 160; ++k) n = rd32(rdram, n + 0x24u); return n; };
                         const uint32_t cntK = rd32(rdram, 0x6B3000u), tabK = rd32(rdram, 0x6B3008u);
@@ -1696,6 +1765,23 @@ namespace mksm_rpg
                 return false;
             grabWaitStep(w, true, gf), w.used = true; // R2 + botão no começo do toque
             if (grabWaitStep(w, false, gf) != 0xFFFFu)
+                return false;
+        }
+        { // lista do Kung Lao na reserva: acha a raiz com índices (sublista 2, próximo 3) e troca os índices por endereços
+            std::vector<uint8_t> ram(0x3000, 0);
+            const auto no = [&](uint32_t at, uint32_t anim, uint32_t f8, uint32_t fc, uint32_t bt, uint32_t sub, uint32_t next) {
+                wr32(ram.data(), at, anim), wr32(ram.data(), at + 0x8u, f8), wr32(ram.data(), at + 0xCu, fc);
+                wr32(ram.data(), at + 0x14u, bt), wr32(ram.data(), at + 0x20u, sub), wr32(ram.data(), at + 0x24u, next); };
+            no(0x1000u, 0x1D0u, 0x10010000u, 0x210u, 0x80u, 2u, 3u);   // índice 1: a raiz
+            no(0x1038u, 0x1D1u, 0u, 0u, 0u, 0u, 0u);                    // 2: sublista
+            no(0x1070u, 0xFFFFu, 0x4u, 0u, 0x100u, 0u, 0u);             // 3: nó final
+            no(0x2000u, 0x1D0u, 0x10010000u, 0x208u, 0x80u, 4u, 5u);    // parecida, outro nível: não é a raiz
+            if (findKungLaoListIn(ram.data(), 0x800u, 0x2000u) != 0x1000u || resolveNodeIndices(ram.data(), 0x1000u, 16u) != 1u ||
+                rd32(ram.data(), 0x1020u) != 0x1038u || rd32(ram.data(), 0x1024u) != 0x1070u || findKungLaoListIn(ram.data(), 0x800u, 0x2000u) != 0x1000u ||
+                resolveNodeIndices(ram.data(), 0x1000u, 16u) != 0u)
+                return false;
+            no(0x1000u, 0x1D0u, 0x10010000u, 0x210u, 0x80u, 2u, 99u);  // índice fora do limite: não mexe em nada
+            if (resolveNodeIndices(ram.data(), 0x1000u, 16u) != 0u || rd32(ram.data(), 0x1020u) != 2u)
                 return false;
         }
         { // ganho de barra: golpe próprio e o da sublista (combo) ganham, o enxerto e quem já tinha ganho não mudam
