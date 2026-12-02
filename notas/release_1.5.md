@@ -3,7 +3,7 @@
 ## Fighters
 
 - **Every fighter outside the Versus roster** now gets what eight of them got in 1.4: **R2** picks up heads, swords and other items and grabs, and the thrown head aims at the nearest enemy. Before, only Mileena, Jade, boss Ermac, both Goros, both Kintaros and Shao Kahn had it.
-- **Fatalities for fighters outside the Versus roster:** when Kung Lao is not in the game, one of them (player 1 first) borrows his fatalities. As in the game, it unlocks with the Fatality coin; with the bar full, **L1** next to an enemy opens FINISH HIM, Kung Lao's arrows show up and his fatality plays on your fighter (tested with the four-armed Kintaro on an Oni). With Kung Lao playing, nobody else gets them; like in the original game, there are no fatalities in boss fights. The L1 move behind it was never being added in 1.4 (a wrong check).
+- **Fatalities for fighters outside the Versus roster:** when Kung Lao is not in the game, one of them (player 1 first) borrows his fatalities. As in the game, it unlocks with the Fatality coin; with the bar full, **L1** next to an enemy opens FINISH HIM, Kung Lao's arrows show up and his fatality plays on your fighter (tested with the four-armed Kintaro on an Oni). With Kung Lao playing, nobody else gets them; like in the original game, there are no fatalities in boss fights. The L1 move behind it was never being added in 1.4 (a wrong check). His two **Multalities** come along (after the Multality coin, with the full bar: ↑→↓←△ and ←→→←△; tested on Jade, where they kill the enemies around).
 - **The fighters that only walked** (Noob Saibot, Smoke, Raiden, Kabal, Sonya, the other Shang Tsung, Ermac from Versus, the two monks and the cut characters) now **fight with Kung Lao's basic attacks**: Square, Triangle and Circle with his combos. They get R2 too: item pickup and the grab.
 - **L1 stays free** outside a fatality: Baraka Boss, Kitana Boss and Sub-Zero Boss had a move on L1 alone; it moved to R1 + Circle (Kitana Boss), R2 + Square (Baraka Boss) or R2 + Circle (Sub-Zero Boss).
 - **Boss Ermac and Johnny Cage Boss** pick up items and grab: they have item lists of their own, and the pickup was being skipped (boss Ermac never had it in 1.4).
@@ -24,6 +24,7 @@
 
 ## Known issues
 
+- **Borrowed Multality on the four-armed Kintaro:** the animation plays but nobody dies (Kung Lao's moves don't connect on his body, as with the grab). Kung Lao's Brutality starts (red screen) but was not seen to the end.
 - **Borrowed fatalities:** not confirmed yet that the combos of fighters outside the Versus roster fill the fatality bar (it fills from the second hit in a row on), and only the first of Kung Lao's nine fatalities was tested on another body; the ones with his hat may look odd.
 - On the big fighters (both Goros, Kintaro, Shao Kahn), Kung Lao's grab attempt may miss their body, as it did on the four-armed Kintaro; not tested yet.
 - A head thrown by fighters outside the Versus roster lands close (with the monks it flies across the room).
