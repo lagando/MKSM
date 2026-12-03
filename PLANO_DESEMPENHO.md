@@ -241,7 +241,7 @@ Referências do original em `RAIZ/referencias_original/`: `goro_1_kunglao_luta.w
 - [x] N13 Renderizador novo como padrão, com escala 2x (o usuário já escolheu o 2x em 14/11) — 15/11: o `main.cpp` do runner põe `PS2X_GS_HW=1`, `PS2X_SCALE=2` e `PS2X_GS_HW_THREAD=1` (com 4+ threads de hardware) quando não vierem do ambiente/`mksm.ini`; `PS2X_GS_HW=0` volta ao antigo; testes e replay sem mudança. R5 sem variável nenhuma: cutscene 49,6 de média (antigo 50,2), gameplay 57,7 (mín 50; antigo 55,9 na mesma rodada de roteiro); abertura, avisos e título certos; 5,5 min de combate sem falha, memória da placa estável (~215 MiB) e do processo estável (~754 MB). Não é 60 fixo: os vales são do EE/VU1 nos dois renderizadores (N20)
 
 **Fase 6: o resto do jogo (com o usuário)**
-- [ ] N14 Avançar no jogo, apontando defeitos com F9 (antigas T15, T17)
+- [x] N14 Avançar no jogo, apontando defeitos com F9 (antigas T15, T17). **03/12: o usuário zerou o jogo com o Johnny Cage, 100%.**
   - **01/12 (usuário):** as 20 primeiras fases, até Scorpion's Lair, jogadas do início ao fim; The Foundry em 20%. O bug do HUD só com texto na Wu Shi Academy foi resolvido. Falta: The Foundry (resto) até o Ending e as áreas extras (README, "Testes das fases").
 - [ ] N15 Saves, filmes do fim e dois controles (antigas T16, T18, T19)
   - **15/11, relatos do usuário jogando a pasta portátil:**
@@ -792,6 +792,8 @@ Referências do original em `RAIZ/referencias_original/`: `goro_1_kunglao_luta.w
   - O pior vale a 60 cravados provavelmente só com B1–B4 somados (talvez B5 ou B7). Os trechos de 50–57 devem chegar antes.
 
 ## 8. Onde estamos
+
+**03/12:** o usuário zerou o jogo com o Johnny Cage, 100% (as 28 fases; N14 cumprida até o Ending), e a Warrior Shrine funciona; os ajustes que os testes pediram estão no `PLANO_AJUSTES.md`. Desempenho conferido em 02/12 com a Sonya (o caso mais pesado dos enxertos): o código dos lutadores gasta 0,015–0,020 ms por quadro (pior 0,086), vsync 60 e gameplay a 60 quadros/s.
 
 **01/12:** fases jogadas até Scorpion's Lair (20 de 28), The Foundry em 20% (N14). Lutadores que zeram a história: os 4 monges 100%; Johnny Cage, Kitana, Reptile e Baraka 90%; os outros 58 funcionam no Ko-op com um desses 8 passando os bloqueios. O trabalho de lutadores segue no `PLANO_PERSONAGENS.md` e no `PLANO_JOGADOR3.md`; desempenho sem mudança desde a N22.
 
@@ -1581,7 +1583,7 @@ Expectativa: 1+2 tiram o GS do caminho (~45 quadros/s, limitado pela GameThread)
 - ✅ Janela sem bloquear (`try_lock`) e cópia do campo na troca `0x00`↔`0x46`: janela a 60 Hz.
 - ✅ Logs fora do caminho quente (`AGRESSIVE_LOGS` desligado).
 - ✅ Pulo do laço de espera (09/11): os dois endereços antigos nunca rodavam na gameplay; o laço quente era o poll do FIELD do GS CSR em `0x2747a4`. Com ele em `idle_loops` e o pulo limitado ao próximo evento dos timers da EE: gameplay média 36,25 → 38,2 quadros/s (35–40), GS ocupado ~97%: o GS volta a ser o limite. O vsync na gameplay é preso por ciclos (EE a ~60% da velocidade, câmera lenta), então quadros/s depende do tempo de host por ciclo emulado.
-- ⬜ Cache de texturas decodificadas (`patches/wip_cache_texturas.diff`): sem ganho medido; só fica se o replay provar.
+- ✅ Cache de texturas decodificadas (09/11, commit `5db4bcd`, no `gs_gpu_accelerator.cpp`; o `wip_cache_texturas.diff` saiu nele): `fase2` 42,5 → 37 ms, imagem bit a bit igual.
 - ⬜ Upload por linhas no `UploadImageLocked`: perdeu importância (uploads de textura vão para a GPU); só os pequenos ficam na CPU.
 
 #### Fase 2: desenho na GPU (Vulkan compute)

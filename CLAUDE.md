@@ -9,11 +9,12 @@
 2. **[`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md):** o plano de execução. Leia as seções 1 a 4 (regras, mapa, rotinas com comandos prontos, armadilhas) e faça as tarefas da seção 6 **na ordem, uma por vez**, seguindo o formato de cada uma (o que fazer, como verificar, quando está pronta). Marque `[x]` e anote os números medidos na tarefa ao terminar.
 3. **[`PLANO_RPG.md`](PLANO_RPG.md):** o plano do modo RPG opcional (mesmo formato: tarefas na ordem; com o modo desligado, o jogo não pode mudar).
 4. **[`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md):** lutadores do Versus (todos liberados) e o plano para jogá-los na história.
-5. **[`PLANO_CORRECOES.md`](PLANO_CORRECOES.md):** save state de depuração, trava da Wu Shi e HUD (resolvidos); sobram textura parada, escurecimento e a luta lenta contra o Sub-Zero (mesmo formato).
-6. **[`PLANO.md`](PLANO.md):** histórico encerrado em 13/11, com a evidência de cada correção (seção 5A = fase 3D, GS, bloom). Consulte; não é mais o plano.
-7. **[`MODDING.md`](MODDING.md):** endereços e formatos do jogo.
-8. **[`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md):** jogador 3 de verdade (Kung Lao escondido para o agarrão; base para 3º e 4º jogador).
-9. **[`ESTADO.md`](ESTADO.md):** resumo do estado, o mais novo no topo. Notas da próxima versão em [`notas/`](notas/).
+5. **[`PLANO_AJUSTES.md`](PLANO_AJUSTES.md):** o que os testes do usuário de 03/12 pediram (Raiden, golpes no ar, largar arma, golpes do Jax na Sonya, golpe à distância, fatality no Goro e no Shao Kahn, sala da fatality, Multality do Johnny Cage, estátuas da Warrior Shrine), mesmo formato. É o próximo trabalho (`ROTEIRO.md`, item A).
+6. **[`PLANO_CORRECOES.md`](PLANO_CORRECOES.md):** save state de depuração, trava da Wu Shi e HUD (resolvidos); sobram textura parada, escurecimento e a luta lenta contra o Sub-Zero (mesmo formato).
+7. **[`PLANO.md`](PLANO.md):** histórico encerrado em 13/11, com a evidência de cada correção (seção 5A = fase 3D, GS, bloom). Consulte; não é mais o plano.
+8. **[`MODDING.md`](MODDING.md):** endereços e formatos do jogo.
+9. **[`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md):** jogador 3 de verdade (Kung Lao escondido para o agarrão; base para 3º e 4º jogador).
+10. **[`ESTADO.md`](ESTADO.md):** resumo do estado, o mais novo no topo. Notas da próxima versão em [`notas/`](notas/).
 
 **Mantenha o `ARQUITETURA.md` atualizado:** se você mudar threads, locks, o caminho de um quadro, interfaces ou descobrir uma armadilha nova, atualize a seção certa no mesmo commit.
 

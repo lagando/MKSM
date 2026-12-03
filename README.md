@@ -58,7 +58,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Gameplay sound | ✅ 48 kHz without warble; SPU2 reverb approximated (`PS2X_REVERB`) |
 | Movie sound | ✅ Played straight from the `.SFD` files (no hiss) |
 | Kung Lao as partner | ✅ Visible (used to be invisible) |
-| Every other stage tested start to finish | 🟡 the first 20, up to Scorpion's Lair, 100%; The Foundry 20%; the rest not yet (see [Stage testing](#stage-testing)) |
+| Every other stage tested start to finish | ✅ All 28, to the Ending: the user beat the game with Johnny Cage at 100% on 2026-12-03 (see [Stage testing](#stage-testing)) |
 | Windows build | 🟡 Builds on Windows itself with the zip's kit (`Instalar.bat`) or from Linux (`scripts/build_windows.sh`); already played on real Windows, with small stutters (plan N22 in [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md)); also opens without Vulkan (CPU drawing) |
 | Floors, walls and light rays in Goro's Lair | ✅ As in the original (the VIF now runs ahead of VU1: the game sends each batch's colors right after starting it) |
 | Liu Kang spinning while standing (an R5900 MMI instruction read the wrong register) | ✅ Fixed |
@@ -76,7 +76,7 @@ Detailed state: [`ESTADO.md`](ESTADO.md). Performance plan with measurements: [`
 
 ## Stage testing
 
-How much of each stage has been played start to finish in the recompilation (as of 2026-12-01). Legend: ✅ 100% tested, 🟡 partially tested, ⬜ 0% not tested yet.
+How much of each stage has been played start to finish in the recompilation (as of 2026-12-03). Legend: ✅ 100% tested, 🟡 partially tested, ⬜ 0% not tested yet.
 
 Full campaign order, with the main menu before it:
 
@@ -103,18 +103,18 @@ Full campaign order, with the main menu before it:
 | 18 | The Dead Pool | ✅ 100% |
 | 19 | Netherrealm | ✅ 100% |
 | 20 | Scorpion's Lair | ✅ 100% |
-| 21 | The Foundry | 🟡 20% |
-| 22 | The Prison — where Kitana and Johnny Cage are held | ⬜ 0% |
-| 23 | Kano's Secret Room — the secret fight with Kano | ⬜ 0% |
-| 24 | Shao Kahn's Arena — final bosses' arena | ⬜ 0% |
-| 25 | Shang Tsung — first final boss | ⬜ 0% |
-| 26 | Kintaro — second final boss | ⬜ 0% |
-| 27 | Shao Kahn — final boss | ⬜ 0% |
-| 28 | Ending | ⬜ 0% |
+| 21 | The Foundry | ✅ 100% |
+| 22 | The Prison — where Kitana and Johnny Cage are held | ✅ 100% |
+| 23 | Kano's Secret Room — the secret fight with Kano | ✅ 100% |
+| 24 | Shao Kahn's Arena — final bosses' arena | ✅ 100% |
+| 25 | Shang Tsung — first final boss | ✅ 100% |
+| 26 | Kintaro — second final boss | ✅ 100% |
+| 27 | Shao Kahn — final boss | ✅ 100% |
+| 28 | Ending | ✅ 100% |
 
-Extra and optional areas (visited while exploring; none tested yet):
+Extra and optional areas (visited while exploring; only the Warrior Shrine tested so far):
 
-- The Warrior Shrine — ⬜ 0%
+- The Warrior Shrine — ✅ 100%
 - The Armory — ⬜ 0%
 - The Pit — ⬜ 0%
 - The Rooftops — ⬜ 0%
@@ -133,11 +133,11 @@ Which fighters can finish the story start to finish. The goal is to get all of t
 | Kung Lao | Monk / story | ✅ 100% confirmed |
 | Sub-Zero | Monk / story | ✅ 100% confirmed |
 | Scorpion | Monk / story | ✅ 100% confirmed |
-| Johnny Cage | Versus | ✅ 90% tested |
+| Johnny Cage | Versus | ✅ 100% confirmed (beat the game at 100% on 2026-12-03) |
 | Kitana | Versus | ✅ 90% tested |
 | Reptile | Versus | ✅ 90% tested |
 | Baraka | Versus | ✅ 90% tested |
-| Shao Kahn | Others | 🟡 being tested (up to the room after the fatality; stuck at the throw gate) |
+| Shao Kahn | Others | 🟡 being tested (passes the throw gate since 2026-12-02; dropping a held weapon does not work yet) |
 | Goro | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
 | Goro (other) | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
 | Kano | Others | 🟡 50% (everything works in Ko-op when the other player is one of the 8 green ones, who clears the gates) |
@@ -289,7 +289,7 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 - **Block (L2):** the fighter's own block. Shao Kahn blocks normally, and Kintaro's block counts as a block (the L2 tutorial passes); fighters whose move data has no block simply don't block.
 - **Left out of the list:** characters that break the camera, can't stand or freeze the game (creatures, trees, giant bosses and some cut characters). They're listed in [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 
-- **Not perfect yet:** Versus fighters were made for 1-on-1 fights. The move shop, story fatalities and cutscenes (which still show the monks) may not fit. Those without moves of their own borrow Kung Lao's basic attacks; fixing Goro's idle animation would mean mixing two characters' data packs, which hasn't been figured out yet. Status, character IDs and the game's damage formula: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
+- **Not perfect yet:** Versus fighters were made for 1-on-1 fights. The move shop, story fatalities and cutscenes (which still show the monks) may not fit. Those without moves of their own borrow Kung Lao's attacks, specials and fatalities (no air attacks yet, [`PLANO_AJUSTES.md`](PLANO_AJUSTES.md)); fixing Goro's idle animation would mean mixing two characters' data packs, which hasn't been figured out yet. Status, character IDs and the game's damage formula: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 - **Testing:** the Windows portable folder includes `TESTAR.txt`, a step-by-step checklist (RPG, fighters, Ko-op, Versus, saves).
 
 ## RPG mode (optional)
@@ -317,7 +317,11 @@ PS2Recomp is **not vendored**. `scripts/aplicar_patches.sh` clones it at the com
 | [`ARQUITETURA.md`](ARQUITETURA.md) | Architecture: threads, locks, the path of a frame, timing, game traps, testing without booting the game. **Start here.** |
 | [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) | The active plan: performance, image, open tasks, measurements |
 | [`PLANO_RPG.md`](PLANO_RPG.md) | The optional RPG mode: design, game addresses, test status |
+| [`ROTEIRO.md`](ROTEIRO.md) | Roadmap: the priorities of every plan, in order |
 | [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md) | Extra fighters: unlocks, character IDs, damage formula, what works in the story |
+| [`PLANO_AJUSTES.md`](PLANO_AJUSTES.md) | Fixes and extras requested in the 2026-12-03 tests (moves, finishers, Warrior Shrine statues) |
+| [`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md) | Hidden third player (Kung Lao for the grab) and the base for a 3rd/4th player |
+| [`PLANO_CORRECOES.md`](PLANO_CORRECOES.md) | Fixes: debug save state, Wu Shi freeze and HUD (done); stuck texture, darkening and the slow Sub-Zero fight |
 | [`PLANO.md`](PLANO.md) | History: the investigation log up to 13/11, with the evidence for each fix |
 | [`MODDING.md`](MODDING.md) | Game addresses and formats (level select, stage data, bloom...) |
 | [`ESTADO.md`](ESTADO.md) | Technical state and manual build steps |

@@ -59,9 +59,9 @@ Avoid editing headers included by `ps2xRuntime/include/ps2_runtime.h`: they forc
 
 ### Good first areas
 
-See track E in [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) and the 🟡/⬜ rows in the README: testing the stages from The Foundry on, beating the story with the fighters still at 50% ([`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)), the small stutters on real Windows (N22), playtesting and balancing the RPG mode ([`PLANO_RPG.md`](PLANO_RPG.md)), and the heavy scenes where VU1 limits the frame rate (N20).
+See track E in [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) and the 🟡/⬜ rows in the README: the optional areas not tested yet (Armory, Pit, Rooftops, Tower...), beating the story with the fighters still at 50% ([`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)), the small stutters on real Windows (N22), playtesting and balancing the RPG mode ([`PLANO_RPG.md`](PLANO_RPG.md)), and the heavy scenes where VU1 limits the frame rate (N20).
 
-**Playing is contributing too:** play past Scorpion's Lair (The Foundry onward) or with a fighter not tested yet, and open an issue for anything wrong (stage, what you did, a screenshot). A comparison screenshot from a real PS2 or PCSX2 helps a lot.
+**Playing is contributing too:** the whole story has been beaten (with Johnny Cage, 2026-12-03); play it with a fighter not tested yet, or an optional area, and open an issue for anything wrong (stage, what you did, a screenshot). A comparison screenshot from a real PS2 or PCSX2 helps a lot.
 
 ### Conduct
 
@@ -126,9 +126,9 @@ Evite mexer nos headers incluídos por `ps2xRuntime/include/ps2_runtime.h`: eles
 
 ### Boas áreas para começar
 
-Veja a trilha E do [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) e as linhas 🟡/⬜ do README: testar as fases da The Foundry em diante, zerar a história com os lutadores ainda em 50% ([`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)), os pequenos engasgos no Windows (N22), jogar e equilibrar o modo RPG ([`PLANO_RPG.md`](PLANO_RPG.md)) e as cenas pesadas em que a VU1 limita os quadros (N20).
+Veja a trilha E do [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) e as linhas 🟡/⬜ do README: as áreas opcionais ainda não testadas (Armory, Pit, Rooftops, Tower...), zerar a história com os lutadores ainda em 50% ([`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)), os pequenos engasgos no Windows (N22), jogar e equilibrar o modo RPG ([`PLANO_RPG.md`](PLANO_RPG.md)) e as cenas pesadas em que a VU1 limita os quadros (N20).
 
-**Jogar também é contribuir:** jogue além da Scorpion's Lair (da The Foundry em diante) ou com um lutador ainda não testado, e abra uma issue para tudo que estiver errado (fase, o que você fez, uma captura). Uma captura de comparação de um PS2 de verdade ou do PCSX2 ajuda muito.
+**Jogar também é contribuir:** a história inteira já foi zerada (com o Johnny Cage, em 03/12/2026); jogue com um lutador ainda não testado ou numa área opcional, e abra uma issue para tudo que estiver errado (fase, o que você fez, uma captura). Uma captura de comparação de um PS2 de verdade ou do PCSX2 ajuda muito.
 
 ### Conduta
 

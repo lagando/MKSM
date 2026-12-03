@@ -58,7 +58,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Som na gameplay | ✅ 48 kHz sem distorção; eco (reverb) do SPU2 aproximado (`PS2X_REVERB`) |
 | Som dos filmes | ✅ Tocado direto dos arquivos `.SFD` (sem chiado) |
 | Kung Lao como parceiro | ✅ Aparece (era invisível) |
-| Resto das fases testadas do início ao fim | 🟡 as 20 primeiras, até Scorpion's Lair, 100%; The Foundry 20%; as demais ainda não (ver [Testes das fases](#testes-das-fases)) |
+| Resto das fases testadas do início ao fim | ✅ As 28, até o Ending: o usuário zerou o jogo com o Johnny Cage, 100%, em 03/12/2026 (ver [Testes das fases](#testes-das-fases)) |
 | Build para Windows | 🟡 Compila no próprio Windows com o kit do zip (`Instalar.bat`) ou a partir do Linux (`scripts/build_windows.sh`); já jogado num Windows de verdade, com pequenos engasgos (plano N22 no [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md)); abre também sem Vulkan (desenho pela CPU) |
 | Chão, paredes e raios de luz no Goro's Lair | ✅ Como no original (o VIF agora anda na frente da VU1: o jogo manda as cores de cada lote logo depois de começá-lo) |
 | Liu Kang girando parado (uma instrução MMI do R5900 lia o registrador errado) | ✅ Corrigido |
@@ -76,7 +76,7 @@ Estado detalhado: [`ESTADO.md`](ESTADO.md). Plano de desempenho com medições: 
 
 ## Testes das fases
 
-Quanto de cada fase já foi jogado do início ao fim na recompilação (situação em 01/12/2026). Legenda: ✅ 100% testada, 🟡 testada em parte, ⬜ 0% ainda não testada.
+Quanto de cada fase já foi jogado do início ao fim na recompilação (situação em 03/12/2026). Legenda: ✅ 100% testada, 🟡 testada em parte, ⬜ 0% ainda não testada.
 
 Ordem completa da campanha, com o menu inicial antes dela:
 
@@ -103,18 +103,18 @@ Ordem completa da campanha, com o menu inicial antes dela:
 | 18 | The Dead Pool — Poço da Morte | ✅ 100% |
 | 19 | Netherrealm — Submundo | ✅ 100% |
 | 20 | Scorpion's Lair — Covil de Scorpion | ✅ 100% |
-| 21 | The Foundry — Fundição | 🟡 20% |
-| 22 | The Prison — Prisão onde estão Kitana e Johnny Cage | ⬜ 0% |
-| 23 | Kano's Secret Room — Sala do confronto secreto com Kano | ⬜ 0% |
-| 24 | Shao Kahn's Arena — Arena dos chefes finais | ⬜ 0% |
-| 25 | Shang Tsung — Primeiro chefe final | ⬜ 0% |
-| 26 | Kintaro — Segundo chefe final | ⬜ 0% |
-| 27 | Shao Kahn — Chefe final | ⬜ 0% |
-| 28 | Ending — Encerramento | ⬜ 0% |
+| 21 | The Foundry — Fundição | ✅ 100% |
+| 22 | The Prison — Prisão onde estão Kitana e Johnny Cage | ✅ 100% |
+| 23 | Kano's Secret Room — Sala do confronto secreto com Kano | ✅ 100% |
+| 24 | Shao Kahn's Arena — Arena dos chefes finais | ✅ 100% |
+| 25 | Shang Tsung — Primeiro chefe final | ✅ 100% |
+| 26 | Kintaro — Segundo chefe final | ✅ 100% |
+| 27 | Shao Kahn — Chefe final | ✅ 100% |
+| 28 | Ending — Encerramento | ✅ 100% |
 
-Áreas extras e opcionais (visitadas durante a exploração; nenhuma testada ainda):
+Áreas extras e opcionais (visitadas durante a exploração; só a Warrior Shrine testada até agora):
 
-- The Warrior Shrine — ⬜ 0%
+- The Warrior Shrine — ✅ 100%
 - The Armory — ⬜ 0%
 - The Pit — ⬜ 0%
 - The Rooftops — ⬜ 0%
@@ -133,11 +133,11 @@ Quais lutadores conseguem zerar a história do início ao fim. A meta é deixar 
 | Kung Lao | Monge / história | ✅ 100% confirmado |
 | Sub-Zero | Monge / história | ✅ 100% confirmado |
 | Scorpion | Monge / história | ✅ 100% confirmado |
-| Johnny Cage | Versus | ✅ 90% testado |
+| Johnny Cage | Versus | ✅ 100% confirmado (zerou o jogo com 100% em 03/12/2026) |
 | Kitana | Versus | ✅ 90% testado |
 | Reptile | Versus | ✅ 90% testado |
 | Baraka | Versus | ✅ 90% testado |
-| Shao Kahn | Outros | 🟡 em teste (até a sala depois da fatality; trava no portão do arremesso) |
+| Shao Kahn | Outros | 🟡 em teste (passa o portão do arremesso desde 02/12; largar a arma que está segurando ainda não funciona) |
 | Goro | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
 | Goro (outro) | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
 | Kano | Outros | 🟡 50% (tudo funciona no Ko-op quando o outro jogador é um dos 8 verdes, que passa os bloqueios) |
@@ -291,7 +291,7 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 - **Defesa (L2):** é a do próprio lutador. O Shao Kahn defende normalmente, e a defesa do Kintaro conta como defesa (o tutorial do L2 passa); quem não tem defesa nos dados de golpes simplesmente não defende.
 - **Fora da lista:** quem quebra a câmera, não fica de pé ou trava (bichos, árvores, chefes gigantes e alguns cortados). Ficam anotados no [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 
-- **Ainda não é perfeito:** os lutadores do Versus foram feitos para luta 1 contra 1. A loja de golpes, as fatalities da história e as cutscenes (que continuam mostrando os monges) podem não casar. Quem não tem golpes próprios usa os básicos do Kung Lao; consertar a animação parada do Goro exige misturar os pacotes de dados de dois personagens, o que ainda não foi descoberto. Situação, números dos personagens e a fórmula de dano do jogo: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
+- **Ainda não é perfeito:** os lutadores do Versus foram feitos para luta 1 contra 1. A loja de golpes, as fatalities da história e as cutscenes (que continuam mostrando os monges) podem não casar. Quem não tem golpes próprios usa os golpes, os especiais e as fatalities do Kung Lao (ainda sem golpes no ar, [`PLANO_AJUSTES.md`](PLANO_AJUSTES.md)); consertar a animação parada do Goro exige misturar os pacotes de dados de dois personagens, o que ainda não foi descoberto. Situação, números dos personagens e a fórmula de dano do jogo: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 - **Teste:** a pasta portátil do Windows traz o `TESTAR.txt`, um roteiro passo a passo (RPG, lutadores, Ko-op, Versus, saves).
 
 ## Modo RPG (opcional)
@@ -321,7 +321,11 @@ O PS2Recomp **não é copiado para cá**. O `scripts/aplicar_patches.sh` clona-o
 | [`ARQUITETURA.md`](ARQUITETURA.md) | Arquitetura: threads, locks, o caminho de um quadro, tempo, armadilhas do jogo, testes sem bootar o jogo. **Comece por aqui.** |
 | [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) | O plano ativo: desempenho, imagem, tarefas em aberto, medições |
 | [`PLANO_RPG.md`](PLANO_RPG.md) | O modo RPG opcional: desenho, endereços do jogo, o que foi testado |
+| [`ROTEIRO.md`](ROTEIRO.md) | Roteiro: as prioridades de todos os planos, em ordem |
 | [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md) | Lutadores extras: liberação, números dos personagens, fórmula de dano, o que funciona na história |
+| [`PLANO_AJUSTES.md`](PLANO_AJUSTES.md) | Ajustes e extras pedidos nos testes de 03/12/2026 (golpes, golpes finais, estátuas da Warrior Shrine) |
+| [`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md) | Terceiro jogador escondido (Kung Lao para o agarrão) e a base para 3º/4º jogador |
+| [`PLANO_CORRECOES.md`](PLANO_CORRECOES.md) | Correções: save state de depuração, trava da Wu Shi e HUD (resolvidos); textura parada, escurecimento e a luta lenta contra o Sub-Zero |
 | [`PLANO.md`](PLANO.md) | Histórico: o diário de investigação até 13/11, com a evidência de cada correção |
 | [`MODDING.md`](MODDING.md) | Endereços e formatos do jogo (level select, dados das fases, bloom...) |
 | [`ESTADO.md`](ESTADO.md) | Estado técnico e passo a passo manual |

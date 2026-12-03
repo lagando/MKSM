@@ -1,0 +1,221 @@
+# Plano: ajustes dos testes de 03/12 (lutadores, golpes finais e estátuas da Warrior Shrine)
+
+Origem: os testes do usuário em 03/12 (arquivo `testes.docx`, fora do repositório), feitos depois de **zerar o jogo com o Johnny Cage, 100%**, com a **Warrior Shrine 100%**. Este plano junta o que falhou, o que o usuário pediu e o que ficou para depois. O formato é o dos outros planos: tarefas na ordem, cada uma com o que fazer, como verificar e quando está pronta. Ao terminar uma tarefa, marque `[x]` aqui e no `ROTEIRO.md` (item A) e anote o que mediu.
+
+## 1. Regras (as de sempre para lutadores)
+
+- Os golpes só mudam para quem é de fora do Versus (`foraVersus`). A exceção é a A8, que mexe nos lutadores do Versus sem Multality.
+- L1, L2 e R1 + R2 ficam livres (a exceção é o R1 + R2 do Kintaro 81). R1 sozinho também fica livre. X é o pulo.
+- Os inimigos não mudam. O casador também roda para eles, então os enxertos são negados a quem não é jogador (`isGraft`, `ownTwin`).
+- Fatality, Multality e Brutality só depois da moeda de cada uma, como no jogo.
+- Lista sem laço: a guarda `listCycleEdge` continua. Toda lógica nova de lista ganha autoteste no `selfTest` do `mksm_rpg.cpp`.
+- Diagnóstico temporário sai antes do commit. `ARQUITETURA.md` e `MODDING.md` são atualizados no mesmo commit quando o caminho muda ou aparece um endereço novo.
+
+## 2. Resultado dos testes (03/12)
+
+| # | Teste | Resultado do usuário | Vai para |
+|---|---|---|---|
+| 1 | Sonya com golpes do Jax | Os golpes aparecem, mas não acertam os inimigos. Faltam golpes no ar. Pedido: golpe do Jax no R1 + quadrado e o especial do Kung Lao de volta no R1 + bola | A4, A2 |
+| 2 | Trocas pelo `mksm.ini` | Fica para depois | §6 |
+| 3 | Ko-op Sonya + Raiden | Fica para depois | §6 |
+| 4 | Fatality do jogador 2 | Fica para depois | §6 |
+| 5 | Fatality sozinho (Sonya, Raiden, Noob) | O Raiden não começa o jogo (aparece outro Raiden no mapa). R1 + bola ruim no Noob Saibot. Faltam golpes no ar. Não chegou à fatality com eles | A1, A5, A2 |
+| 6 | Barra enchendo | **Ok**, e a fatality saiu ("muito bom"). A arma pega com o R2 não sai da mão. A sala da fatality não precisa mais abrir sozinha | A3, A7 |
+| 7 | Multality | Com o Johnny Cage as setas dão "golpe errado", porque ele não tem Multality | A8 |
+| 8 | Especiais do Kung Lao nos sem golpes | O R1 + bola fica ruim em alguns. Faltam golpes no ar | A5, A2 |
+| 9 | Sala que pede fatality, no Ko-op | Não precisa mais abrir sozinha | A7 |
+| 10 | Partida longa com a Sonya | Trocar os golpes do Jax e manter um golpe à distância (R1 + bola do Kung Lao ou R1 + quadrado do Liu Kang) | A4, A5 |
+| 11 | Fatality no Goro e no Shao Kahn | Não testado | A6 |
+| 12 | Agarrão nos grandes (Kintaro e Shao Kahn) | **Ok**. Largar a arma não funciona (save `savestateshaokhansegurandoarma.bin`) | A3 |
+| 13 | Agarrão que espera nos chefes | **Ok** | — |
+| 14 | R1 + botão nos chefes e inimigos | **Ok**, "dá para melhorar" | A10 |
+| 15 | L1 sozinho fora do FINISH HIM | **Ok** | — |
+| 16 | Merc contra Mercs | Aceito sem teste | §6 |
+| 17 | Agarrão correndo | **Ok** | — |
+| 18 | Shao Kahn no portão do arremesso e mira do item | **Ok** | — |
+| 19 | Ko-op Kintaro 81 + Kung Lao | Fica para depois | §6 |
+
+O usuário também pediu duas coisas:
+- **Pulo + bola em todos:** todos de fora do Versus que não têm golpe no ar devem ganhar o pulo + bola do Kung Lao ou do Liu Kang, porque ele passa alguns bloqueios (A2).
+- **Lutas nas estátuas da Warrior Shrine (A9).**
+
+## 3. Tarefas (na ordem)
+
+### [ ] A1 Raiden não começa o jogo
+
+- **Sintoma (usuário):** com o Raiden escolhido, o jogo não começa e aparece outro Raiden no mapa.
+- **Suspeita:** o Raiden da história (o da cutscene do Goro's Lair) é o mesmo lutador do jogador (72). Se ele usa o mesmo bloco, divide com o jogador a lista de golpes (uma por bloco, e os enxertos entram nela) e talvez o pacote. Assim, o roteiro da cena pode ficar esperando um Raiden que agora age como jogador. Nos levantamentos automáticos o Raiden chegou à sala com `MKSM_LUTADOR=72`, então falta descobrir onde trava: pela escolha no menu (L2/R2 na dificuldade), mais adiante, ou só na cutscene.
+- **O que fazer:**
+  1. Reproduzir com um jogo novo, escolhendo o Raiden pelo menu e também com `MKSM_LUTADOR=72` (o roteiro de teclas do `scripts/levantamento_enxertos.sh`). Tirar capturas (`PS2X_SCREENSHOT_*`) e fazer um save state na cutscene.
+  2. Contar quantos objetos têm o bloco 72 (`ler_savestate.py SAVE jogadores` e `inimigos`) e ver se o Raiden da história passa pelo casador com os enxertos.
+  3. Corrigir conforme a causa. Se for o casador: enxerto só para o objeto do jogador (o `hookMatch` já nega para quem não é jogador; conferir como o Raiden da história é classificado). Se for a carga: o Raiden da história com outra roupa ou outro número.
+- **Como verificar:** um jogo novo com o Raiden passa da cutscene e joga a primeira sala, com um Raiden só. O levantamento dos 59 não piora.
+- **Pronto quando:** o usuário começa e joga com o Raiden.
+
+### [ ] A2 Golpes no ar (pulo + quadrado, triângulo e bola)
+
+- **Pedido:** todos de fora do Versus que não têm golpe no ar ganham pulo + quadrado, pulo + triângulo e pulo + bola. O pulo + bola é o mais importante, porque passa alguns bloqueios; pode ser o do Kung Lao ou o do Liu Kang.
+- **Ponto de partida (03/12, lido em save state):** a vaga 12 (`+0x30`) da tabela de listas (`0x5CCF88 + bloco×0x6C`) do Kung Lao tem 5 nós: quadrado `0x1DA`, triângulo `0x1E0`, bola `0x1D8`, R2 `0x1E2` e o nó vazio. No Shao Kahn (bloco 64) essa vaga é 0, como as vagas 4–8, 11, 25 e 26 (mapa no `MODDING.md` §5). Falta confirmar no jogo que é mesmo a lista do ar: um quadrado no meio do pulo do Kung Lao deve tocar a `0x1DA`.
+- **O que fazer:**
+  1. Confirmar a vaga no jogo, com o executável de diagnóstico e o aviso do casador.
+  2. No `hookFrame`, fazer como na lista de correr: para quem é de fora do Versus e tem a vaga 12 vazia, apontar a vaga para cópias rasas da lista do ar do Kung Lao.
+     - A fonte é a vaga 12 do bloco 1 quando a tabela está montada. Com ele escondido, a lista é a do pacote dele, achada pela lista em pé registrada (`donorList`).
+     - O R2 fica de fora, porque o R2 é do agarrão.
+     - As cópias vão numa faixa livre da RAM baixa (mapa no `ARQUITETURA.md` §1: livre depois do `0xDC000`, medido até `0xEF000`). A faixa entra no `isGraft`.
+  3. Quem já tem golpe no ar próprio fica como está (levantamento: quem tem a vaga 12).
+  4. Testar com o usuário qual pulo + bola passa os bloqueios. O do Liu Kang viria por doador, como jogador 4 ou 5 escondido.
+- **Como verificar:**
+  - O `ler_savestate.py SAVE enxertos` passa a mostrar a vaga 12.
+  - O levantamento dos 59 não mostra laço.
+  - No jogo, pulo + quadrado, triângulo e bola tocam as animações do Kung Lao e acertam.
+- **Pronto quando:** a Sonya, o Raiden e o Noob (e os outros sem golpe no ar) atacam no ar, e o usuário passa um bloqueio com pulo + bola.
+
+### [ ] A3 Largar a arma com o R2
+
+- **Sintoma:** os de fora do Versus pegam uma arma do chão com o R2, mas não conseguem largá-la nem arremessá-la como os do Versus. Save do usuário: `portatil/MKSM-linux/savestateshaokhansegurandoarma.bin`, com o Shao Kahn segurando uma arma.
+- **Ponto de partida (03/12):** as listas "segurando item" enxertadas (vagas 13 e 15–24) são iguais às do Liu Kang e já têm um nó de R2: animações `0x95`, `0xB2`, `0x9A`, `0xA6` e `0x1A`; na vaga 16 é a animação 0. Então o defeito está em outro lugar. Há três candidatos:
+  - a lista que fica ativa com essa arma (`obj+0x24C`);
+  - o R2 sendo pego antes por outro nó (o agarrão do R2, o agarrão que espera ou o `hookMatch`);
+  - a animação do R2 não estar carregada.
+- **O que fazer:**
+  1. Carregar o save e apertar o R2 (`MKSM_AUTO_HOLD`). No diagnóstico do casador, ver qual nó vai para a fila.
+  2. Comparar com o Liu Kang segurando a mesma arma: fazer um save desses (o `liukang_cabeca_r2.bin` é com a cabeça).
+  3. Corrigir o caminho.
+- **Como verificar:** no save, o R2 larga ou arremessa a arma, e depois volta a agarrar.
+- **Pronto quando:** o usuário larga a arma com o Shao Kahn e com um dos sem golpes.
+
+### [ ] A4 Sonya: golpes do Jax que não acertam e a nova divisão dos botões
+
+- **Sintoma:** os golpes do Jax tocam no corpo da Sonya, mas não acertam os inimigos. O Jax é o doador, carregado como jogador 4 escondido. Os golpes do Kung Lao acertam: a barra encheu com eles no teste 6.
+- **Suspeitas, em ordem:**
+  1. O registro das animações de quem é carregado escondido como jogador 4 ou 5 deixa os dados de acerto presos a outro objeto, ou sem eles. O `hookRegAnims` empresta o objeto `0x5E6B40 + índice×0x33C0`, que nos índices 3 e 4 é um objeto de inimigo.
+  2. Os eventos de acerto do Jax citam ossos que o corpo da Sonya não tem.
+  - **Teste que separa as duas:** no Ko-op Sonya + Raiden, o Kung Lao fica na reserva, também carregado escondido. Se os golpes do Kung Lao não acertarem ali, a causa é a 1.
+- **Nova divisão dos botões (pedido do usuário):**
+  - R1 + quadrado: golpe do Jax.
+  - R1 + triângulo: golpe do Jax.
+  - R1 + bola: volta a ser o especial do Kung Lao, um golpe à distância que vai fazer falta mais adiante.
+  - Em `kTrocasPadrao` isso fica `{75, "R1Q", "74_O"}` e `{75, "R1T", "74_T"}`; o R1 + bola sai das trocas.
+  - Atualizar o README, o `jogar.sh` e o `PLANO_PERSONAGENS.md`.
+- **Como verificar:** com um inimigo perto, os golpes do Jax tiram vida. O `MKSM_LUTADOR` não vale num save com inimigos, então é preciso um save da Sonya numa sala com inimigos. O `ler_savestate.py SAVE enxertos` mostra as trocas novas.
+- **Pronto quando:** o usuário acerta inimigos com os golpes do Jax e aprova os botões.
+
+### [ ] A5 Golpe à distância e o R1 + bola nos corpos em que fica ruim
+
+- **Pedido:**
+  - O R1 + bola do Kung Lao fica "meio bugado" em alguns corpos, como o do Noob Saibot.
+  - Os de fora do Versus precisam de um golpe à distância mais adiante: o R1 + bola do Kung Lao ou o R1 + quadrado do Liu Kang.
+- **O que fazer:**
+  1. Fazer um levantamento com capturas do R1 + quadrado, triângulo e bola nos 12 sem golpes. O roteiro é o das capturas de 02/12: `MKSM_PAD_CLOCK=reads`, recortando a imagem perto do lutador, porque a câmera da sala fica longe.
+  2. Nos que ficarem ruins, trocar de fábrica (`kTrocasPadrao`) pelo R1 + quadrado do Liu Kang, que vem como doador (jogador 4 ou 5). Depende da A4 se o defeito dela for do registro escondido.
+  3. Ver quais dos lutadores de fora do Versus com golpes próprios não têm nenhum golpe à distância e dar um numa vaga livre de R1 + botão.
+- **Como verificar:** capturas antes e depois; o golpe à distância acerta um inimigo longe.
+- **Pronto quando:** o usuário aprova o R1 + bola (ou o substituto) em cada um, e todos de fora do Versus têm um golpe à distância.
+
+### [ ] A6 Fatality no Goro, no Shao Kahn e nos grandes
+
+- **Estado:**
+  - No Goro 47 o L1 é aceito e toca a `0x29`, mas em seis tentativas a `0x29` não encostou no Oni.
+  - No Shao Kahn, os Onis do save o agarravam o tempo todo.
+  - No Kintaro 81, as 9 fatalities tocam, mas algumas deixam o Oni caído, e a Multality não mata ninguém.
+- **O que fazer:**
+  1. Criar `scripts/teste_fatality.sh` no repositório. Ele copia um save e grava nele o nível da fatality, os bits das moedas e a barra (`save+0x4BE0`, `+0x4BE4` e `+0x4BB8`, mais `+0x60` para o jogador 2). Depois roda o jogo com `MKSM_AUTO_HOLD` e capturas e confere a barra, a EXP (`save+0x4BA4`) e os inimigos vivos. A base é o `rodar_fat.sh` de 02/12, que ficou só na pasta temporária.
+  2. Pôr o inimigo bem na frente: mover o Oni no save copiado (`obj+0x80` e `+0x88`) e ver se a `0x29` do Goro acerta. Se o problema for a distância do corpo grande, procurar o alcance na checagem do alvo (`func_121B28` e o que a `0x29` usa).
+  3. Repetir no Shao Kahn e nos dois Kintaros.
+- **Atenção:** os saves com Onis são instáveis. Na maioria das rodadas, um Oni agarra o jogador logo depois de carregar. Repita, ou aperte o L1 várias vezes na mesma rodada: depois de uma fatality a barra zera e o L1 seguinte não abre outra.
+- **Como verificar:** FINISH HIM, fatality, inimigo morto e +550 de EXP nos três.
+- **Pronto quando:** o Goro e o Shao Kahn fazem fatality. Se não der, fica escrito por quê, com a lista de quem não consegue, que a A7 usa.
+
+### [ ] A7 Sala da fatality sem abertura automática
+
+- **Pedido:** como os de fora do Versus já fazem fatality, a sala da história que pede fatality não precisa mais abrir sozinha, nem sozinho nem no Ko-op.
+- **Como é hoje:** os comandos de roteiro `isfatalityfull` (`0x128678`), `fatality` (`0x128630`) e `fatalityover` (`0x1285C8`) respondem "sim" quando ninguém na partida é monge nem do Versus (`semFatality` no `mksm_rpg.cpp`).
+- **Cuidados:**
+  - A abertura automática só pode sair para quem consegue fazer a fatality: quem tem o gerente emprestado (o Kung Lao fora da partida) e cujo corpo acerta. A lista vem da A6; hoje o Goro não chega ao FINISH HIM.
+  - No Ko-op de alguém de fora do Versus com o Kung Lao, quem faz é o Kung Lao.
+  - As salas da Multality e da Brutality ficam como estão: o usuário não pediu, e o Kintaro não mata com a Multality.
+- **O que fazer:**
+  - Mudar a condição do `semFatality`, só na sala da fatality (categoria 1), para "ninguém na partida consegue fazer a fatality".
+  - Saves da sala: `capturas/savestates/sala_fatality_2111.bin` (Liu Kang + Shao Kahn) e um novo com a Sonya.
+- **Como verificar:** na sala, com a Sonya, o portão só abre depois da fatality. Com quem não consegue (o Goro, se a A6 não resolver), ele continua abrindo sozinho.
+- **Pronto quando:** o usuário passa a sala fazendo a fatality com um lutador de fora do Versus.
+
+### [ ] A8 Multality (e Brutality) para quem é do Versus e não tem
+
+- **Sintoma:** com o Johnny Cage, as setas da Multality dão "golpe errado". Ele não tem entrada de Multality: são 14 entradas, 11 fatalities comuns e 3 próprias, nenhuma de categoria 2 (`PLANO_PERSONAGENS.md`, "Multality do Johnny Cage").
+- **O que fazer:**
+  1. Listar nos 8 gerentes (`0x5BB2B8 + k×0x610`) quem não tem categoria 2 (Multality) ou 3 (Brutality).
+  2. Para esses, acrescentar entradas copiadas das do Kung Lao, com as setas e a animação dele: `0x43B`/`0x43C` para a Multality e `0x43D` para a Brutality. O Kung Lao está carregado como jogador 2 escondido no single, e na reserva no Ko-op.
+  3. Conferir que o truque da sala da Multality não briga com a entrada nova. O truque é o `multalityLocked`: a primeira fatality vira categoria 2 quando não existe uma.
+- **Como verificar:**
+  - Johnny Cage, depois da moeda da Multality e com a barra em 800: L1, ↑→↓←△, "MULTALITY" e inimigos mortos.
+  - O mesmo com a Brutality, depois da moeda dela.
+- **Pronto quando:** o usuário faz a Multality com o Johnny Cage.
+
+### [ ] A9 Estátuas da Warrior Shrine (extra pedido pelo usuário)
+
+- **Pedido:**
+  - Na estátua do Ermac, falar 3 vezes libera a luta contra o Ermac. O usuário quer o mesmo nas outras estátuas, começando pela do Liu Kang: 3 vezes liberam uma luta contra um Liu Kang forte.
+  - Depois da luta com o Ermac, a estátua do Liu Kang não deixa mais interagir, e precisa deixar.
+  - Se der certo, as outras estátuas do mapa.
+- **Saves do usuário (`portatil/MKSM-linux/`):**
+  - `savestatewarriorshineermac.bin`: antes de falar com a estátua do Ermac.
+  - `savestatewarriorshineliukang.bin`: na frente da estátua do Liu Kang.
+  - `savestatewarriorshineliukangdepois.bin`: depois da luta com o Ermac.
+  - `savestatewarriorshinejonnycage.bin`.
+- **O que fazer (pesquisa primeiro):**
+  1. Achar como o jogo conta as 3 interações e dispara a luta do Ermac: comparar a RAM entre os saves e rastrear o roteiro da fase. As variáveis do roteiro são registradas por nome, como a `inbossbattle` (`func_1D9060`, estrutura em `0x5E2980`; `PLANO_PERSONAGENS.md`, "Chefe jogável trava a fatality").
+  2. Achar a marca que desliga a estátua do Liu Kang depois da luta do Ermac.
+  3. Montar a luta do Liu Kang pelo mesmo caminho da do Ermac.
+     - O inimigo precisa do lutador carregado: como o jogo carrega o Ermac, ou como os doadores das trocas (jogador 4 ou 5 escondido).
+     - "Forte" significa vida e dano maiores, como nos chefes jogáveis (`kBossTuning`) ou no RPG.
+     - Cuidado se o jogador também for o Liu Kang: é o mesmo conflito de bloco da A1.
+  4. Generalizar para as outras estátuas com uma tabela (estátua → lutador → força).
+- **Como verificar:** no save da estátua do Liu Kang, três interações iniciam a luta. No save "depois", a estátua volta a aceitar.
+- **Pronto quando:** o usuário luta contra o Liu Kang forte na Warrior Shrine. Depois vem a tabela das outras estátuas.
+
+### [ ] A10 R1 + botão nos chefes: o que melhorar
+
+- O usuário achou que "funcionou, dá para melhorar". Perguntar quais golpes e o que mudar (§5). Sem resposta, não mexer.
+
+## 4. Ordem e dependências
+
+- **Primeiro, A1 e A3:** hoje impedem jogar direito com o Raiden e com quem pega uma arma.
+- **Em seguida, A2:** o usuário pediu golpe no ar quatro vezes, e ele passa bloqueios.
+- **A4 antes da A5** quando a A5 usar doador: se o defeito da A4 for o registro escondido, o Liu Kang doador também não acertaria.
+- **A6 antes da A7:** a lista de quem não consegue fazer fatality decide onde o portão continua abrindo sozinho.
+- **A8:** independente.
+- **A9 por último:** é a maior pesquisa e é extra.
+- **A10:** espera o usuário.
+
+## 5. Perguntas para o usuário (não pare por elas)
+
+- **A2:** em que fase e sala fica um bloqueio que se passa com pulo + bola, para testar?
+- **A4:** no R1 + quadrado da Sonya, o golpe do Jax que estava na bola (a proposta acima) ou o do triângulo?
+- **A9:** quão forte deve ser o Liu Kang da estátua (vida e dano; por exemplo 2×, como um chefe)? E em que ordem vêm as outras estátuas?
+- **A10:** quais golpes de R1 + botão dos chefes melhorar, e como?
+
+## 6. Testes que ficam com o usuário (deixados para depois em 03/12)
+
+- Trocas pelo `mksm.ini` (`GOLPE_*`). Para desligar uma troca de fábrica, use `=0`: o valor vazio só desliga no Linux.
+- Ko-op Sonya + Raiden, e fatality do jogador 2 num Ko-op de dois lutadores de fora do Versus.
+- Ko-op Kintaro 81 + Kung Lao (agarrão).
+- Merc contra Mercs (aceito sem teste).
+
+## 7. Ferramentas para testar sem o usuário
+
+- **Levantamentos e leitura de save:**
+  - `scripts/levantamento_enxertos.sh`: os 59 lutadores, jogo novo até a sala.
+  - `scripts/levantamento_coop.sh`: pares no Ko-op.
+  - `scripts/ler_savestate.py SAVE enxertos | jogadores | inimigos | entrada BLOCO | lista BLOCO VAGA`.
+- **Teclas automáticas:** `MKSM_AUTO_HOLD="tecla@início-fim,..."`.
+  - Letras: `u d l r` são as direções, `q t o x` os botões, `1` L1, `2` R1, `3` L2, `4` R2, `s` Start.
+  - `MKSM_PAD_CLOCK=reads` faz o tempo seguir as leituras do controle, e não o relógio.
+  - `MKSM_SAVESTATE_AUTO="load@15,save@40"` carrega e salva save state sozinho.
+- **Capturas:** `PS2X_SCREENSHOT_DIR`, `_EVERY`, `_FROM` e `_UNTIL`. Os três últimos contam quadros do jogo. Cada captura atrasa o jogo, mas com `MKSM_PAD_CLOCK=reads` as teclas continuam no mesmo ponto.
+- **Executável de diagnóstico:**
+  1. Copie o `patches/mksm_rpg.cpp` com os avisos marcados `// DIAG_TEMP` e compile só o `ps2EntryRunner` (cerca de 11 s).
+  2. Guarde o executável à parte.
+  3. Volte a árvore ao patch e compile de novo; confira com `cmp`.
+
+  Para comparar com uma versão antiga, compile o `mksm_rpg.cpp` de outro commit do mesmo jeito (`git show COMMIT:patches/mksm_rpg.cpp`).
