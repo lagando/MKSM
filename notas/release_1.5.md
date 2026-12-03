@@ -9,7 +9,7 @@
 - **Every fighter outside the Versus roster** now gets what eight of them got in 1.4: **R2** picks up heads, swords and other items and grabs, and the thrown head aims at the nearest enemy. Before, only Mileena, Jade, boss Ermac, both Goros, both Kintaros and Shao Kahn had it.
 - **Fatalities for fighters outside the Versus roster:** when Kung Lao is not in the game, they borrow his fatalities (in Ko-op both of them, one at a time: L1 hands them to whoever presses it). As in the game, it unlocks with the Fatality coin; with the bar full, **L1** next to an enemy opens FINISH HIM, Kung Lao's arrows show up and his fatality plays on your fighter (tested with the four-armed Kintaro on an Oni). With Kung Lao playing, nobody else gets them; like in the original game, there are no fatalities in boss fights. The L1 move behind it was never being added in 1.4 (a wrong check). His two **Multalities** come along (after the Multality coin, with the full bar: ↑→↓←△ and ←→→←△; tested on Jade, where they kill the enemies around).
 - **The fighters that only walked** (Noob Saibot, Smoke, Raiden, Kabal, Sonya, the other Shang Tsung, Ermac from Versus, the two monks and the cut characters) now **fight with Kung Lao's moves**: Square, Triangle and Circle with his combos, and his specials on R1 + Square, Triangle and Circle (they level up with the shop, like the monks'). They get R2 too: item pickup and the grab.
-- **Moves from any fighter:** a line in `mksm.ini` such as `GOLPE_75_R1T=74_T` gives one fighter another fighter's move (here Sonya's R1 + Triangle becomes Jax's Triangle); the donor is loaded in the background as a hidden 4th or 5th player when it is not in the game. Built in: Sonya's R1 + Triangle and R1 + Circle are Jax's. To turn a built-in swap off, set it to `0` (`GOLPE_75_R1T=0`); an empty value only works on Linux, because `Jogar.bat` drops empty variables.
+- **Moves from any fighter:** a line in `mksm.ini` such as `GOLPE_72_R1Q=0_R1Q` gives one fighter another fighter's move (here Raiden's R1 + Square becomes Liu Kang's fireball); a donor that is not in the game is loaded in the background as a hidden 4th player, one per room. Moves borrowed from Versus fighters hit; enemy moves borrowed this way don't hit yet. Built in: Sonya's R1 + Square and Noob Saibot's R1 + Circle are Liu Kang's fireball. To turn a built-in swap off, set it to `0` (`GOLPE_75_R1T=0`); an empty value only works on Linux, because `Jogar.bat` drops empty variables.
 - **L1 stays free** outside a fatality: Baraka Boss, Kitana Boss and Sub-Zero Boss had a move on L1 alone; it moved to R1 + Circle (Kitana Boss), R2 + Square (Baraka Boss) or R2 + Circle (Sub-Zero Boss).
 - **Boss Ermac and Johnny Cage Boss** pick up items and grab: they have item lists of their own, and the pickup was being skipped (boss Ermac never had it in 1.4).
 - **The grab works on the big fighters** (both Goros, both Kintaros and Shao Kahn; Shao Kahn also gets past the throw gate).
@@ -19,6 +19,10 @@
 - **R2 + button moves still work** on the bosses that have no free R1 slot (both Goros, Kano, Shang Tsung, Inferno Scorpion, Kintaro, Scorpion Boss, Sub-Zero Boss, and Baraka Boss for his old L1 move): on them the grab waits a moment. Tap R2 and it grabs when you let go; hold R2 and it grabs after 0.2 s; hold R2 and press a button right away for the special.
 - **Boss Ermac's R1 + Square** (his old R2 move) never came out: plain Square won. Fixed.
 
+- **Air attacks:** fighters outside the Versus roster that had none get Kung Lao's jump + Square, Triangle and Circle (and his air specials on R1 + button).
+- **Raiden** can start a new game: the story Raiden no longer stays standing on the map when you play as Raiden.
+- **Multality and Brutality for Baraka, Reptile, Kitana and Johnny Cage:** they borrow Kung Lao's (↑→↓←△, ←→→←△ and ←←↑↑○), as long as Kung Lao is loaded.
+- **The story's fatality room** now waits for a real fatality when a fighter outside the Versus roster can do one (Goros and Shao Kahn still get the gate opened).
 - **The fatality bar fills for fighters outside the Versus roster:** their own attacks are enemy animations, worth 0 bar, so the bar never filled; now each of their combo hits adds 10 (like Liu Kang's punch).
 
 ## Stability
@@ -34,11 +38,8 @@
 
 - **Borrowed Multality on the four-armed Kintaro:** the animation plays but nobody dies (Kung Lao's moves don't connect on his body, as with the grab). Kung Lao's Brutality starts (red screen) but was not seen to the end.
 - **Borrowed fatalities:** some of Kung Lao's fatalities show a stretched pink polygon on the four-armed Kintaro (his hat, which that body doesn't have).
-- **Jax's moves on Sonya** play but don't hit enemies yet; Kung Lao's moves on her do.
-- **No air attacks** (jump + Square, Triangle or Circle) for fighters outside the Versus roster yet.
-- **Raiden** doesn't get past the start of a new game (a second Raiden shows up on the map).
+- **Enemy moves borrowed with `GOLPE_*`** (Jax, Jade, Onis...) from a fighter loaded in the background play but don't hit; moves from Versus fighters do.
 - **Dropping a held weapon** with R2 doesn't work for fighters outside the Versus roster.
-- **Johnny Cage has no Multality:** its arrows count as a wrong move.
 - Kung Lao's R1 + Circle looks off on some bodies (Noob Saibot).
 - A head thrown by fighters outside the Versus roster lands close (with the monks it flies across the room).
 - Some movies and cutscenes play with the wrong sound or no sound.

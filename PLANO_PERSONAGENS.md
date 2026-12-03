@@ -533,3 +533,5 @@ O usuário zerou o jogo com o Johnny Cage (100%) e testou a lista de 02/12 (`tes
 - lutas nas estátuas da Warrior Shrine.
 
 A tabela completa e as tarefas estão no [`PLANO_AJUSTES.md`](PLANO_AJUSTES.md).
+
+**Execução de 03/12, tarde (detalhes no `PLANO_AJUSTES.md`):** o Raiden começa o jogo (o Raiden da história, com o mesmo bloco 72, ficava de pé na sala porque o roteiro acha o jogador primeiro; agora fica escondido); golpes no ar pela lista do ar do Kung Lao (vaga `+0x0C`); Multality e Brutality do Kung Lao no gerente do Baraka, do Reptile, da Kitana e do Johnny Cage (medido no Johnny); a sala da fatality espera a fatality de verdade; golpe de inimigo emprestado de lutador carregado escondido aparece mas não acerta (o do Versus acerta), e a Sonya e o Noob ganharam a bola de fogo do Liu Kang de fábrica; um doador por sala (o jogador 5 travava a carga); trocas valendo também nos quatro com cópias próprias (Mileena, Jade, Ermac chefe, Kintaro 81).

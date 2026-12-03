@@ -362,10 +362,12 @@ namespace mksm_rpg
             return b.bt && s[1] == '\0';
         }
         constexpr const char *kBotoes[9] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O"};
-        // Trocas de fábrica, valem sem a chave no mksm.ini: R1 + triângulo e R1 + bola da Sonya são o triângulo e a bola do Jax
-        // (pedido do usuário, 02/12).
+        // Trocas de fábrica, valem sem a chave no mksm.ini: R1 + quadrado da Sonya é a bola de fogo do Liu Kang (golpe à distância;
+        // pedido do usuário, 03/12, no lugar do Jax de 02/12: golpe de inimigo emprestado de quem foi carregado escondido aparece, mas
+        // não acerta; golpe de lutador do Versus acerta. PLANO_AJUSTES.md A4). R1 + triângulo e R1 + bola ficam os do Kung Lao.
+        // Noob Saibot: o R1 + bola do Kung Lao (o giro) fica ruim no corpo dele (usuário, 03/12); no lugar, a bola de fogo do Liu Kang.
         struct TrocaPadrao { int32_t recebe; const char *botao, *valor; };
-        constexpr TrocaPadrao kTrocasPadrao[] = {{75, "R1T", "74_T"}, {75, "R1O", "74_O"}};
+        constexpr TrocaPadrao kTrocasPadrao[] = {{75, "R1Q", "0_R1Q"}, {53, "R1O", "0_R1Q"}};
         uint32_t trocasDe(int32_t f, Troca out[9])
         {
             uint32_t n = 0;
@@ -435,6 +437,22 @@ namespace mksm_rpg
                         return r;
             return 0u;
         }
+        // Lista do ar do Kung Lao (pulo + botão, campo +0x0C da tabela de listas; usuário, 03/12): a da tabela quando ele é jogador
+        // (também o jogador 2 escondido do single); na reserva, a raiz registrada (donorList) + 0x2CA00, a mesma distância dentro
+        // do pacote dele (medido em 03/12 com ele jogador 2 e na reserva; as listas da reserva já têm endereços). Conferida pelo
+        // primeiro nó (R1 + quadrado, 0x1C1, o especial do ar); 0 se não der.
+        uint32_t klAirList(const uint8_t *rdram)
+        {
+            const uint32_t kl = rd32(rdram, 0x5CCF88u + 0x6Cu);
+            uint32_t ar = kl ? rd32(rdram, 0x5CCF88u + 0x6Cu + 0xCu) : 0u;
+            if (!kl)
+                if (const uint32_t raiz = donorList(rdram, 1))
+                    ar = raiz + 0x2CA00u;
+            return ar && ar + 0x38u < PS2_RAM_SIZE && rd32(rdram, ar) == 0x1C1u && rd32(rdram, ar + 0x14u) == 0x80u &&
+                           (rd32(rdram, ar + 0x8u) & 0x10000u)
+                       ? ar
+                       : 0u;
+        }
         // Agarrão que espera (lutadores com "R2 + botão" que sobrou): o agarrão no R2 descendo sairia antes do botão. Um passo
         // por quadro; devolve o botão do nó do agarrão (+0x14): 0xFFFF não casa; 0 casa sem botão (com gf = 0x20000, só com o
         // R2 segurado). Sai ao soltar um toque curto (< kGrabHold quadros) ou com o R2 segurado de kGrabHold a kGrabHold + 20
@@ -493,6 +511,22 @@ namespace mksm_rpg
                     }
             }
             g_origRoom(rdram, ctx, runtime);
+        }
+
+        // Depuração: MKSM_SALA=0x0F começa o jogo novo nessa sala em vez do Goro's Lair (0x60), como o "Level Select" do jogo
+        // (MODDING.md: grava a sala em 0x5E2FC4 e 0x6427B0 e chama func_1BB8A8). Só na chamada do jogo novo (volta em 0x1310AC);
+        // a do boot (0x1296FC) fica. Serve para testar lutadores perto de inimigos e de chefes, junto com o MKSM_LUTADOR.
+        PS2Runtime::RecompiledFunction g_origStartRoom;
+        void hookStartRoom(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            static const char *sala = std::getenv("MKSM_SALA");
+            if (sala && *sala && getRegU32(ctx, 31) == 0x1310ACu)
+            {
+                const uint32_t s = static_cast<uint32_t>(std::strtoul(sala, nullptr, 0));
+                ctx->r[4] = _mm_set_epi64x(0, s);
+                wr32(rdram, 0x5E2FC4u, s), wr32(rdram, 0x6427B0u, s);
+            }
+            g_origStartRoom(rdram, ctx, runtime);
         }
 
         // XP ganho: a subida do saldo de cada jogador desde o último quadro, com a Sabedoria. O saldo do jogo não muda
@@ -631,6 +665,7 @@ namespace mksm_rpg
 
         // Protótipo da função multalityLocked para ser chamada no hookFrame
         void multalityLocked(uint8_t *rdram);
+        void lendKungLaoFinishers(uint8_t *rdram);
 
         // A cada quadro de jogo: vida máxima com o atributo Vida e Regeneração. Sozinho, o jogador tem toda a
         // vida (save+0x90 × save+0x94); no co-op (save+0x88 = 1) a vida é um total dividido: cada um tem metade,
@@ -746,6 +781,24 @@ namespace mksm_rpg
                     g_grabWait[own].used = true;
                 // R1/R2 + botão: as cópias vêm logo depois da raiz; se a raiz é o mesmo botão sem R1/R2 (o quadrado do Ermac chefe),
                 // ela casa antes. Com o R1 (ou o R2) segurado, sai a cópia no lugar dela; a lista ativa continua a de antes.
+                // Trocas de golpe (GOLPE_*) na Mileena, na Jade, no Ermac chefe e no Kintaro 81: as cópias de R1 + botão deles são
+                // feitas à parte (hookFrame) e o plano das trocas não passa por eles; aqui, quando o nó que casou tem o botão de uma
+                // troca, vai para a fila o nó do doador (como a troca da raiz pela cópia, abaixo).
+                if (blk == 66 || blk == 67 || blk == 68 || blk == 81)
+                {
+                    Troca tr[9];
+                    const uint32_t f8 = rd32(rdram, node + 0x8u) & 0x30000u;
+                    for (uint32_t t = 0, ntr = trocasDe(blk, tr); t < ntr; ++t)
+                        if (tr[t].recebe.bt == bt && tr[t].recebe.f8 == f8)
+                            if (const uint32_t dn = donorNode(rdram, donorList(rdram, tr[t].doador), tr[t].doa); dn && dn != node)
+                            {
+                                ctx->r[5] = _mm_set_epi64x(0, dn);
+                                g_origMatch(rdram, ctx, runtime);
+                                ctx->r[4] = _mm_set_epi64x(0, obj); ctx->r[5] = _mm_set_epi64x(0, node);
+                                setReturnU32(ctx, 0u);
+                                return;
+                            }
+                }
                 const uint32_t mods = (held & 0x8u ? 0x10000u : 0u) | (held & 0x2u ? 0x20000u : 0u); // R1/R2 segurados, no formato do +0x08
                 if (!copia && mods && !(rd32(rdram, node + 0x8u) & 0x30000u) && blk >= 0 &&
                     node == rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(blk) * 0x6Cu))
@@ -865,8 +918,14 @@ namespace mksm_rpg
                     if (d == loaded[0] || d == loaded[1] || d == extraFighter(rdram, 0) || d == extraFighter(rdram, 1) || d == extraFighter(rdram, 2))
                         continue;
                     const uint32_t k = extraFighter(rdram, 1) < 0 ? 0u : extraFighter(rdram, 2) < 0 ? 1u : 2u;
-                    if (k == 2u)
-                        break; // dois doadores por sala
+                    // Um doador por sala: com o segundo (jogador 5, índice 4) a carga da sala trava na tela de LOADING (medido em 03/12
+                    // com Jade + Jax e Liu Kang + Jax; com um só, carrega). A troca dele fica sem efeito (o golpe do Kung Lao continua).
+                    // shortcut: só o jogador 4; liberar o 5 pede achar a tabela por jogador que o índice 4 estoura (PLANO_AJUSTES.md A4).
+                    if (k >= 1u)
+                    {
+                        std::fprintf(stderr, "[rpg] troca de golpe com o lutador %d ignorada: só um doador por sala\n", static_cast<int>(d));
+                        break;
+                    }
                     setExtraFighter(rdram, 1 + k, d);
                     if (!loadHidden(rdram, ctx, runtime, args, 4u + k, d, kDonorArea + k, 0x3000000u + k * 0x800000u, 0x800000u))
                         setExtraFighter(rdram, 1 + k, -1);
@@ -905,7 +964,7 @@ namespace mksm_rpg
                 std::lock_guard<std::mutex> lock(g_mutex);
                 const uint32_t save = saveBlock(rdram), mode = save ? rd32(rdram, save + 0x88u) : 9u;
                 if (save && mode <= 1u)
-                    multalityLocked(rdram);
+                    lendKungLaoFinishers(rdram), multalityLocked(rdram);
                 for (int k = 0; k < 2; ++k)
                     if (g_aim[k].ticks > 0)
                     {
@@ -940,6 +999,21 @@ namespace mksm_rpg
                     if (objs[j] && block >= 0 && block < 256 && rd32(rdram, entry + 0x38u) == 0u)
                         wr32(rdram, entry + 0x38u, rd32(rdram, entry));
                 }
+                // Golpes no ar (pedido do usuário, 03/12): no pulo o jogo usa a lista do campo +0x0C (medido no Liu Kang: quadrado 0xF4,
+                // bola 0x108, triângulo 0x13A). Fora do Versus ela é só o nó vazio, e no ar nenhum botão fazia nada. Para esses, a vaga
+                // aponta para a lista do ar do Kung Lao (quadrado 0x1C1, triângulo 0x19C, bola 0x1A4 e os especiais do ar em R1 +
+                // botão), que está carregado sempre que há alguém de fora do Versus. Refeito a cada quadro: ao recarregar a sala o
+                // jogo remonta a tabela, e o Kung Lao pode mudar de lugar. Quem tem golpe no ar próprio fica como está.
+                // shortcut: um inimigo com o mesmo bloco de um jogador também pula com ela; raro (e inimigo quase não pula).
+                if (const uint32_t ar = klAirList(rdram))
+                    for (uint32_t j = 0; j < 2; ++j)
+                    {
+                        const int32_t block = static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16);
+                        if (!objs[j] || !foraVersus(block)) continue;
+                        const uint32_t e = 0x5CCF88u + static_cast<uint32_t>(block) * 0x6Cu + 0xCu, atual = rd32(rdram, e);
+                        if (atual != ar && (onlyEmptyNodes(rdram, atual) || (atual < PS2_RAM_SIZE && rd32(rdram, atual) == 0x1C1u)))
+                            wr32(rdram, e, ar);
+                    }
                 // Pegar item do chão com R2 nos lutadores sem a lista "segurando item" (Mileena, Jade): nó do Liu Kang
                 // (anim 0x98, flag 0x800000 = só em cima de item) depois da raiz da lista em pé (o objeto guarda a raiz),
                 // e a lista 17 com o arremesso 0x9A. A tabela é por bloco: um inimigo do mesmo lutador também ganha.
@@ -1383,6 +1457,22 @@ namespace mksm_rpg
                             pose = 0;
                     }
                 }
+                // Raiden da história com o jogador também de Raiden (bloco 72; usuário, 03/12: "fica outro Raiden no mapa"): o
+                // roteiro da cena acha o Raiden pelo bloco e pega o objeto do jogador, então o da história (um objeto de sala) nunca
+                // roda a parte dele (+0x3224 fica -1) e fica de pé na sala. Ele fica como o jogo o deixa depois de sair (medido no
+                // jogo com o Liu Kang): escondido (+0x70 = 1) e na origem. O Raiden não aparece como inimigo.
+                if ((objs[0] && static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16) == 72) ||
+                    (objs[1] && static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x33C0u + 0x1E0Cu) >> 16) == 72))
+                    for (uint32_t k = 3; k < 16; ++k)
+                    {
+                        const uint32_t o = 0x5E3780u + k * 0x33C0u;
+                        if (static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16) == 72 && rd32(rdram, o + 0x70u) == 0u)
+                        {
+                            wr32(rdram, o + 0x70u, 1u);
+                            for (uint32_t c = 0x80u; c <= 0x88u; c += 4u)
+                                wr32(rdram, o + c, 0u);
+                        }
+                    }
                 // Guarda contra laço na lista em pé: em 26/11 uma cópia enxertada apontou para si e o jogo travou ao percorrer a
                 // lista. Achando laço (só pode vir de um enxerto), corta a aresta que fecha o ciclo antes de o jogo usar a lista.
                 for (uint32_t j = 0; j < 2; ++j)
@@ -1508,6 +1598,17 @@ namespace mksm_rpg
                 if (f == 0 || f == 1 || f == 82 || f == 83 || f == 84 || f == 88 || f == 89 || f == 90)
                     return false;
             }
+            // Sala da fatality (categoria em 0x4AD58C até 1): desde 02/12 quem é de fora do Versus faz a fatality emprestada do Kung
+            // Lao, e o usuário pediu (03/12) que o portão espere a fatality de verdade. Continuam abrindo sozinhos: antes da moeda da
+            // fatality (save+0x4BE0 = 0), os corpos em que o L1 não chega ao FINISH HIM (Goros 47 e 57, Shao Kahn 64; PLANO_AJUSTES.md
+            // A6) e as salas da Multality e da Brutality (categorias 2 e 3: o Kintaro 81 não mata com a Multality).
+            if (rd32(rdram, 0x4AD58Cu) <= 1u && rd32(rdram, save + 0x4BE0u) >= 1u)
+                for (int j = 0; j < 2; ++j)
+                {
+                    const int f = fighterId(rdram, save, j);
+                    if (f >= 0 && foraVersus(f) && f != 47 && f != 57 && f != 64)
+                        return false;
+                }
             return true;
         }
         void hookFatFull(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -1531,6 +1632,44 @@ namespace mksm_rpg
         int32_t g_multEntry[kFinishers] = {-1, -1, -1, -1, -1, -1, -1, -1};
         uint32_t g_multCat = 0;
         bool g_multDone = false;
+        // Multality e Brutality de verdade para quem é do Versus e não tem (Baraka 83, Reptile 84, Kitana 89 e Johnny Cage 90; usuário,
+        // 03/12: com o Johnny as setas davam "golpe errado"): as entradas do Kung Lao de tipo 2 (as duas Multalities) e 3 (a Brutality),
+        // do gerente 1, vão para o fim do gerente deles. Nelas o golpe de quem bate (+8: 0x1F4, 0x1F6, 0x20D) é uma animação normal do
+        // Kung Lao, sem a carga sob demanda das fatalities (+0x18 = 0), então só valem com ele carregado (jogador 2 escondido no single,
+        // a reserva no Ko-op). Sem essas animações registradas, as cópias saem e o gerente volta ao que era. Só escreve quando muda.
+        void lendKungLaoFinishers(uint8_t *rdram)
+        {
+            constexpr uint32_t kMax = 25u; // (0x60C - 0x30) / 0x3C entradas por gerente
+            const uint32_t kl = kFinisherBase + kFinisherStride, cnt = rd32(rdram, 0x6B3000u), tab = rd32(rdram, 0x6B3008u);
+            const bool carregado = tab && cnt > 0x20Du && rd32(rdram, tab + 0x1F4u * 4u) && rd32(rdram, tab + 0x1F6u * 4u) &&
+                                   rd32(rdram, tab + 0x20Du * 4u);
+            uint32_t src[4] = {}, ns = 0;
+            for (uint32_t i = 0, nk = std::min(rd32(rdram, kl + 0x60Cu), kMax); i < nk && ns < 4u; ++i)
+            {
+                const uint32_t e = kl + 0x30u + i * 0x3Cu, t = rd32(rdram, e + 0xCu);
+                if ((t == 2u || t == 3u) && rd32(rdram, e + 0x8u))
+                    src[ns++] = e;
+            }
+            const auto copia = [&](uint32_t e) { const uint32_t g = rd32(rdram, e + 0x4u); return g >= 0x43Bu && g <= 0x43Du; };
+            for (uint32_t k = 2; k < kFinishers; ++k)
+            {
+                const uint32_t m = kFinisherBase + k * kFinisherStride, b = rd32(rdram, m), n0 = std::min(rd32(rdram, m + 0x60Cu), kMax);
+                if (b != 83u && b != 84u && b != 89u && b != 90u)
+                    continue;
+                uint32_t n = n0;
+                while (n && copia(m + 0x30u + (n - 1u) * 0x3Cu)) // as cópias de antes, no fim
+                    --n;
+                const uint32_t quer = carregado ? std::min(n + ns, kMax) : n;
+                bool igual = quer == n0;
+                for (uint32_t i = n; i < quer && igual; ++i)
+                    igual = std::memcmp(rdram + m + 0x30u + i * 0x3Cu, rdram + src[i - n], 0x3C) == 0;
+                if (igual)
+                    continue;
+                for (uint32_t i = n; i < quer; ++i)
+                    std::memcpy(rdram + m + 0x30u + i * 0x3Cu, rdram + src[i - n], 0x3C);
+                wr32(rdram, m + 0x60Cu, quer);
+            }
+        }
         void multalityLocked(uint8_t *rdram)
         {
             const uint32_t cat = rd32(rdram, 0x4AD58Cu);
@@ -1631,6 +1770,7 @@ namespace mksm_rpg
             std::fprintf(stderr, "[rpg] autoteste da curva falhou (chaves RPG_* no mksm.ini?)\n");
         replace(runtime, 0x127E30u, hookBossBlock, g_origBossBlock);
         replace(runtime, 0x125AF0u, hookCanFinish, g_origCanFinish);
+        replace(runtime, 0x1BB8A8u, hookStartRoom, g_origStartRoom);
         replace(runtime, 0x128678u, hookFatFull, g_origFatFull);
         replace(runtime, 0x128630u, hookFat, g_origFat);
         replace(runtime, 0x1285C8u, hookFatOver, g_origFatOver);
@@ -1925,9 +2065,12 @@ namespace mksm_rpg
                 lerBotao("R3Q", b) || lerBotao("TT", b) || lerBotao("", b))
                 return false;
             Troca tr[9];
-            if (!std::getenv("GOLPE_75_R1T") && !std::getenv("GOLPE_75_R1O") &&
-                (trocasDe(75, tr) != 2u || tr[0].doador != 74 || tr[0].recebe.bt != 0x10u || tr[0].recebe.f8 != 0x10000u ||
-                 tr[0].doa.bt != 0x10u || tr[0].doa.f8 != 0u || tr[1].recebe.bt != 0x20u || tr[1].doa.bt != 0x20u))
+            bool chave75 = false; // com alguma GOLPE_75_* no ambiente, o padrão da Sonya não vale e o teste dele pula
+            for (const char *bn : kBotoes)
+                chave75 = chave75 || std::getenv((std::string("GOLPE_75_") + bn).c_str());
+            if (!chave75 &&
+                (trocasDe(75, tr) != 1u || tr[0].doador != 0 || tr[0].recebe.bt != 0x80u || tr[0].recebe.f8 != 0x10000u ||
+                 tr[0].doa.bt != 0x80u || tr[0].doa.f8 != 0x10000u))
                 return false;
             std::vector<uint8_t> ram(0x1000, 0);
             // lista do doador: R1+triângulo do nível 5, R1+triângulo do nível 1, triângulo com condição, triângulo sem condição
@@ -1940,6 +2083,17 @@ namespace mksm_rpg
             }
             if (donorNode(ram.data(), 0x100u, {0x10u, 0x10000u}) != 0x138u || donorNode(ram.data(), 0x100u, {0x10u, 0u}) != 0x1A8u ||
                 donorNode(ram.data(), 0x100u, {0x20u, 0u}) != 0u)
+                return false;
+        }
+        { // lista do ar do Kung Lao: a da tabela, conferida pelo primeiro nó (o especial do ar, R1 + quadrado 0x1C1)
+            std::vector<uint8_t> ram(0x5D0000, 0);
+            const uint32_t tab = 0x5CCF88u + 0x6Cu, ar = 0x1000u;
+            wr32(ram.data(), tab, 0x2000u), wr32(ram.data(), tab + 0xCu, ar);
+            wr32(ram.data(), ar, 0x1C1u), wr32(ram.data(), ar + 0x8u, 0x10010000u), wr32(ram.data(), ar + 0x14u, 0x80u);
+            if (klAirList(ram.data()) != ar)
+                return false;
+            wr32(ram.data(), ar, 0x1A7u); // outro golpe no lugar: não usa
+            if (klAirList(ram.data()) != 0u)
                 return false;
         }
         { // ganho de barra: golpe próprio e o da sublista (combo) ganham, o enxerto e quem já tinha ganho não mudam

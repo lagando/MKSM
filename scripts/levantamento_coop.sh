@@ -3,7 +3,7 @@
 # (~2 min cada, um jogo por vez), dois saves (o jogo seguiu) e, para cada jogador: bloco, nós da lista em pé, laço e golpes do
 # Kung Lao emprestados (0xD8000–0xDC000); e o bloco no gerente de golpes finais do Kung Lao (fatality emprestada).
 # Sem pares, faz quatro que cobrem os casos: Kintaro + Sonya, Goro + Raiden, Jade + Liu Kang, Sonya + Kung Lao.
-# uso: [RAIZ=raiz com PS2Recomp/ e extraido_full/] scripts/levantamento_coop.sh SAIDA [a,b...]
+# uso: [RAIZ=raiz com PS2Recomp/ e extraido_full/] [MANTER=1] scripts/levantamento_coop.sh SAIDA [a,b...]
 set -uo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
 RAIZ=$(cd "${RAIZ:-$AQUI/..}" && pwd)
@@ -51,5 +51,5 @@ PY
         echo "sem save state (travou ou não chegou à sala; log em $D/log.txt)"
     fi
     grep -a "\[rpg\]\|Segmentation" "$D/log.txt" | sort -u | head -3 | sed "s/^/   /" || true
-    rm -f "$D/savestate.bin"
+    [[ -n ${MANTER:-} ]] || rm -f "$D/savestate.bin"  # MANTER=1 guarda o save do fim (para testar a partir dele)
 done

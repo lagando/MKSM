@@ -52,4 +52,5 @@ cd PS2Recomp && MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD=xs ./out/build/ps2xRuntime/ps2En
 - `ps2x_tests` sem argumentos roda todas as suítes (de dentro de `PS2Recomp/`: 462 passam, 3 falhas conhecidas, ver R3 no `PLANO_DESEMPENHO.md`; da raiz, o teste de macros da VU0 não acha o `instructions.h` e falha também); com nomes, só essas suítes.
 - `ps2x_gs_replay` reproduz quadros gravados sem o jogo; ver `ARQUITETURA.md` §6.
 - Save state de depuração: `MKSM_SAVESTATE=1` liga F5 (salva) e F6 (carrega) em `savestate.bin`; `scripts/teste_savestate.sh menu` testa sem teclado (`ARQUITETURA.md` §9).
+- Testar lutadores perto de inimigos: `MKSM_SALA=0x61 MKSM_LUTADOR=n` começa o jogo novo na sala do tutorial de defesa (um Oni); fatality a partir de um save: `scripts/teste_fatality.sh` (`ARQUITETURA.md` §6). Com a tela apagada (economia de energia), a janela do jogo não abre: `kscreen-doctor --dpms on`.
 - Para rodar o jogo, a sessão gráfica precisa estar desbloqueada: com a tela travada, a janela não abre.

@@ -56,10 +56,15 @@ def obj(i):
     return OBJ_BASE + i * OBJ_SIZE
 
 
+def vida(r, o):
+    st = r.u32(o + 0x210)  # estrutura do personagem (a do jogador 1 é a de [0x6826A8]): vida atual +0x398, máxima +0x3A0
+    return f'{r.u32(st + 0x398)}/{r.u32(st + 0x3A0)}' if ok(st) else '?'
+
+
 def show_object(r, i, label):
     o = obj(i)
     print(f'{label} obj {o:#x}: bloco {r.u16(o + 0x1E0E)}, anim {r.u32(o + 0x20):#x}, '
-          f'x {r.f32(o + 0x80):.0f} z {r.f32(o + 0x88):.0f}, vida {r.u32(o + 0x398)}/{r.u32(o + 0x3A0)}, '
+          f'x {r.f32(o + 0x80):.0f} z {r.f32(o + 0x88):.0f}, vida {vida(r, o)}, '
           f'+0x230 {r.u32(o + 0x230)}, +0x275C {r.u32(o + 0x275C):#x}, alvo +0x1E10 {r.u16(o + 0x1E10)}')
 
 
