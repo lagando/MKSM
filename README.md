@@ -1,7 +1,7 @@
 # ShaolinMonks RPG
 
 ### [💬 Official Discord](https://discord.gg/YsuSVxjhrq)
-### RECOMP, EXTRAS AND RPG BY: LAGANDO
+### RECOMP, EXTRAS AND RPG BY: LAGANDO [GITHUB](https://github.com/lagando)
 
 **[⬇️ Download](#download)** · **[Status](#status)** · **[Stage testing](#stage-testing)** · **[Requirements](#requirements)** · **[Build and run](#build-and-run)** · **[Other fighters](#other-fighters)** · **[RPG mode](#rpg-mode-optional)** · **[Repository](#how-the-repository-is-organized)** · **[Contributing](#contributing)** · **[Credits](#credits)**
 
