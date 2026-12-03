@@ -81,9 +81,13 @@ O usuário também pediu duas coisas:
   - No jogo, pulo + quadrado, triângulo e bola tocam as animações do Kung Lao e acertam.
 - **Pronto quando:** a Sonya, o Raiden e o Noob (e os outros sem golpe no ar) atacam no ar, e o usuário passa um bloqueio com pulo + bola.
 
-### [ ] A3 Largar a arma com o R2
+### [x] A3 Largar a arma com o R2
 
-- **Investigado (03/12, tarde; não reproduzido):**
+- **Corrigido (03/12, noite; o usuário lembrou que era o Kintaro):**
+  - **Causa:** no `savestate_kintaro_espada.bin`, o R2 com a espada na mão casa o nó de arremessar da lista de segurar item do próprio Kintaro 81 (`0x95`). Só que o `hookMatch` negava todo R2 próprio dele, por causa da regra que move o golpe do R2 para R1 + R2. O mesmo valia para o R1/R2 do Ermac chefe, que também tem lista de segurar própria.
+  - **Correção:** essa negação agora só vale na lista em pé (`obj+0x24C` = raiz da tabela).
+  - **Medido:** pega a espada, arremessa no R2, e o R2 seguinte já pega do chão de novo.
+- **Investigado antes (03/12, tarde; Shao Kahn, não reproduzido):**
   - **No save do usuário:** o R2 com o martelo na mão casa o nó de arremessar da lista de segurar item (`0x95`), parado, andando e correndo. O martelo é arremessado e acerta o Oni.
   - **Listas:** as listas de segurar item do Shao Kahn são idênticas às do Liu Kang, com os mesmos botões e as mesmas animações de R2. Não falta nenhum botão de largar.
   - **Suspeita:** pode ser a força do arremesso, porque o item cai perto (`ROTEIRO.md` R3).
@@ -150,8 +154,13 @@ O usuário também pediu duas coisas:
 - **Como verificar:** capturas antes e depois; o golpe à distância acerta um inimigo longe.
 - **Pronto quando:** o usuário aprova o R1 + bola (ou o substituto) em cada um, e todos de fora do Versus têm um golpe à distância.
 
-### [ ] A6 Fatality no Goro, no Shao Kahn e nos grandes
+### [x] A6 Fatality no Goro, no Shao Kahn e nos grandes
 
+- **Fechada pelo critério do usuário (03/12, noite):** "se eles fizerem a animação do L1 certinho com a barra cheia, já era, tá finalizado".
+  - **Shao Kahn:** o L1 é aceito, toca a `0x29`, entra a pose `0x1EF` e aparece o painel de setas (medido em 01/12).
+  - **Goro:** o L1 toca a `0x29`.
+  - **Portão:** a sala da fatality continua abrindo sozinha para os dois (A7).
+  - **Fica para o futuro:** a fatality completa no Goro, com o inimigo encostado.
 - **03/12, tarde: ferramentas feitas, teste em aberto.**
   - **Ferramentas:**
     - `scripts/teste_fatality.sh`: copia o save, grava nível, moedas e barra, faz várias tentativas de L1 e setas e mostra barra, EXP e vida dos inimigos.

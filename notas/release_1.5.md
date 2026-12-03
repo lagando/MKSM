@@ -20,6 +20,7 @@
 - **Boss Ermac's R1 + Square** (his old R2 move) never came out: plain Square won. Fixed.
 
 - **Air attacks:** fighters outside the Versus roster that had none get Kung Lao's jump + Square, Triangle and Circle (and his air specials on R1 + button).
+- **Four-armed Kintaro and boss Ermac drop a held weapon** with R2 again (their own R2 was being blocked everywhere, not just standing).
 - **Raiden** can start a new game: the story Raiden no longer stays standing on the map when you play as Raiden.
 - **Multality and Brutality for Baraka, Reptile, Kitana and Johnny Cage:** they borrow Kung Lao's (↑→↓←△, ←→→←△ and ←←↑↑○), as long as Kung Lao is loaded.
 - **The story's fatality room** now waits for a real fatality when a fighter outside the Versus roster can do one (Goros and Shao Kahn still get the gate opened).

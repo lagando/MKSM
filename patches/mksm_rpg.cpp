@@ -827,8 +827,11 @@ namespace mksm_rpg
             // Jogador: o L1 sem condição (+0x08 = 0) da Mileena/Jade/Ermac chefe sai (foi copiado para R1+bola); no Ermac
             // também o R1 sozinho (copiado para R1+triângulo) e o R2 dele (copiado para R1+R2; o R2 vira agarrão); nos outros,
             // os originais do R2, do R1 e do L1 sozinhos que ganharam cópia em R1/R2 + botão (g_moved).
+            // O R2/R1 próprio do Ermac chefe e o R2 do Kintaro 81 só saem da lista em pé (obj+0x24C = raiz da tabela): nas listas de
+            // segurar item deles (próprias), o R2 arremessa a arma (usuário, 03/12: o Kintaro não largava a arma de jeito nenhum).
+            const bool emPe = blk >= 0 && rd32(rdram, obj + 0x24Cu) == rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(blk) * 0x6Cu);
             if (player ? !copia && rd32(rdram, node + 0x8u) == 0u &&
-                             ((bt == 0x4u && (blk == 66 || blk == 67 || blk == 68)) || (blk == 68 && (bt == 0x8u || bt == 0x2u)) || (blk == 81 && bt == 0x2u) ||
+                             ((bt == 0x4u && (blk == 66 || blk == 67 || blk == 68)) || (emPe && blk == 68 && (bt == 0x8u || bt == 0x2u)) || (emPe && blk == 81 && bt == 0x2u) ||
                               std::find(std::begin(g_moved[j]), std::end(g_moved[j]), node) != std::end(g_moved[j]))
                        : copia)
             { setReturnU32(ctx, 0u); return; }
