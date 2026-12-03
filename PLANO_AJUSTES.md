@@ -224,6 +224,33 @@ O usuário também pediu duas coisas:
   - **Uma luta contra um "Liu Kang forte"** exigiria criar a IA dele, o que está fora de alcance.
   - **Caminho possível:** fazer as estátuas dos lutadores que têm versão Boss (Johnny Cage, Kitana, Scorpion, Sub-Zero, Baraka, Reptile) soltarem essa versão, mais forte. É preciso entender o formato do roteiro (abaixo) e montar a sequência com o modelo e o inimigo dela.
   - **Decisão do usuário (§5):** aceitar outro lutador na estátua do Liu Kang, ou usar só as estátuas que têm versão Boss.
+- **Sequência secreta do Ermac (03/12, noite; registrada com diagnóstico no `savestatewarriorshineermac.bin`):** R2 na estátua do Ermac três vezes, fechando a mensagem entre uma e outra.
+  1. **1ª interação:** texto `0x7A`; liga o gatilho `0x36` (2º passo).
+  2. **2ª interação:** texto `0x7B`; desliga o `0x35`, liga o `0x37` (3º passo) e desliga o `0x36`.
+  3. **3ª interação:** texto `0x7C` ("a estátua começa a tremer"). Em seguida, liga o gatilho 3 e chama `callspawn 15`: aparece o Ermac, pela definição 15, cujo `+0x18` é o lutador 68. O modelo do Ermac já vem carregado com a fase. Depois desliga os gatilhos das estátuas (`0x2F`–`0x34`, `0x37`–`0x3D`; o `0x30` é a do Liu Kang, e por isso elas param de responder depois da luta) e liga os da arena.
+- **Como o roteiro funciona (para mexer):**
+  - **Comandos e funções que executam:**
+    | Comando | Função | Descriptor |
+    |---|---|---|
+    | `messagetext` | `func_180810` | tabela em `0x576C40` |
+    | `activatetrigger` | `func_364378` | tabela em `0x591B28` |
+    | `modelstream` | `func_30C5D0` | tabela em `0x58C040` |
+    | `callspawn` | `func_327DF0` | tabela em `0x58DDF8` |
+  - **Registro:** cada comando tem um descritor, gravado com o nome por `func_362CE0`. A tabela de funções fica em descritor`+8`, e a 4ª entrada é a função que executa.
+  - **Argumentos:** a função recebe em `a1` um objeto da ação; `a1+8` aponta para os valores na RAM do roteiro.
+  - **Formato dos valores:**
+    - `messagetext`: o número do texto. Estátuas: Raiden `0x75`, Sonya `0x74`, Liu Kang `0x76`, Goro `0x77`, Kano `0x78`, Johnny Cage `0x79`.
+    - `activatetrigger`: liga (1) ou desliga (0), o hash do nome e o índice do gatilho.
+    - `modelstream`: um índice e o lutador. A fila de cargas fica em `0x6F8398` e tem 4 posições.
+    - `callspawn`: a definição. O gerente fica em `0x6FB570`, com `0xAC0` por definição, e o `+0x18` é o lutador.
+  - Na Warrior Shrine, a definição 16 é o lutador 86 (Stone Johnny Cage).
+- **Tentado:** a definição 15 com o Shao Kahn (`+0x18` = `0x40`) no save do Ermac. Depois da 3ª interação, a câmera de luta abre, mas nada aparece e ela fica presa numa parede: o aparecimento não carrega o modelo de quem não veio com a fase.
+- **Próximo passo:**
+  1. Na 3ª interação com a estátua do Liu Kang, pedir a carga do Shao Kahn (`modelstream`, valores `0, 0x40`).
+  2. Achar onde a carga dá por terminada e só então trocar a definição 15 e disparar a sequência da 3ª interação do Ermac (a lista de ações do gatilho `0x37`).
+  3. Conferir se cabe na memória da fase.
+  4. Fazer o mesmo para Johnny Cage Boss (71), Goro (47) e Kano (54).
+  5. Para as estátuas continuarem ativas, trocar o "desliga" (0) por "liga" (1) nas ações `(d)_d_stat*` quando a fase carregar.
 - **Pedido:**
   - Na estátua do Ermac, falar 3 vezes libera a luta contra o Ermac. O usuário quer o mesmo nas outras estátuas, começando pela do Liu Kang: 3 vezes liberam uma luta contra um Liu Kang forte.
   - Depois da luta com o Ermac, a estátua do Liu Kang não deixa mais interagir, e precisa deixar.
