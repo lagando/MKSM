@@ -362,12 +362,14 @@ namespace mksm_rpg
             return b.bt && s[1] == '\0';
         }
         constexpr const char *kBotoes[9] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O"};
-        // Trocas de fábrica, valem sem a chave no mksm.ini: R1 + quadrado da Sonya é a bola de fogo do Liu Kang (golpe à distância;
-        // pedido do usuário, 03/12, no lugar do Jax de 02/12: golpe de inimigo emprestado de quem foi carregado escondido aparece, mas
-        // não acerta; golpe de lutador do Versus acerta. PLANO_AJUSTES.md A4). R1 + triângulo e R1 + bola ficam os do Kung Lao.
-        // Noob Saibot: o R1 + bola do Kung Lao (o giro) fica ruim no corpo dele (usuário, 03/12); no lugar, a bola de fogo do Liu Kang.
+        // Trocas de fábrica, valem sem a chave no mksm.ini: nos 12 sem golpes (que usam os do Kung Lao), R1 + bola é a bola de fogo do
+        // Liu Kang (golpe à distância) no lugar do giro do Kung Lao, que fica ruim em alguns corpos (pedido do usuário, 03/12; antes,
+        // 02/12, a Sonya tinha golpes do Jax, mas golpe de inimigo emprestado de quem foi carregado escondido não acerta: o do Versus
+        // acerta. PLANO_AJUSTES.md A4 e A5). R1 + quadrado e R1 + triângulo ficam os do Kung Lao.
         struct TrocaPadrao { int32_t recebe; const char *botao, *valor; };
-        constexpr TrocaPadrao kTrocasPadrao[] = {{75, "R1Q", "0_R1Q"}, {53, "R1O", "0_R1Q"}};
+        constexpr TrocaPadrao kTrocasPadrao[] = {{53, "R1O", "0_R1Q"}, {70, "R1O", "0_R1Q"}, {72, "R1O", "0_R1Q"}, {73, "R1O", "0_R1Q"},
+                                                 {75, "R1O", "0_R1Q"}, {63, "R1O", "0_R1Q"}, {85, "R1O", "0_R1Q"}, {76, "R1O", "0_R1Q"},
+                                                 {77, "R1O", "0_R1Q"}, {5, "R1O", "0_R1Q"},  {6, "R1O", "0_R1Q"},  {23, "R1O", "0_R1Q"}};
         uint32_t trocasDe(int32_t f, Troca out[9])
         {
             uint32_t n = 0;
@@ -1257,7 +1259,8 @@ namespace mksm_rpg
                     // partida: aí qualquer jogador de fora do Versus pega o gerente emprestado no L1 (hookCanFinish); sem gerente possível,
                     // encher a barra trava a sala da fatality (PLANO_PERSONAGENS.md, "Barra de fatality"). Com o Kung Lao entrando, os
                     // lutadores são recarregados e os registros voltam a 0.
-                    if (fora && root && !kungLaoJoga)
+                    // No Ko-op com o Kung Lao jogando, o parceiro de fora do Versus tem o gerente 0 emprestado (abaixo): também enche.
+                    if (fora && root && (!kungLaoJoga || rd32(rdram, kGerenteKL - 0x610u) == static_cast<uint32_t>(block)))
                         giveBarGain(rdram, root, 10u, rd32(rdram, 0x6B3000u), rd32(rdram, 0x6B3008u));
                     // Agarrão correndo (Kung Lao, como no Versus): fora do Versus a lista de correr (+0x38) era a própria lista parada
                     // ("Golpe correndo", acima) e, correndo, o R2 saía como o agarrão parado. Agora ela começa pelo agarrão correndo do
@@ -1458,6 +1461,48 @@ namespace mksm_rpg
                         }
                         else
                             pose = 0;
+                    }
+                    // Ko-op com o Kung Lao jogando e um parceiro de fora do Versus (pedido do usuário, 03/12): o gerente do Kung Lao é dele,
+                    // então o parceiro ganha o 1º gerente (o do Liu Kang, livre: no Ko-op de dois com o Kung Lao, o Liu Kang não joga) com
+                    // as entradas do Kung Lao e o bloco do parceiro. Medido em 03/12 no save do Johnny (gerente 0 com as entradas do Kung
+                    // Lao): FINISH HIM, fatality (a carga sob demanda não depende de qual gerente), "FATALITY" e +600 de EXP. O original
+                    // fica guardado na RAM em 0xDD000 ("MKSG", sobrevive ao save state) e volta quando o caso acaba; a cada quadro as
+                    // entradas são conferidas com as do Kung Lao (a fase pode remontar os gerentes). O pedido das setas é o mesmo de cima.
+                    {
+                        constexpr uint32_t g0 = kGerenteKL - 0x610u, bak = 0xDD000u, kMagic = 0x47534B4Du; // "MKSG"
+                        constexpr uint32_t kEntradas = 0x610u - 0x30u;
+                        int parceiro = -1;
+                        for (uint32_t j = 0; j < 2; ++j)
+                            if (klJoga && objs[j] && foraVersus(blocoDe(j)))
+                                parceiro = static_cast<int>(j);
+                        const bool guardado = rd32(rdram, bak) == kMagic;
+                        if (parceiro >= 0 && (guardado || rd32(rdram, g0) == 0u))
+                        {
+                            const uint32_t pb = static_cast<uint32_t>(blocoDe(static_cast<uint32_t>(parceiro)));
+                            if (!guardado)
+                            {
+                                wr32(rdram, bak, kMagic), wr32(rdram, bak + 4u, rd32(rdram, g0));
+                                std::memcpy(rdram + bak + 0x10u, rdram + g0 + 0x30u, kEntradas);
+                            }
+                            if (std::memcmp(rdram + g0 + 0x30u, rdram + kGerenteKL + 0x30u, kEntradas) != 0)
+                                std::memcpy(rdram + g0 + 0x30u, rdram + kGerenteKL + 0x30u, kEntradas);
+                            if (rd32(rdram, g0) != pb)
+                                wr32(rdram, g0, pb);
+                            static int pose0 = 0;
+                            const uint32_t op = 0x5E6B40u + static_cast<uint32_t>(parceiro) * 0x33C0u;
+                            if (rd32(rdram, op + 0x24u) == 0x1EFu)
+                            {
+                                if (++pose0 == 40 && rd32(rdram, kPedido) == 0u && rd32(rdram, g0 + 0x2Cu) == 0u)
+                                    wr32(rdram, kPedido, rd32(rdram, op + 0x68u));
+                            }
+                            else
+                                pose0 = 0;
+                        }
+                        else if (parceiro < 0 && guardado)
+                        {
+                            std::memcpy(rdram + g0 + 0x30u, rdram + bak + 0x10u, kEntradas);
+                            wr32(rdram, g0, rd32(rdram, bak + 4u)), wr32(rdram, bak, 0u);
+                        }
                     }
                 }
                 // Raiden da história com o jogador também de Raiden (bloco 72; usuário, 03/12: "fica outro Raiden no mapa"): o
@@ -2072,7 +2117,7 @@ namespace mksm_rpg
             for (const char *bn : kBotoes)
                 chave75 = chave75 || std::getenv((std::string("GOLPE_75_") + bn).c_str());
             if (!chave75 &&
-                (trocasDe(75, tr) != 1u || tr[0].doador != 0 || tr[0].recebe.bt != 0x80u || tr[0].recebe.f8 != 0x10000u ||
+                (trocasDe(75, tr) != 1u || tr[0].doador != 0 || tr[0].recebe.bt != 0x20u || tr[0].recebe.f8 != 0x10000u ||
                  tr[0].doa.bt != 0x80u || tr[0].doa.f8 != 0x10000u))
                 return false;
             std::vector<uint8_t> ram(0x1000, 0);

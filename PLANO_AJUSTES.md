@@ -142,12 +142,13 @@ O usuário também pediu duas coisas:
 - **Como verificar:** com um inimigo perto, os golpes do Jax tiram vida. O `MKSM_LUTADOR` não vale num save com inimigos, então é preciso um save da Sonya numa sala com inimigos. O `ler_savestate.py SAVE enxertos` mostra as trocas novas.
 - **Pronto quando:** o usuário acerta inimigos com os golpes do Jax e aprova os botões.
 
-### [ ] A5 Golpe à distância e o R1 + bola nos corpos em que fica ruim
+### [x] A5 Golpe à distância e o R1 + bola nos corpos em que fica ruim
 
-- **Feito em parte (03/12, tarde):**
-  - **Noob Saibot:** troca de fábrica R1 + bola = bola de fogo do Liu Kang.
-  - **Sonya:** R1 + quadrado = bola de fogo (A4).
-  - **Falta:** o levantamento com capturas nos outros sem golpes, e os de golpes próprios sem golpe à distância. O usuário pode pôr uma troca no `mksm.ini` (`GOLPE_<n>_R1Q=0_R1Q`, um doador por sala).
+- **Feito (03/12, noite; sugestão do usuário: "o que for mais fácil"):**
+  - **Os 12 sem golpes:** troca de fábrica (`kTrocasPadrao`) que põe no R1 + bola a bola de fogo do Liu Kang, no lugar do giro do Kung Lao. Valem os 12: Noob 53, Smoke 70, Raiden 72, Kabal 73, Sonya 75, Shang Tsung 63, Ermac 85, os dois monges 76 e 77, e os cortados 5, 6 e 23.
+  - **R1 + quadrado e R1 + triângulo** continuam os do Kung Lao.
+  - **Medido** no Ko-op Sonya + Kung Lao: o primeiro emprestado da Sonya é a `0x141` no R1 + bola. A bola de fogo emprestada acerta o Oni (A4).
+  - **Os de golpes próprios sem golpe à distância** podem receber a bola de fogo pelo `mksm.ini` (`GOLPE_<n>_R1Q=0_R1Q`, um doador por sala).
 - **Pedido:**
   - O R1 + bola do Kung Lao fica "meio bugado" em alguns corpos, como o do Noob Saibot.
   - Os de fora do Versus precisam de um golpe à distância mais adiante: o R1 + bola do Kung Lao ou o R1 + quadrado do Liu Kang.
@@ -219,6 +220,10 @@ O usuário também pediu duas coisas:
 
 ### [ ] A9 Estátuas da Warrior Shrine (extra pedido pelo usuário)
 
+- **Barreira achada (03/12, noite):** o Liu Kang (e o Kung Lao) nunca aparecem como inimigo no jogo, então não há IA de inimigo para eles. As versões Boss existem só para o Scorpion, Baraka, Reptile, Kitana, Sub-Zero e Johnny Cage. A luta da estátua do Ermac usa o Ermac de verdade, que tem IA.
+  - **Uma luta contra um "Liu Kang forte"** exigiria criar a IA dele, o que está fora de alcance.
+  - **Caminho possível:** fazer as estátuas dos lutadores que têm versão Boss (Johnny Cage, Kitana, Scorpion, Sub-Zero, Baraka, Reptile) soltarem essa versão, mais forte. É preciso entender o formato do roteiro (abaixo) e montar a sequência com o modelo e o inimigo dela.
+  - **Decisão do usuário (§5):** aceitar outro lutador na estátua do Liu Kang, ou usar só as estátuas que têm versão Boss.
 - **Pedido:**
   - Na estátua do Ermac, falar 3 vezes libera a luta contra o Ermac. O usuário quer o mesmo nas outras estátuas, começando pela do Liu Kang: 3 vezes liberam uma luta contra um Liu Kang forte.
   - Depois da luta com o Ermac, a estátua do Liu Kang não deixa mais interagir, e precisa deixar.
@@ -246,6 +251,17 @@ O usuário também pediu duas coisas:
 - **Como verificar:** no save da estátua do Liu Kang, três interações iniciam a luta. No save "depois", a estátua volta a aceitar.
 - **Pronto quando:** o usuário luta contra o Liu Kang forte na Warrior Shrine. Depois vem a tabela das outras estátuas.
 
+### [x] A11 Finalizações para o parceiro no Ko-op com o Kung Lao (pedido do usuário, 03/12, noite)
+
+- **Pedido:** com o Kung Lao jogando no Ko-op, o gerente de golpes finais dele fica com ele, e o parceiro de fora do Versus ficava sem fatality, Multality e Brutality. A ideia do usuário era "outro Kung Lao de reserva". Só que um segundo Kung Lao teria o mesmo bloco e cairia no mesmo gerente.
+- **Feito:** o parceiro ganha o 1º gerente (o do Liu Kang, livre num Ko-op de dois com o Kung Lao), com as entradas do Kung Lao e o bloco dele.
+  - O original fica guardado na RAM em `0xDD000` ("MKSG") e volta quando o caso acaba.
+  - O pedido das setas e o ganho de barra valem para ele também.
+- **Medido:**
+  - No save do Johnny, com o gerente 0 recebendo as entradas do Kung Lao: FINISH HIM, fatality do Kung Lao, "FATALITY" e +600 de EXP. A carga sob demanda das fatalities não depende de qual gerente as guarda.
+  - No Ko-op Sonya + Kung Lao: gerente 0 com o bloco 75 e as 23 entradas do Kung Lao.
+- **Falta:** o usuário fazer a fatality com o parceiro num Ko-op com o Kung Lao.
+
 ### [ ] A10 R1 + botão nos chefes: o que melhorar
 
 - O usuário achou que "funcionou, dá para melhorar". Perguntar quais golpes e o que mudar (§5). Sem resposta, não mexer.
@@ -265,7 +281,7 @@ O usuário também pediu duas coisas:
 - **A2:** em que fase e sala fica um bloqueio que se passa com pulo + bola, para testar?
 - **A3:** ao apertar o R2 com a arma na mão, o que acontece: nada, agarra, ou a arma cai perto? No seu save do Shao Kahn, o R2 arremessou o martelo no Oni.
 - **A4:** os golpes do Jax emprestados não acertam (achado de 03/12). Por ora a Sonya ficou com a bola de fogo do Liu Kang no R1 + quadrado. Quer outro golpe de lutador do Versus, que acerta, nos botões dela?
-- **A9:** quão forte deve ser o Liu Kang da estátua (vida e dano; por exemplo 2×, como um chefe)? E em que ordem vêm as outras estátuas?
+- **A9:** o Liu Kang não tem IA de inimigo no jogo. Serve a estátua dele soltar outro lutador? Ou fazemos só as estátuas dos que têm versão Boss (Johnny Cage, Kitana, Scorpion, Sub-Zero, Baraka, Reptile)?
 - **A10:** quais golpes de R1 + botão dos chefes melhorar, e como?
 
 ## 6. Testes que ficam com o usuário (deixados para depois em 03/12)

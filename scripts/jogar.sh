@@ -37,8 +37,8 @@
 # Cada slot RPG guarda o perfil em rpg_mc0_slot<n>.ini, ao lado deste mksm.ini (copie junto com o save).
 # Golpe de outro lutador em quem é de fora do Versus: GOLPE_<quem>_<botão>=<doador>_<botão>, com os números da
 #   escolha de lutador (README, "Outros lutadores"). Botões Q, T, O; com R1 ou R2 na frente, segurado (R1T = R1 + triângulo).
-#   GOLPE_72_R1Q=0_R1Q    R1 + quadrado do Raiden = bola de fogo do Liu Kang (a Sonya já vem assim)
-#   GOLPE_75_R1Q=0        desliga a troca de fábrica    um doador por sala; golpe de inimigo emprestado ainda não acerta
+#   GOLPE_64_R1Q=0_R1Q    R1 + quadrado do Shao Kahn = bola de fogo do Liu Kang (os 12 sem golpes já vêm com ela no R1 + bola)
+#   GOLPE_75_R1O=0        desliga a troca de fábrica    um doador por sala; golpe de inimigo emprestado ainda não acerta
 # Menu "Gráfico": R3 nos menus, na pausa (Select) e no mapa, ou F1 a qualquer hora. As opções valem na
 # hora (renderizador e thread ao reiniciar) e ficam gravadas neste mksm.ini. F12: painel de depuração.
 # Dois controles: o segundo joga na porta 2; o teclado só no primeiro jogador.
