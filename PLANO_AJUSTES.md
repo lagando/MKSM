@@ -123,7 +123,11 @@ O usuário também pediu duas coisas:
     - A troca de fábrica da Sonya virou R1 + quadrado = bola de fogo do Liu Kang (golpe à distância). R1 + triângulo e R1 + bola voltaram a ser os do Kung Lao.
     - Um doador por sala: com o segundo (jogador 5) a carga da sala trava na tela de LOADING (Jade + Jax e Liu Kang + Jax).
     - As trocas `GOLPE_*` passaram a valer também na Mileena, na Jade, no Ermac chefe e no Kintaro 81. O plano das cópias não passava por eles; agora o `hookMatch` põe o nó do doador na fila (medido: R1 + triângulo da Jade = triângulo do Oni, que acerta).
-  - **Falta:** achar o que o carregamento escondido não monta para os golpes de inimigo (rastrear a colisão do golpe a partir da `func_2FEDB8`) e liberar o jogador 5. Com isso, o Jax volta a ser possível.
+  - **Pistas de 03/12 (noite):**
+    - **Registro (`func_3205E0(índice, pacote)`):** registra os registros das animações do bloco (`func_2B18F8`) e grava a primeira palavra da vaga `0x6FB148 + índice×8` (o primeiro registro). Grava também `obj+0x258` (seção do pacote + 8, que o `hookRegAnims` desfaz ao devolver o objeto do jogador escondido) e `0x6FB1B8 + bloco×4`, e chama a `func_2A4448(índice, outra seção)`.
+    - **Leitura (`func_2E1150(obj)`):** usa o `+0x2C` (início) e o `+0x2E` (quantidade) do registro da animação atual como índices na tabela do `obj+0x258` de quem bate (passo `0x12`). No Kung Lao isso é `0x0127` e 22; nas animações de inimigo (Oni, Jax) é 0, então elas acertam por outro caminho, que falta achar.
+    - **Próximo passo:** um diagnóstico na `func_2FEDB8` para ver de onde vem o acerto do triângulo do Oni na Sonya.
+  - **Falta:** achar o que o carregamento escondido não monta para os golpes de inimigo e liberar o jogador 5. Com isso, o Jax volta a ser possível.
 - **Sintoma:** os golpes do Jax tocam no corpo da Sonya, mas não acertam os inimigos. O Jax é o doador, carregado como jogador 4 escondido. Os golpes do Kung Lao acertam: a barra encheu com eles no teste 6.
 - **Suspeitas, em ordem:**
   1. O registro das animações de quem é carregado escondido como jogador 4 ou 5 deixa os dados de acerto presos a outro objeto, ou sem eles. O `hookRegAnims` empresta o objeto `0x5E6B40 + índice×0x33C0`, que nos índices 3 e 4 é um objeto de inimigo.
@@ -228,7 +232,9 @@ O usuário também pediu duas coisas:
   - os gatilhos `_d_erm01`, `_d_erm02`, `_d_ermac` e `_d_ermsecret` (`activatetrigger`), e `_d_ermac.vailab`/`_d_ermacr2.ilab`;
   - a sequência da luta: `ermac_load` (`modelstream`, carrega o modelo), `ermac_spawn` (`callspawn`), `event_126` (`gameevent`) e `fightcam_30`.
 
-  O caminho é entender esse formato de roteiro (comandos por nome, como os `isfatalityfull`/`fatalityover` que já são enganchados) e repetir a sequência com o Liu Kang na estátua dele.
+  - **Mais nomes da fase (03/12, noite):** `_d_liukang`, `_d_liur2` e `_d_statliu` (gatilhos da estátua do Liu Kang), `mtxt_liu`/`mtxt_ermac`/`mtxt_secret`/`mtxt_shrine` (textos), `secret_ermac` → `ermac_load` → `ermac_spawn` (a luta secreta), `callspawn_15` a `callspawn_33`, `statue_hide`, `statue_effect`, `act_statue_fx`, `spawnunlocknum` e `despawnall`.
+
+  O caminho é entender esse formato de roteiro (nós com nome, ligações e argumentos; os comandos `isfatalityfull`/`fatalityover` já são enganchados) e repetir a sequência com o Liu Kang na estátua dele, com o gatilho `_d_statliu` contando as interações. É pesquisa para uma sessão inteira.
 - **O que fazer (pesquisa primeiro):**
   1. Achar como o jogo conta as 3 interações e dispara a luta do Ermac: comparar a RAM entre os saves e rastrear o roteiro da fase. As variáveis do roteiro são registradas por nome, como a `inbossbattle` (`func_1D9060`, estrutura em `0x5E2980`; `PLANO_PERSONAGENS.md`, "Chefe jogável trava a fatality").
   2. Achar a marca que desliga a estátua do Liu Kang depois da luta do Ermac.
