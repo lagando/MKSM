@@ -51,6 +51,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 6. Diário deste roteiro
 
+- **03/12 (noite, 3):** estátuas da Warrior Shrine: falar 3 vezes com a do Liu Kang solta o Shao Kahn (medido); Goro, Kano e Johnny Cage soltam as versões inimigas deles; as estátuas continuam respondendo depois da luta do Ermac. Limite: logo depois da luta do Ermac, na mesma visita, o chefe não aparece.
 - **03/12 (noite):** Kintaro e Ermac chefe largam a arma; A6 fechada pelo critério do usuário; bola de fogo do Liu Kang no R1 + bola de todos os sem golpes; finalizações para o parceiro no Ko-op com o Kung Lao; A9 barrada (o Liu Kang não tem IA de inimigo).
 - **03/12 (tarde):** `PLANO_AJUSTES.md` executado em parte (A1, A2, A7, A8; A4 e A5 em parte); achados: golpe de inimigo emprestado de quem foi carregado escondido não acerta, o jogador 5 trava a carga da sala, a lista do pulo é a vaga `+0x0C`; ferramentas `MKSM_SALA` e `scripts/teste_fatality.sh`.
 - **03/12:** testes do usuário (`testes.docx`): jogo zerado com o Johnny Cage (100%), Warrior Shrine 100%, fatality emprestada aprovada; falhas e pedidos no novo `PLANO_AJUSTES.md`; documentação conferida (README com as 28 fases, links, funções que saíram do código, o cache de texturas que já estava feito).

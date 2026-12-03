@@ -218,7 +218,22 @@ O usuário também pediu duas coisas:
   - O mesmo com a Brutality, depois da moeda dela.
 - **Pronto quando:** o usuário faz a Multality com o Johnny Cage.
 
-### [ ] A9 Estátuas da Warrior Shrine (extra pedido pelo usuário)
+### [x] A9 Estátuas da Warrior Shrine (extra pedido pelo usuário)
+
+- **Feito (03/12, noite; pedido do usuário: "de todos que dá; a do Liu Kang solta um Shao Kahn inimigo"):**
+  - **Lutas nas estátuas:** falar 3 vezes com uma estátua solta um chefe. Liu Kang → Shao Kahn (64), Goro → Goro (47), Kano → Kano (54), Johnny Cage → Johnny Cage Boss (71). Raiden e Sonya não existem como inimigo.
+    - O gancho no `messagetext` (`func_180810`) conta as mensagens de cada estátua (texto `0x76`–`0x79`).
+    - Na 3ª, o modelo do chefe vai para a fila do `modelstream` (`0x6F8398`) e o lutador da definição de aparecimento 15 (a do Ermac) é trocado.
+    - 5 s depois, fora da trava do `hookFrame`, o gatilho 3 (`_d_ermac`, o que o roteiro liga antes do `callspawn 15`) é desligado e ligado de novo, e entra o aparecimento (`func_3272F8(0x6FB570, 15, -1, 0)`).
+    - Quando o chefe some, a definição volta ao Ermac.
+  - **Estátuas depois da luta do Ermac:** ao entrar na sala, as 12 ações `(d)_d_stat*`/`(d)_d_*r2` passam a ligar em vez de desligar, e os gatilhos delas são ligados de novo. Assim respondem também num save feito depois da luta.
+  - **Estado:** na RAM em `0xDD800` ("MKST").
+  - **Medido:**
+    - No save da estátua do Liu Kang, três interações → o Shao Kahn aparece e luta (1300 de vida).
+    - O segredo do Ermac continua igual: o Ermac aparece, a definição 15 fica nele, e os gatilhos das estátuas continuam ligados depois.
+    - No save de logo depois da luta do Ermac, as estátuas voltam a responder.
+- **Limite:** na mesma visita, logo depois da luta do Ermac, o chefe da estátua não aparece. O Ermac e o Stone Johnny Cage mortos ficam em objetos escondidos e a definição não acha onde pôr o novo; nem o `despchartype` nem o `despawnall` liberam. Saindo e voltando, a sala é montada de novo. Goro, Kano e Johnny Cage Boss usam o mesmo caminho e não foram testados em jogo.
+- **O "comando secreto" do Ermac:** no roteiro não há código de botão; é só falar três vezes com a estátua dele, fechando a mensagem entre uma e outra. A sequência da luta também chama `spawnunlocknum 16` (um desbloqueio).
 
 - **Barreira achada (03/12, noite):** o Liu Kang (e o Kung Lao) nunca aparecem como inimigo no jogo, então não há IA de inimigo para eles. As versões Boss existem só para o Scorpion, Baraka, Reptile, Kitana, Sub-Zero e Johnny Cage. A luta da estátua do Ermac usa o Ermac de verdade, que tem IA.
   - **Uma luta contra um "Liu Kang forte"** exigiria criar a IA dele, o que está fora de alcance.

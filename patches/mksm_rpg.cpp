@@ -12,6 +12,7 @@
 #include "ps2_runtime_macros.h"
 
 #include <algorithm>
+#include <functional>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -513,6 +514,124 @@ namespace mksm_rpg
                     }
             }
             g_origRoom(rdram, ctx, runtime);
+        }
+
+        // Estátuas da Warrior Shrine (pedido do usuário, 03/12):
+        // (1) Depois da luta secreta do Ermac, o roteiro desligava os gatilhos das outras estátuas (ações "(d)_d_stat*" e "(d)_d_*r2":
+        //     activatetrigger com o 1º valor 0). Ao entrar numa sala, o 0 vira 1 e elas continuam respondendo.
+        // (2) Falar 3 vezes com uma estátua solta um chefe. A 3ª mensagem dela (messagetext: texto 0x76 Liu Kang, 0x77 Goro, 0x78 Kano,
+        //     0x79 Johnny Cage) põe o modelo do chefe na fila do modelstream (0x6F8398: índice de escrita e 4 posições {0, lutador})
+        //     e troca o lutador da definição de aparecimento 15, a do Ermac (0x6FB570 + 15×0xAC0, +0x18). Uns 5 s depois, com o
+        //     modelo carregado, chama a func_3272F8(0x6FB570, 15, -1, 0), como o callspawn 15 do roteiro. Quando o chefe some, a
+        //     definição volta ao Ermac.
+        // Medido em 03/12: o Shao Kahn aparece e luta na Warrior Shrine. O modelo do Ermac vem com a fase; um chefe sem o modelo na fila
+        // não aparece e a câmera da luta fica presa. Raiden e Sonya não existem como inimigo (sem IA): sem luta. O estado fica na RAM
+        // em 0xDD800 ("MKST", sobrevive ao save state): +4 contadores (um byte por estátua), +8 chefe pendente, +0xC espera,
+        // +0x10 chefe em campo, +0x14 lutador original da definição 15, +0x18 última sala, +0x1C quadros sem o chefe, +0x20 roteiro
+        // achado (só na Warrior Shrine), +0x24 valores da ação "(a)_d_ermac" (o roteiro liga esse gatilho, o 3, antes do callspawn 15;
+        // sem ele a definição não traz ninguém: medido em 03/12), +0x30 ação falsa para o activatetrigger, +0x40 valores das 12 ações, +0x80 cópia dos valores do gatilho 3.
+        constexpr uint32_t kEst = 0xDD800u, kEstMagic = 0x54534B4Du, kDef15 = 0x6FB570u + 15u * 0xAC0u + 0x18u;
+        struct Estatua { uint32_t texto; int32_t chefe; };
+        constexpr Estatua kEstatuas[] = {{0x76u, 64}, {0x77u, 47}, {0x78u, 54}, {0x79u, 71}};
+        constexpr const char *kEstatuaGatilhos[] = {"(d)_d_statliu", "(d)_d_statgoro", "(d)_d_statkano", "(d)_d_statcage", "(d)_d_statraid",
+                                                     "(d)_d_statsony", "(d)_d_liur2",   "(d)_d_goror2",   "(d)_d_kanor2",   "(d)_d_cager2",
+                                                     "(d)_d_raidr2",   "(d)_d_sonyr2"};
+        bool g_spawnEstatua = false, g_religarEstatuas = false;
+        // Endereço de nome (com o \0) entre ini e fim, ou 0.
+        uint32_t achaNome(const uint8_t *rdram, uint32_t ini, uint32_t fim, const char *nome)
+        {
+            const char *a = reinterpret_cast<const char *>(rdram + ini), *b = reinterpret_cast<const char *>(rdram + fim);
+            const size_t n = std::strlen(nome) + 1;
+            const char *p = std::search(a, b, std::boyer_moore_horspool_searcher(nome, nome + n));
+            return p == b ? 0u : static_cast<uint32_t>(reinterpret_cast<const uint8_t *>(p) - rdram);
+        }
+        void estatuaSala(uint8_t *rdram)
+        {
+            if (rd32(rdram, kEst) != kEstMagic)
+                std::memset(rdram + kEst, 0, 0x100), wr32(rdram, kEst, kEstMagic);
+            const uint32_t sala = rd32(rdram, 0x6427B0u);
+            if (sala == rd32(rdram, kEst + 0x18u))
+                return;
+            wr32(rdram, kEst + 0x18u, sala), wr32(rdram, kEst + 0x20u, 0u);
+            const uint32_t liu = achaNome(rdram, 0x1000000u, 0x2000000u, kEstatuaGatilhos[0]); // o roteiro da fase (~0x1955C9C)
+            if (!liu)
+                return;
+            wr32(rdram, kEst + 0x20u, liu);
+            wr32(rdram, kEst + 0x24u, 0u);
+            std::memset(rdram + kEst + 0x40u, 0, 12u * 4u);
+            if (const uint32_t e = achaNome(rdram, liu - 0x2000u, liu + 0x2000u, "(a)_d_ermac"))
+                if (const uint32_t c = achaNome(rdram, e, e + 0x40u, "activatetrigger"))
+                    wr32(rdram, kEst + 0x24u, ((c + 16u + 3u) & ~3u) + 4u);
+            uint32_t n = 0;
+            for (const char *nm : kEstatuaGatilhos) // as 12 ações ficam juntas, a poucos KB umas das outras
+                if (const uint32_t a = achaNome(rdram, liu - 0x2000u, liu + 0x2000u, nm))
+                    if (const uint32_t c = achaNome(rdram, a, a + 0x40u, "activatetrigger"))
+                    {
+                        const uint32_t v = ((c + 16u + 3u) & ~3u) + 4u; // depois do nome do comando, um contador e os valores
+                        if (rd32(rdram, v) == 0u)
+                            wr32(rdram, v, 1u);
+                        if (n < 12u)
+                            wr32(rdram, kEst + 0x40u + 4u * n++, v); // religados ao entrar (save feito depois da luta do Ermac)
+                    }
+            g_religarEstatuas = n > 0u;
+        }
+        void estatuaQuadro(uint8_t *rdram)
+        {
+            estatuaSala(rdram);
+            if (const uint32_t f = rd32(rdram, kEst + 8u)) // chefe pendente: espera o modelo
+            {
+                const uint32_t t = rd32(rdram, kEst + 0xCu);
+                if (t > 1u)
+                    wr32(rdram, kEst + 0xCu, t - 1u);
+                else
+                    wr32(rdram, kEst + 8u, 0u), wr32(rdram, kEst + 0x10u, f), wr32(rdram, kEst + 0x1Cu, 0u), g_spawnEstatua = true;
+            }
+            else if (const uint32_t f = rd32(rdram, kEst + 0x10u)) // chefe em campo: quando some (10 s), a definição volta ao Ermac
+            {
+                bool vivo = false;
+                for (uint32_t k = 3; k < 16 && !vivo; ++k)
+                {
+                    const uint32_t o = 0x5E3780u + k * 0x33C0u, st = rd32(rdram, o + 0x210u);
+                    vivo = static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16) == static_cast<int32_t>(f) && rd32(rdram, o + 0x70u) == 0u &&
+                           st >= 0x80000u && st < PS2_RAM_SIZE && rd32(rdram, st + 0x398u) > 0u;
+                }
+                const uint32_t ausente = vivo ? 0u : rd32(rdram, kEst + 0x1Cu) + 1u;
+                wr32(rdram, kEst + 0x1Cu, ausente);
+                if (ausente > 600u)
+                {
+                    const uint32_t orig = rd32(rdram, kEst + 0x14u);
+                    wr32(rdram, kDef15, orig ? orig : 0x44u), wr32(rdram, kEst + 0x14u, 0u), wr32(rdram, kEst + 0x10u, 0u);
+                }
+            }
+        }
+        PS2Runtime::RecompiledFunction g_origMsg, g_origSpawnDef, g_origTrigger, g_origDesp, g_origDespAll;
+        void hookDesp(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) { g_origDesp(rdram, ctx, runtime); }
+        void hookDespAll(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) { g_origDespAll(rdram, ctx, runtime); }
+        void hookSpawnDef(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) { g_origSpawnDef(rdram, ctx, runtime); }
+        void hookTrigger(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime) { g_origTrigger(rdram, ctx, runtime); }
+        // messagetext (func_180810): a1+8 aponta para os valores da ação; o 1º é o número do texto.
+        void hookMsg(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            const uint32_t a1 = getRegU32(ctx, 5), args = a1 && a1 + 12u < PS2_RAM_SIZE ? rd32(rdram, a1 + 8u) : 0u;
+            if (args && args + 4u < PS2_RAM_SIZE && rd32(rdram, kEst) == kEstMagic && rd32(rdram, kEst + 0x20u))
+            {
+                std::lock_guard<std::mutex> lock(g_mutex);
+                const uint32_t texto = rd32(rdram, args);
+                for (uint32_t i = 0; i < std::size(kEstatuas); ++i)
+                    if (kEstatuas[i].texto == texto)
+                    {
+                        if (rd32(rdram, kEst + 8u) || rd32(rdram, kEst + 0x10u) || ++rdram[kEst + 4u + i] < 3u)
+                            break;
+                        rdram[kEst + 4u + i] = 0;
+                        const uint32_t f = static_cast<uint32_t>(kEstatuas[i].chefe), q = 0x6F8398u, idx = rd32(rdram, q) & 3u;
+                        wr32(rdram, q + 8u + idx * 8u, 0u), wr32(rdram, q + 0xCu + idx * 8u, f), wr32(rdram, q, (idx + 1u) & 3u);
+                        if (!rd32(rdram, kEst + 0x14u))
+                            wr32(rdram, kEst + 0x14u, rd32(rdram, kDef15));
+                        wr32(rdram, kDef15, f), wr32(rdram, kEst + 8u, f), wr32(rdram, kEst + 0xCu, 300u);
+                        break;
+                    }
+            }
+            g_origMsg(rdram, ctx, runtime);
         }
 
         // Depuração: MKSM_SALA=0x0F começa o jogo novo nessa sala em vez do Goro's Lair (0x60), como o "Level Select" do jogo
@@ -1505,6 +1624,7 @@ namespace mksm_rpg
                         }
                     }
                 }
+                estatuaQuadro(rdram); // estátuas da Warrior Shrine (acima)
                 // Raiden da história com o jogador também de Raiden (bloco 72; usuário, 03/12: "fica outro Raiden no mapa"): o
                 // roteiro da cena acha o Raiden pelo bloco e pega o objeto do jogador, então o da história (um objeto de sala) nunca
                 // roda a parte dele (+0x3224 fica -1) e fica de pé na sala. Ele fica como o jogo o deixa depois de sair (medido no
@@ -1578,6 +1698,54 @@ namespace mksm_rpg
                             wr32(rdram, obj + 0x398u, static_cast<uint32_t>(hp));
                     }
                 }
+            }
+            if (g_religarEstatuas) // fora da trava: liga de novo os gatilhos das estátuas (activatetrigger com os valores do roteiro)
+            {
+                g_religarEstatuas = false;
+                const R5900Context keep = *ctx;
+                for (uint32_t k = 0; k < 12u; ++k)
+                    if (const uint32_t v = rd32(rdram, kEst + 0x40u + 4u * k); v && rd32(rdram, v) == 1u)
+                    {
+                        wr32(rdram, kEst + 0x30u + 8u, v);
+                        ctx->r[4] = _mm_set_epi64x(0, 0), ctx->r[5] = _mm_set_epi64x(0, kEst + 0x30u);
+                        g_origTrigger(rdram, ctx, runtime);
+                        *ctx = keep;
+                    }
+            }
+            if (g_spawnEstatua) // fora da trava: a função do jogo pode chamar outros ganchos
+            {
+                g_spawnEstatua = false;
+                const R5900Context keep = *ctx;
+                // Depois de uma luta, o lutador morto (Ermac 68, Stone Johnny Cage 86, um chefe de estátua) fica num objeto escondido
+                // (+0x70 = 1) e a definição não acha onde pôr o novo (medido no save de depois da luta do Ermac): remove esses tipos antes,
+                // como o despchartype do roteiro (func_287F48(0x682690, lutador)).
+                bool sobra = false;
+                for (const int32_t tipo : {68, 86, 64, 47, 54, 71})
+                    for (uint32_t k = 3; k < 16 && !sobra; ++k)
+                    {
+                        const uint32_t o = 0x5E3780u + k * 0x33C0u;
+                        sobra = static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16) == tipo && rd32(rdram, o + 0x70u) == 1u;
+                    }
+                if (sobra) // despawnall do roteiro (func_2880B0(0x682690)): o despchartype não solta os mortos
+                {
+                    ctx->r[4] = _mm_set_epi64x(0, 0x682690);
+                    g_origDespAll(rdram, ctx, runtime);
+                    *ctx = keep;
+                }
+                // activatetrigger (func_364378): a1+8 = valores {liga, hash, índice...}. Depois da luta do Ermac o gatilho 3 já fica ligado
+                // (bit 0x400 do +0x70 do objeto dele = desligado) e ligar de novo não solta nada: desliga (cópia dos valores com 0) e liga.
+                if (const uint32_t v = rd32(rdram, kEst + 0x24u))
+                    for (const uint32_t liga : {0u, 1u})
+                    {
+                        std::memcpy(rdram + kEst + 0x80u, rdram + v, 0x18);
+                        wr32(rdram, kEst + 0x80u, liga), wr32(rdram, kEst + 0x30u + 8u, kEst + 0x80u);
+                        ctx->r[4] = _mm_set_epi64x(0, 0), ctx->r[5] = _mm_set_epi64x(0, kEst + 0x30u);
+                        g_origTrigger(rdram, ctx, runtime);
+                        *ctx = keep;
+                    }
+                ctx->r[4] = _mm_set_epi64x(0, 0x6FB570), ctx->r[5] = _mm_set_epi64x(0, 15), ctx->r[6] = _mm_set_epi64x(0, -1), ctx->r[7] = _mm_set_epi64x(0, 0);
+                g_origSpawnDef(rdram, ctx, runtime);
+                *ctx = keep;
             }
             g_origFrame(rdram, ctx, runtime);
         }
@@ -1819,6 +1987,11 @@ namespace mksm_rpg
         replace(runtime, 0x127E30u, hookBossBlock, g_origBossBlock);
         replace(runtime, 0x125AF0u, hookCanFinish, g_origCanFinish);
         replace(runtime, 0x1BB8A8u, hookStartRoom, g_origStartRoom);
+        replace(runtime, 0x180810u, hookMsg, g_origMsg);
+        replace(runtime, 0x3272F8u, hookSpawnDef, g_origSpawnDef);
+        replace(runtime, 0x364378u, hookTrigger, g_origTrigger);
+        replace(runtime, 0x287F48u, hookDesp, g_origDesp);
+        replace(runtime, 0x2880B0u, hookDespAll, g_origDespAll);
         replace(runtime, 0x128678u, hookFatFull, g_origFatFull);
         replace(runtime, 0x128630u, hookFat, g_origFat);
         replace(runtime, 0x1285C8u, hookFatOver, g_origFatOver);

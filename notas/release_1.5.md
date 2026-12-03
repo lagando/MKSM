@@ -4,6 +4,10 @@
 
 - **The whole story has been beaten in the recompilation:** all 28 stages, to the Ending, with Johnny Cage at 100% (player test, 2026-12-03). The Warrior Shrine works too.
 
+## Warrior Shrine
+
+- **Statue fights:** talk to a statue three times and it releases an enemy. Liu Kang's statue brings Shao Kahn; Goro's, Kano's and Johnny Cage's bring their enemy versions. The statues keep responding after the secret Ermac fight too. Right after the Ermac fight, in the same visit, the statue boss doesn't show up yet: leave and come back.
+
 ## Fighters
 
 - **Every fighter outside the Versus roster** now gets what eight of them got in 1.4: **R2** picks up heads, swords and other items and grabs, and the thrown head aims at the nearest enemy. Before, only Mileena, Jade, boss Ermac, both Goros, both Kintaros and Shao Kahn had it.
