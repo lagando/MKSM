@@ -1,4 +1,5 @@
 # ShaolinMonks RPG
+### RECOMP, EXTRAS AND RPG BY: LAGANDO [GITHUB](https://github.com/lagando)
 
 ### [💬 Discord oficial](https://discord.gg/YsuSVxjhrq)
 
