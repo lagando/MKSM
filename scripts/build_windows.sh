@@ -85,7 +85,9 @@ fi
 grep -q 'RPG_' "$OUT/mksm.ini" || # pasta de antes do modo RPG: só acrescenta as chaves dele
   sed -n '/^# Modo RPG/,/^# Cada slot RPG/p' "$AQUI/scripts/jogar.sh" | crlf >> "$OUT/mksm.ini"
 grep -q 'GOLPE_' "$OUT/mksm.ini" || # pasta de antes das trocas de golpes: só acrescenta o exemplo
-  sed -n '/^# Golpe de outro lutador/,/^#   GOLPE_72/p' "$AQUI/scripts/jogar.sh" | crlf >> "$OUT/mksm.ini"
+  sed -n '/^# Golpe de outro lutador/,/^#   GOLPE_75/p' "$AQUI/scripts/jogar.sh" | crlf >> "$OUT/mksm.ini"
+grep -q 'FRASE_' "$OUT/mksm.ini" || # pasta de antes das frases das estátuas: só acrescenta o exemplo
+  sed -n '/^# Frase da 3ª conversa/,/^#   FRASE_RAIDEN/p' "$AQUI/scripts/jogar.sh" | crlf >> "$OUT/mksm.ini"
 
 crlf > "$OUT/LEIA-ME.txt" <<'EOF'
 ShaolinMonks RPG: Mortal Kombat: Shaolin Monks recompilado para PC, versão Windows portátil
@@ -141,6 +143,8 @@ MODO RPG (opcional, só em jogo novo)
   e L2 defende (conta nos trechos que pedem defesa).
   Golpe de qualquer lutador: GOLPE_<quem>_<botão>=<doador>_<botão> no mksm.ini (botões Q, T, O, com R1 ou R2 na frente;
   ex.: GOLPE_64_R1Q=0_R1Q, R1 + quadrado do Shao Kahn = bola de fogo do Liu Kang; um doador por sala).
+  Warrior Shrine: falar 3 vezes com uma estátua solta inimigos (Liu Kang: Shao Kahn; Raiden: Johnny Cage, Jax e Sub-Zero;
+  Sonya: três Sub-Zeros; Goro, Kano e Johnny Cage: eles mesmos). A frase da 3ª vez muda com FRASE_<estátua> no mksm.ini.
   Especiais que o R2 escondia: R1 + quadrado, triângulo ou bola. Chefes sem vaga no R1 (Goros, Kano, Shang Tsung...):
   R2 + botão logo depois do R2; nesses, um toque no R2 agarra ao soltar.
   No Ko-op, recomendado que um dos jogadores use um dos 4 clássicos (Liu Kang, Kung Lao, Sub-Zero ou Scorpion): alguns trechos

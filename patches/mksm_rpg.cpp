@@ -519,20 +519,40 @@ namespace mksm_rpg
         // Estátuas da Warrior Shrine (pedido do usuário, 03/12):
         // (1) Depois da luta secreta do Ermac, o roteiro desligava os gatilhos das outras estátuas (ações "(d)_d_stat*" e "(d)_d_*r2":
         //     activatetrigger com o 1º valor 0). Ao entrar numa sala, o 0 vira 1 e elas continuam respondendo.
-        // (2) Falar 3 vezes com uma estátua solta um chefe. A 3ª mensagem dela (messagetext: texto 0x76 Liu Kang, 0x77 Goro, 0x78 Kano,
-        //     0x79 Johnny Cage) põe o modelo do chefe na fila do modelstream (0x6F8398: índice de escrita e 4 posições {0, lutador})
-        //     e troca o lutador da definição de aparecimento 15, a do Ermac (0x6FB570 + 15×0xAC0, +0x18). Uns 5 s depois, com o
-        //     modelo carregado, chama a func_3272F8(0x6FB570, 15, -1, 0), como o callspawn 15 do roteiro. Quando o chefe some, a
-        //     definição volta ao Ermac.
+        // (2) Falar 3 vezes com uma estátua solta chefes. A 3ª mensagem dela (messagetext: texto 0x76 Liu Kang, 0x77 Goro, 0x78 Kano,
+        //     0x79 Johnny Cage, 0x75 Raiden, 0x74 Sonya) põe o modelo de cada lutador diferente numa vaga da lista de modelos da fase
+        //     (0x64E958: +0x24 aponta para as vagas, 20 bytes cada, +4 o lutador; na Warrior Shrine 0 Ermac, 1 Stone Johnny Cage,
+        //     2 Order of Light Monk, que não ficam em campo) pela fila do modelstream (0x6F8398: índice de escrita, de leitura e 4
+        //     posições {vaga, lutador}; o carregador func_30B418 tira o modelo da vaga, some com os objetos daquele lutador e põe o
+        //     novo). Com tudo na vaga 0, o 2º modelo tirava o 1º e nenhum chefe nascia (medido em 03/12). E troca a definição de
+        //     aparecimento 15, a do Ermac (0x6FB570 + 15×0xAC0): cada ponto de aparecimento (+0x18 + n×0x78: +0 lutador,
+        //     +0x18/+0x1C/+0x20 posição X/Y/Z inteira, Y é a altura) traz um lutador e o +0xAB8 (16 bits) diz quantos pontos há; os
+        //     chefes a mais ganham uma cópia do 1º ponto, 200 para um lado ou o outro. Uns 5 s depois (mais 2 s por modelo a mais),
+        //     chama a func_3272F8(0x6FB570, 15, -1, 0), como o callspawn 15 do roteiro. Quando os chefes somem, a definição e os
+        //     modelos das vagas voltam (a luta secreta do Ermac carrega o modelo dele sozinha, mas as vagas 1 e 2 não); só na mesma sala.
+        //     Na 3ª mensagem, o texto da estátua (tabela [0x5E3768] + texto×4, um ponteiro por texto; "\n" quebra a linha) aponta
+        //     para uma frase de luta (FRASE_LIU, FRASE_GORO, FRASE_KANO, FRASE_CAGE, FRASE_RAIDEN, FRASE_SONYA do mksm.ini, ou a de fábrica;
+        //     "0" deixa o texto do jogo) até a mensagem seguinte.
         // Medido em 03/12: o Shao Kahn aparece e luta na Warrior Shrine. O modelo do Ermac vem com a fase; um chefe sem o modelo na fila
-        // não aparece e a câmera da luta fica presa. Raiden e Sonya não existem como inimigo (sem IA): sem luta. O estado fica na RAM
-        // em 0xDD800 ("MKST", sobrevive ao save state): +4 contadores (um byte por estátua), +8 chefe pendente, +0xC espera,
-        // +0x10 chefe em campo, +0x14 lutador original da definição 15, +0x18 última sala, +0x1C quadros sem o chefe, +0x20 roteiro
-        // achado (só na Warrior Shrine), +0x24 valores da ação "(a)_d_ermac" (o roteiro liga esse gatilho, o 3, antes do callspawn 15;
-        // sem ele a definição não traz ninguém: medido em 03/12), +0x30 ação falsa para o activatetrigger, +0x40 valores das 12 ações, +0x80 cópia dos valores do gatilho 3.
-        constexpr uint32_t kEst = 0xDD800u, kEstMagic = 0x54534B4Du, kDef15 = 0x6FB570u + 15u * 0xAC0u + 0x18u;
-        struct Estatua { uint32_t texto; int32_t chefe; };
-        constexpr Estatua kEstatuas[] = {{0x76u, 64}, {0x77u, 47}, {0x78u, 54}, {0x79u, 71}};
+        // não aparece e a câmera da luta fica presa. Raiden e Sonya não existem como inimigo (sem IA): a estátua do Raiden solta
+        // Johnny Cage, Jax e Sub-Zero, e a da Sonya três Sub-Zeros (pedido do usuário). O estado fica na RAM em 0xDD800
+        // ("MKS2", sobrevive ao save state): +4 estátua pendente (índice + 1), +8 espera, +0xC estátua com chefes em campo,
+        // +0x10 definição 15 guardada (1), +0x14 quadros sem chefe, +0x18 última sala, +0x20 roteiro achado (só na Warrior Shrine),
+        // +0x24 valores da ação "(a)_d_ermac" (o roteiro liga esse gatilho, o 3, antes do callspawn 15; sem ele a definição não traz
+        // ninguém: medido em 03/12), +0x30 ação falsa para o activatetrigger, +0x40 valores das 12 ações, +0x80 cópia dos valores do
+        // gatilho 3, +0xA0 contadores (um byte por estátua), +0xA8 entrada da tabela de textos trocada e +0xAC o ponteiro original,
+        // +0xB0 quantas vagas de modelo foram trocadas e +0xB4 o lutador original de cada uma,
+        // +0x100 cópia dos primeiros 0x180 bytes da definição 15 (cabeçalho e 3 pontos) e +0x280 o +0xAB8 dela, +0x300 a frase.
+        constexpr uint32_t kEst = 0xDD800u, kEstMagic = 0x32534B4Du, kDef15 = 0x6FB570u + 15u * 0xAC0u;
+        struct Estatua { uint32_t texto; int32_t chefes[3]; const char *chave, *frase; };
+        constexpr Estatua kEstatuas[] = {
+            {0x76u, {64}, "FRASE_LIU", "The statue's eyes burn red...\nShao Kahn has come for you!"},
+            {0x77u, {47}, "FRASE_GORO", "The ground trembles...\nGoro accepts your challenge!"},
+            {0x78u, {54}, "FRASE_KANO", "A blade flashes in the dark...\nKano wants a fight!"},
+            {0x79u, {71}, "FRASE_CAGE", "The statue cracks a smile...\nJohnny Cage wants a fight!"},
+            {0x75u, {71, 74, 69}, "FRASE_RAIDEN", "Thunder roars over the shrine!\nJohnny Cage, Jax and Sub-Zero\nanswer the call!"},
+            {0x74u, {69, 69, 69}, "FRASE_SONYA", "An icy wind fills the shrine...\nThree Sub-Zeros come for you!"}};
+        static_assert(std::size(kEstatuas) <= 8u, "um contador por estátua em +0xA0");
         constexpr const char *kEstatuaGatilhos[] = {"(d)_d_statliu", "(d)_d_statgoro", "(d)_d_statkano", "(d)_d_statcage", "(d)_d_statraid",
                                                      "(d)_d_statsony", "(d)_d_liur2",   "(d)_d_goror2",   "(d)_d_kanor2",   "(d)_d_cager2",
                                                      "(d)_d_raidr2",   "(d)_d_sonyr2"};
@@ -545,13 +565,94 @@ namespace mksm_rpg
             const char *p = std::search(a, b, std::boyer_moore_horspool_searcher(nome, nome + n));
             return p == b ? 0u : static_cast<uint32_t>(reinterpret_cast<const uint8_t *>(p) - rdram);
         }
+        // Frase do mksm.ini para a caixa de texto do jogo: "\n" escrito vira quebra de linha, letra acentuada (UTF-8) vira a sem
+        // acento (a fonte do jogo é a americana) e outro caractere fora do ASCII sai; até 0xFF bytes.
+        std::string fraseJogo(const char *s)
+        {
+            static constexpr char kSemAcento[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty"; // U+00C0 a U+00FF
+            std::string o;
+            for (const unsigned char *p = reinterpret_cast<const unsigned char *>(s); *p && o.size() < 0xFFu; ++p)
+                if (p[0] == '\\' && p[1] == 'n')
+                    o += '\n', ++p;
+                else if (p[0] == 0xC3u && p[1] >= 0x80u && p[1] <= 0xBFu)
+                    o += kSemAcento[p[1] - 0x80u], ++p;
+                else if ((p[0] >= 0x20u && p[0] < 0x7Fu) || p[0] == '\n')
+                    o += static_cast<char>(p[0]);
+            return o;
+        }
+        // A entrada da tabela de textos que aponta para a frase volta ao texto do jogo (se ninguém mudou a tabela).
+        void devolveTexto(uint8_t *rdram)
+        {
+            if (const uint32_t e = rd32(rdram, kEst + 0xA8u); e && rd32(rdram, e) == kEst + 0x300u)
+                wr32(rdram, e, rd32(rdram, kEst + 0xACu));
+            wr32(rdram, kEst + 0xA8u, 0u);
+        }
+        void restauraDef15(uint8_t *rdram)
+        {
+            if (rd32(rdram, kEst + 0x10u) == 1u)
+                std::memcpy(rdram + kDef15, rdram + kEst + 0x100u, 0x180u), wr32(rdram, kDef15 + 0xAB8u, rd32(rdram, kEst + 0x280u));
+            wr32(rdram, kEst + 0x10u, 0u);
+        }
+        bool chefeDe(const Estatua &e, int32_t bloco) { return bloco > 0 && std::find(std::begin(e.chefes), std::end(e.chefes), bloco) != std::end(e.chefes); }
+        void enfileiraModelo(uint8_t *rdram, uint32_t vaga, uint32_t lutador)
+        {
+            const uint32_t q = 0x6F8398u, idx = rd32(rdram, q) & 3u;
+            wr32(rdram, q + 8u + idx * 8u, vaga), wr32(rdram, q + 0xCu + idx * 8u, lutador), wr32(rdram, q, (idx + 1u) & 3u);
+        }
+        // Na 3ª mensagem: guarda a definição 15, põe cada lutador diferente numa vaga de modelo (guardando o original) e escreve um
+        // ponto de aparecimento por chefe. Devolve quantos modelos pediu.
+        uint32_t preparaChefes(uint8_t *rdram, const Estatua &e)
+        {
+            if (rd32(rdram, kEst + 0x10u) != 1u)
+            {
+                std::memcpy(rdram + kEst + 0x100u, rdram + kDef15, 0x180u);
+                wr32(rdram, kEst + 0x280u, rd32(rdram, kDef15 + 0xAB8u)), wr32(rdram, kEst + 0x10u, 1u);
+            }
+            const uint32_t vagasA = rd32(rdram, 0x64E958u + 0x24u);
+            const int32_t lado[] = {0, 200, -200};
+            int32_t naVaga[3] = {};
+            uint32_t vagas = 0, n = 0;
+            for (const int32_t f : e.chefes)
+            {
+                if (f <= 0)
+                    continue;
+                uint32_t v = 0;
+                while (v < vagas && naVaga[v] != f)
+                    ++v;
+                if (v == vagas) // lutador novo: a vaga seguinte
+                {
+                    naVaga[vagas++] = f;
+                    wr32(rdram, kEst + 0xB4u + 4u * v, vagasA >= 0x80000u && vagasA < PS2_RAM_SIZE ? rd32(rdram, vagasA + v * 20u + 4u) : ~0u);
+                    enfileiraModelo(rdram, v, static_cast<uint32_t>(f));
+                }
+                const uint32_t p = kDef15 + 0x18u + n * 0x78u;
+                std::memcpy(rdram + p, rdram + kEst + 0x100u + 0x18u, 0x78u);
+                wr32(rdram, p, static_cast<uint32_t>(f));
+                wr32(rdram, p + 0x18u, static_cast<uint32_t>(static_cast<int32_t>(rd32(rdram, p + 0x18u)) + lado[n]));
+                ++n;
+            }
+            const uint16_t pontos = static_cast<uint16_t>(n);
+            std::memcpy(rdram + kDef15 + 0xAB8u, &pontos, 2);
+            wr32(rdram, kEst + 0xB0u, vagas);
+            return vagas;
+        }
+        // Depois da luta: os modelos originais voltam às vagas trocadas (o carregador some com os chefes mortos que sobraram).
+        void restauraModelos(uint8_t *rdram)
+        {
+            for (uint32_t v = 0; v < std::min(rd32(rdram, kEst + 0xB0u), 3u); ++v)
+                if (const uint32_t f = rd32(rdram, kEst + 0xB4u + 4u * v); f > 0u && f < 0x100u)
+                    enfileiraModelo(rdram, v, f);
+            wr32(rdram, kEst + 0xB0u, 0u);
+        }
         void estatuaSala(uint8_t *rdram)
         {
             if (rd32(rdram, kEst) != kEstMagic)
-                std::memset(rdram + kEst, 0, 0x100), wr32(rdram, kEst, kEstMagic);
+                std::memset(rdram + kEst, 0, 0x400), wr32(rdram, kEst, kEstMagic);
             const uint32_t sala = rd32(rdram, 0x6427B0u);
             if (sala == rd32(rdram, kEst + 0x18u))
                 return;
+            devolveTexto(rdram);
+            wr32(rdram, kEst + 4u, 0u), wr32(rdram, kEst + 0xCu, 0u), wr32(rdram, kEst + 0x10u, 0u), wr32(rdram, kEst + 0xB0u, 0u); // a sala nova traz as definições e os modelos dela
             wr32(rdram, kEst + 0x18u, sala), wr32(rdram, kEst + 0x20u, 0u);
             const uint32_t liu = achaNome(rdram, 0x1000000u, 0x2000000u, kEstatuaGatilhos[0]); // o roteiro da fase (~0x1955C9C)
             if (!liu)
@@ -578,30 +679,27 @@ namespace mksm_rpg
         void estatuaQuadro(uint8_t *rdram)
         {
             estatuaSala(rdram);
-            if (const uint32_t f = rd32(rdram, kEst + 8u)) // chefe pendente: espera o modelo
+            if (const uint32_t e = rd32(rdram, kEst + 4u); e && e <= std::size(kEstatuas)) // chefes pendentes: espera os modelos
             {
-                const uint32_t t = rd32(rdram, kEst + 0xCu);
+                const uint32_t t = rd32(rdram, kEst + 8u);
                 if (t > 1u)
-                    wr32(rdram, kEst + 0xCu, t - 1u);
+                    wr32(rdram, kEst + 8u, t - 1u);
                 else
-                    wr32(rdram, kEst + 8u, 0u), wr32(rdram, kEst + 0x10u, f), wr32(rdram, kEst + 0x1Cu, 0u), g_spawnEstatua = true;
+                    wr32(rdram, kEst + 4u, 0u), wr32(rdram, kEst + 0xCu, e), wr32(rdram, kEst + 0x14u, 0u), g_spawnEstatua = true;
             }
-            else if (const uint32_t f = rd32(rdram, kEst + 0x10u)) // chefe em campo: quando some (10 s), a definição volta ao Ermac
+            else if (const uint32_t c = rd32(rdram, kEst + 0xCu); c && c <= std::size(kEstatuas)) // em campo: sem nenhum (10 s), volta o Ermac
             {
                 bool vivo = false;
                 for (uint32_t k = 3; k < 16 && !vivo; ++k)
                 {
                     const uint32_t o = 0x5E3780u + k * 0x33C0u, st = rd32(rdram, o + 0x210u);
-                    vivo = static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16) == static_cast<int32_t>(f) && rd32(rdram, o + 0x70u) == 0u &&
+                    vivo = chefeDe(kEstatuas[c - 1u], static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16)) && rd32(rdram, o + 0x70u) == 0u &&
                            st >= 0x80000u && st < PS2_RAM_SIZE && rd32(rdram, st + 0x398u) > 0u;
                 }
-                const uint32_t ausente = vivo ? 0u : rd32(rdram, kEst + 0x1Cu) + 1u;
-                wr32(rdram, kEst + 0x1Cu, ausente);
+                const uint32_t ausente = vivo ? 0u : rd32(rdram, kEst + 0x14u) + 1u;
+                wr32(rdram, kEst + 0x14u, ausente);
                 if (ausente > 600u)
-                {
-                    const uint32_t orig = rd32(rdram, kEst + 0x14u);
-                    wr32(rdram, kDef15, orig ? orig : 0x44u), wr32(rdram, kEst + 0x14u, 0u), wr32(rdram, kEst + 0x10u, 0u);
-                }
+                    restauraDef15(rdram), restauraModelos(rdram), wr32(rdram, kEst + 0xCu, 0u);
             }
         }
         PS2Runtime::RecompiledFunction g_origMsg, g_origSpawnDef, g_origTrigger, g_origDesp, g_origDespAll;
@@ -620,14 +718,21 @@ namespace mksm_rpg
                 for (uint32_t i = 0; i < std::size(kEstatuas); ++i)
                     if (kEstatuas[i].texto == texto)
                     {
-                        if (rd32(rdram, kEst + 8u) || rd32(rdram, kEst + 0x10u) || ++rdram[kEst + 4u + i] < 3u)
+                        devolveTexto(rdram); // a frase da luta sai na mensagem de estátua seguinte (o jogo chama o messagetext toda hora com o texto 0x44)
+                        if (rd32(rdram, kEst + 4u) || rd32(rdram, kEst + 0xCu) || ++rdram[kEst + 0xA0u + i] < 3u)
                             break;
-                        rdram[kEst + 4u + i] = 0;
-                        const uint32_t f = static_cast<uint32_t>(kEstatuas[i].chefe), q = 0x6F8398u, idx = rd32(rdram, q) & 3u;
-                        wr32(rdram, q + 8u + idx * 8u, 0u), wr32(rdram, q + 0xCu + idx * 8u, f), wr32(rdram, q, (idx + 1u) & 3u);
-                        if (!rd32(rdram, kEst + 0x14u))
-                            wr32(rdram, kEst + 0x14u, rd32(rdram, kDef15));
-                        wr32(rdram, kDef15, f), wr32(rdram, kEst + 8u, f), wr32(rdram, kEst + 0xCu, 300u);
+                        rdram[kEst + 0xA0u + i] = 0;
+                        const uint32_t modelos = preparaChefes(rdram, kEstatuas[i]);
+                        wr32(rdram, kEst + 4u, i + 1u), wr32(rdram, kEst + 8u, 300u + 120u * (modelos > 1u ? modelos - 1u : 0u));
+                        const char *ini = std::getenv(kEstatuas[i].chave);
+                        const std::string frase = fraseJogo(ini && *ini ? ini : kEstatuas[i].frase);
+                        const uint32_t tab = rd32(rdram, 0x5E3768u), ent = tab + texto * 4u;
+                        if (!(ini && std::strcmp(ini, "0") == 0) && !frase.empty() && tab >= 0x80000u && ent + 4u < PS2_RAM_SIZE)
+                        {
+                            std::memset(rdram + kEst + 0x300u, 0, 0x100u);
+                            std::memcpy(rdram + kEst + 0x300u, frase.data(), frase.size());
+                            wr32(rdram, kEst + 0xA8u, ent), wr32(rdram, kEst + 0xACu, rd32(rdram, ent)), wr32(rdram, ent, kEst + 0x300u);
+                        }
                         break;
                     }
             }
@@ -1716,16 +1821,19 @@ namespace mksm_rpg
             {
                 g_spawnEstatua = false;
                 const R5900Context keep = *ctx;
-                // Depois de uma luta, o lutador morto (Ermac 68, Stone Johnny Cage 86, um chefe de estátua) fica num objeto escondido
+                // Depois de uma luta, o lutador morto (Ermac 68, Stone Johnny Cage 86, os chefes das estátuas) fica num objeto escondido
                 // (+0x70 = 1) e a definição não acha onde pôr o novo (medido no save de depois da luta do Ermac): remove esses tipos antes,
                 // como o despchartype do roteiro (func_287F48(0x682690, lutador)).
                 bool sobra = false;
-                for (const int32_t tipo : {68, 86, 64, 47, 54, 71})
-                    for (uint32_t k = 3; k < 16 && !sobra; ++k)
-                    {
-                        const uint32_t o = 0x5E3780u + k * 0x33C0u;
-                        sobra = static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16) == tipo && rd32(rdram, o + 0x70u) == 1u;
-                    }
+                for (uint32_t k = 3; k < 16 && !sobra; ++k)
+                {
+                    const uint32_t o = 0x5E3780u + k * 0x33C0u;
+                    const int32_t tipo = static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16);
+                    bool chefe = tipo == 68 || tipo == 86;
+                    for (const Estatua &e : kEstatuas)
+                        chefe = chefe || chefeDe(e, tipo);
+                    sobra = chefe && rd32(rdram, o + 0x70u) == 1u;
+                }
                 if (sobra) // despawnall do roteiro (func_2880B0(0x682690)): o despchartype não solta os mortos
                 {
                     ctx->r[4] = _mm_set_epi64x(0, 0x682690);
@@ -2315,6 +2423,10 @@ namespace mksm_rpg
                 return false;
             wr32(ram.data(), ar, 0x1A7u); // outro golpe no lugar: não usa
             if (klAirList(ram.data()) != 0u)
+                return false;
+        }
+        { // frase das estátuas: "\n" escrito vira quebra, acento sai, outro caractere fora do ASCII some, até 0xFF bytes
+            if (fraseJogo("Ol\xC3\xA1\\nmundo \xC3\x87\xE2\x80\x99!") != "Ola\nmundo C!" || fraseJogo(std::string(300, 'a').c_str()).size() != 0xFFu)
                 return false;
         }
         { // ganho de barra: golpe próprio e o da sublista (combo) ganham, o enxerto e quem já tinha ganho não mudam

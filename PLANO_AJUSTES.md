@@ -221,7 +221,7 @@ O usuário também pediu duas coisas:
 ### [x] A9 Estátuas da Warrior Shrine (extra pedido pelo usuário)
 
 - **Feito (03/12, noite; pedido do usuário: "de todos que dá; a do Liu Kang solta um Shao Kahn inimigo"):**
-  - **Lutas nas estátuas:** falar 3 vezes com uma estátua solta um chefe. Liu Kang → Shao Kahn (64), Goro → Goro (47), Kano → Kano (54), Johnny Cage → Johnny Cage Boss (71). Raiden e Sonya não existem como inimigo.
+  - **Lutas nas estátuas:** falar 3 vezes com uma estátua solta um chefe. Liu Kang → Shao Kahn (64), Goro → Goro (47), Kano → Kano (54), Johnny Cage → Johnny Cage Boss (71). Raiden e Sonya não existem como inimigo (depois, a do Raiden passou a soltar Johnny Cage, Jax e Sub-Zero e a da Sonya três Sub-Zeros: abaixo).
     - O gancho no `messagetext` (`func_180810`) conta as mensagens de cada estátua (texto `0x76`–`0x79`).
     - Na 3ª, o modelo do chefe vai para a fila do `modelstream` (`0x6F8398`) e o lutador da definição de aparecimento 15 (a do Ermac) é trocado.
     - 5 s depois, fora da trava do `hookFrame`, o gatilho 3 (`_d_ermac`, o que o roteiro liga antes do `callspawn 15`) é desligado e ligado de novo, e entra o aparecimento (`func_3272F8(0x6FB570, 15, -1, 0)`).
@@ -232,7 +232,22 @@ O usuário também pediu duas coisas:
     - No save da estátua do Liu Kang, três interações → o Shao Kahn aparece e luta (1300 de vida).
     - O segredo do Ermac continua igual: o Ermac aparece, a definição 15 fica nele, e os gatilhos das estátuas continuam ligados depois.
     - No save de logo depois da luta do Ermac, as estátuas voltam a responder.
-- **Limite:** na mesma visita, logo depois da luta do Ermac, o chefe da estátua não aparece. O Ermac e o Stone Johnny Cage mortos ficam em objetos escondidos e a definição não acha onde pôr o novo; nem o `despchartype` nem o `despawnall` liberam. Saindo e voltando, a sala é montada de novo. Goro, Kano e Johnny Cage Boss usam o mesmo caminho e não foram testados em jogo.
+- **Limite:** na mesma visita, logo depois da luta do Ermac, o chefe da estátua não aparece. O Ermac e o Stone Johnny Cage mortos ficam em objetos escondidos e a definição não acha onde pôr o novo; nem o `despchartype` nem o `despawnall` liberam. Saindo e voltando, a sala é montada de novo. Goro e Kano usam o mesmo caminho e não foram testados em jogo; o Johnny Cage Boss apareceu na estátua do Raiden.
+- **Feito (03/12, noite, 4; pedidos do usuário: "falar 3x com o Raiden: Johnny Cage, Jax e Sub-Zero como inimigos", "trocar a terceira frase que aparece quando libera a luta" e "falar 3x com o Sub-Zero e aparecer 3 Sub-Zero"):**
+  - **Raiden → Johnny Cage Boss (71), Jax (74) e Sub-Zero Boss (69) juntos; Sonya → três Sub-Zero Boss.** A Warrior Shrine não tem estátua do Sub-Zero: os três ficaram na da Sonya, a única sem luta.
+    - Cada chefe é um ponto de aparecimento da definição 15 (`+0x18 + n×0x78`: `+0` lutador, `+0x18`/`+0x1C`/`+0x20` posição X/Y/Z inteira, Y é a altura; `+0xAB8` = quantos pontos, 16 bits). Os a mais são cópias do 1º, 200 para um lado ou o outro.
+    - A fila do `modelstream` (`0x6F8398`) guarda `{vaga, lutador}`. O carregador (`func_30B418`) tira o modelo daquela vaga da lista de modelos da fase (`0x64E958`, `+0x24` → vagas de 20 bytes, `+4` o lutador), some com os objetos do lutador tirado e põe o novo. Com tudo na vaga 0 (como antes), o 2º modelo tirava o 1º: Johnny Cage + Sub-Zero não traziam ninguém; três Sub-Zeros traziam os três.
+    - Agora cada lutador diferente vai numa vaga: 0 Ermac, 1 Stone Johnny Cage, 2 Order of Light Monk, que não ficam em campo na sala. Quando os chefes somem, os modelos originais voltam. A luta secreta do Ermac carrega o modelo dele sozinha (`ermac_load`); a volta importa pelas vagas 1 e 2.
+    - **Onde falar com a Sonya:** o gatilho dela (objeto do gatilho: centro `+4`/`+8`/`+0xC`, raio `+0x10` = 740; o índice é o 3º valor do `activatetrigger`, `{liga, hash, índice, …}`) fica embaixo, ao lado da estátua, como o do Ermac: o jogador alcança em (6582, −1848, 34343). Da frente do bloco de pedra, no chão de cima, não alcança (testado: mudar o gatilho de lugar fazia a estátua parar de responder no lugar do jogo, e foi desfeito).
+  - **Frase da 3ª conversa:** a mensagem que solta a luta mostra uma frase de luta no lugar do texto da estátua (a do Raiden: "Thunder roars over the shrine! Johnny Cage, Jax and Sub-Zero answer the call!").
+    - A tabela de textos é `[0x5E3768]` (`0xC36B00`, um ponteiro por texto; `\n` quebra a linha). A entrada aponta para a frase (RAM `0xDDB00`) até a próxima mensagem de estátua.
+    - No `mksm.ini`, `FRASE_LIU`, `FRASE_GORO`, `FRASE_KANO`, `FRASE_CAGE`, `FRASE_RAIDEN` e `FRASE_SONYA` trocam a frase: `\n` escrito quebra a linha, acento sai (a fonte do jogo não tem) e `0` deixa o texto do jogo.
+    - **Armadilha:** o jogo chama o `messagetext` toda hora com o texto `0x44`. Devolver o texto original em toda chamada desfazia a troca antes de a caixa aparecer.
+  - **Estado:** `0xDD800` agora é "MKS2" (layout no comentário do `mksm_rpg.cpp`). Um save state com o "MKST" antigo recomeça o estado.
+  - **Medido (saves da Warrior Shrine, com o jogador levado até a estátua):**
+    - Raiden: a 3ª mensagem mostra a frase, e os três aparecem juntos, vão até o jogador e lutam (ele perdeu vida).
+    - Sonya (do lugar do gatilho dela, ao lado da estátua): a frase dela e três Sub-Zeros.
+    - Com a vida dos chefes zerada por um diagnóstico, a definição 15 volta ao Ermac, as vagas voltam a Ermac, Stone Johnny Cage e monge, e os chefes mortos somem.
 - **O "comando secreto" do Ermac:** no roteiro não há código de botão; é só falar três vezes com a estátua dele, fechando a mensagem entre uma e outra. A sequência da luta também chama `spawnunlocknum 16` (um desbloqueio).
 
 - **Barreira achada (03/12, noite):** o Liu Kang (e o Kung Lao) nunca aparecem como inimigo no jogo, então não há IA de inimigo para eles. As versões Boss existem só para o Scorpion, Baraka, Reptile, Kitana, Sub-Zero e Johnny Cage. A luta da estátua do Ermac usa o Ermac de verdade, que tem IA.
@@ -256,7 +271,7 @@ O usuário também pediu duas coisas:
   - **Formato dos valores:**
     - `messagetext`: o número do texto. Estátuas: Raiden `0x75`, Sonya `0x74`, Liu Kang `0x76`, Goro `0x77`, Kano `0x78`, Johnny Cage `0x79`.
     - `activatetrigger`: liga (1) ou desliga (0), o hash do nome e o índice do gatilho.
-    - `modelstream`: um índice e o lutador. A fila de cargas fica em `0x6F8398` e tem 4 posições.
+    - `modelstream`: a vaga da lista de modelos da fase e o lutador. A fila de cargas fica em `0x6F8398` (índice de escrita, de leitura e 4 posições).
     - `callspawn`: a definição. O gerente fica em `0x6FB570`, com `0xAC0` por definição, e o `+0x18` é o lutador.
   - Na Warrior Shrine, a definição 16 é o lutador 86 (Stone Johnny Cage).
 - **Tentado:** a definição 15 com o Shao Kahn (`+0x18` = `0x40`) no save do Ermac. Depois da 3ª interação, a câmera de luta abre, mas nada aparece e ela fica presa numa parede: o aparecimento não carrega o modelo de quem não veio com a fase.

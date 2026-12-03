@@ -6,7 +6,7 @@
 
 ## Warrior Shrine
 
-- **Statue fights:** talk to a statue three times and it releases an enemy. Liu Kang's statue brings Shao Kahn; Goro's, Kano's and Johnny Cage's bring their enemy versions. The statues keep responding after the secret Ermac fight too. Right after the Ermac fight, in the same visit, the statue boss doesn't show up yet: leave and come back.
+- **Statue fights:** talk to a statue three times and it releases enemies. Liu Kang's statue brings Shao Kahn; Raiden's brings Johnny Cage, Jax and Sub-Zero together; Sonya's brings three Sub-Zeros; Goro's, Kano's and Johnny Cage's bring their enemy versions. The third time, the statue says a fight line, which you can change in `mksm.ini` (`FRASE_LIU`, `FRASE_GORO`, `FRASE_KANO`, `FRASE_CAGE`, `FRASE_RAIDEN`, `FRASE_SONYA`; `\n` breaks the line, `0` keeps the game's text). After the fight, the room's own models come back. The statues keep responding after the secret Ermac fight too. Right after the Ermac fight, in the same visit, the statue boss doesn't show up yet: leave and come back.
 
 ## Fighters
 
