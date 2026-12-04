@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" alt="ShaolinMonks RPG" width="200"></p>
+
 # ShaolinMonks RPG
 ### RECOMP, EXTRAS AND RPG BY: LAGANDO [GITHUB](https://github.com/lagando)
 

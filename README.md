@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" alt="ShaolinMonks RPG" width="200"></p>
+
 # ShaolinMonks RPG
 
 ### [💬 Official Discord](https://discord.gg/YsuSVxjhrq)
