@@ -1,4 +1,5 @@
 <p align="center"><img src="logo.png" alt="MKSM RPG" width="220"></p>
+<p align="center"><a href="https://lagando.com.br/shaolinmonks/">lagando.com.br/shaolinmonks</a></p>
 
 # ShaolinMonks RPG
 
@@ -344,5 +345,6 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). In short: never commit game data, keep
 
 ## Credits
 
+- **[Lagando](https://github.com/lagando)**: static recompilation, runtime fixes, RPG mode, extra fighters, statue fights and everything else in this project. Site: [lagando.com.br/shaolinmonks](https://lagando.com.br/shaolinmonks/).
 - [PS2Recomp](https://github.com/ran-j/PS2Recomp) by ran-j: the recompiler and runtime this project builds on.
 - *Mortal Kombat: Shaolin Monks* © Midway / Warner Bros. Interactive Entertainment. This is a non-commercial fan project with no affiliation to the rights holders.
