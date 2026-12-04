@@ -106,6 +106,9 @@ O usuário também pediu duas coisas:
 
 ### [ ] A4 Sonya: golpes do Jax que não acertam e a nova divisão dos botões
 
+- **Pista nova (03/12, noite, 5; achada no carregador de modelos das estátuas, ainda não testada):** ao trocar o modelo da vaga N da lista de modelos da fase, o carregador (`func_30B418`) também chama `func_1200A0(N + 2)` e `func_1CC8F0(N + 2)`, isto é, limpa o **índice de jogador N + 2**. As vagas 0–2 são os índices 2–4, os mesmos dos jogadores escondidos: a reserva do Kung Lao (jogador 3, índice 2) e os doadores do `GOLPE_*` (jogadores 4 e 5, índices 3 e 4). Isso combina com dois defeitos sem causa achada: o jogador 5 que trava a carga da sala (índice 4 = vaga 2) e o golpe de inimigo emprestado que não acerta (o doador fica no índice 3, o da vaga 1, que a sala ocupa com um inimigo dela).
+  - **Como testar:** numa sala com inimigos carregados pelo `modelstream`, olhar se o registro do doador (vaga `0x6FB148 + 3×8`, as tabelas por índice) muda quando a sala carrega a vaga 1. A Warrior Shrine serve se houver um save com um lutador de fora do Versus e as estátuas ativas: num jogo novo começado na sala (`MKSM_SALA=0x6C`), a história ainda não ligou as estátuas.
+
 - **Feito em parte (03/12, tarde).** Medido na sala `0x61` (jogo novo com `MKSM_SALA=0x61`, um Oni de 150 de vida):
   - **O que acerta e o que não acerta, na Sonya:**
 
