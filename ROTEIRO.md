@@ -22,6 +22,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 2. Logo depois
 
+- [ ] **G Fotos do usuário na galeria de concept art** (pedido de 04/12, para depois): primeiro trocar imagens (o runtime entrega a foto quando o jogo carrega a imagem); depois tentar adicionar páginas (aumentar a lista da galeria, bits de desbloqueio, textura nos 32 MB extras) ou, se a lista for uma tabela difícil, uma página extra desenhada pelo runtime depois da última. Precisa de um save state com a galeria aberta e das fotos.
 - [ ] **O Ko-op online** (adiado pelo usuário em 04/12; hoje dá para jogar pelo Parsec) (`PLANO_ONLINE.md`, 04/12): primeiro o anfitrião transmite vídeo e som e recebe o controle do jogador 2 (P2P por UDP, O1–O5); lockstep só se o determinismo (O6) der certo.
 - [ ] **L1 Estátuas da moeda** (`PLANO_PERSONAGENS.md`): save do usuário no lugar; comparar o golpe de bola que quebra (Versus) com o que não quebra.
 - [ ] **L2 Agarrão correndo e chefes fora do agarrão** (`PLANO_PERSONAGENS.md`). **03/12: agarrão correndo aprovado pelo usuário.** **01/12:** agarrão correndo feito no código (agarrão correndo do Kung Lao, `0x1CD`). **01/12, noite: testado no Kintaro 81** (correr ~0,5 s até a lista de correr entrar, R2: tentativa `0x7BA`, acerto no Oni e arremesso correndo `0x1CE`); falta o usuário nos outros. Chefes fora do agarrão: não feito.

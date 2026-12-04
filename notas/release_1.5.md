@@ -31,6 +31,10 @@
 - **The story's fatality room** now waits for a real fatality when a fighter outside the Versus roster can do one (Goros and Shao Kahn still get the gate opened).
 - **The fatality bar fills for fighters outside the Versus roster:** their own attacks are enemy animations, worth 0 bar, so the bar never filled; now each of their combo hits adds 10 (like Liu Kang's punch).
 
+## Online
+
+- Ko-op over the internet works today through Parsec or Steam Remote Play Together: the host runs the game and the friend plays as player 2 with a gamepad (the keyboard is player 1 only). A built-in online mode is planned (`PLANO_ONLINE.md`).
+
 ## Stability
 
 - Ko-op with the same fighter outside the Versus roster on both sides (two Kintaros, for example): both players share one move list, and each one re-adding its own pickup move looped the list. Fixed.
@@ -45,10 +49,9 @@
 - **Borrowed Multality on the four-armed Kintaro:** the animation plays but nobody dies (Kung Lao's moves don't connect on his body, as with the grab). Kung Lao's Brutality starts (red screen) but was not seen to the end.
 - **Borrowed fatalities:** some of Kung Lao's fatalities show a stretched pink polygon on the four-armed Kintaro (his hat, which that body doesn't have).
 - **Enemy moves borrowed with `GOLPE_*`** (Jax, Jade, Onis...) from a fighter loaded in the background play but don't hit; moves from Versus fighters do.
-- **Dropping a held weapon** with R2 doesn't work for fighters outside the Versus roster.
-- Kung Lao's R1 + Circle looks off on some bodies (Noob Saibot).
 - A head thrown by fighters outside the Versus roster lands close (with the monks it flies across the room).
 - Some movies and cutscenes play with the wrong sound or no sound.
+- Warrior Shrine: right after the secret Ermac fight, in the same visit, a statue fight doesn't start (leave and come back).
 - The fight against Sub-Zero drops to ~35–45 frames/s.
 
 ## Everything else
