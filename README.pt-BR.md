@@ -348,5 +348,5 @@ Veja o [`CONTRIBUTING.md`](CONTRIBUTING.md). Em resumo: nunca envie dados do jog
 
 ## Créditos
 
-- [PS2Recomp](https://github.com/ran-j/PS2Recomp), de ran-j e colaboradores: o recompilador e o runtime sobre os quais este projeto é feito.
+- [PS2Recomp](https://github.com/ran-j/PS2Recomp), de ran-j: o recompilador e o runtime sobre os quais este projeto é feito.
 - *Mortal Kombat: Shaolin Monks* © Midway / Warner Bros. Interactive Entertainment. Projeto de fãs, sem fins lucrativos e sem afiliação com os detentores dos direitos.

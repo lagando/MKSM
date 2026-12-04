@@ -342,5 +342,5 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md). In short: never commit game data, keep
 
 ## Credits
 
-- [PS2Recomp](https://github.com/ran-j/PS2Recomp) by ran-j and contributors: the recompiler and runtime this project builds on.
+- [PS2Recomp](https://github.com/ran-j/PS2Recomp) by ran-j: the recompiler and runtime this project builds on.
 - *Mortal Kombat: Shaolin Monks* © Midway / Warner Bros. Interactive Entertainment. This is a non-commercial fan project with no affiliation to the rights holders.
