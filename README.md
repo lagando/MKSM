@@ -17,8 +17,8 @@
 
 | System | Download | Size |
 |---|---|---|
-| **Windows 10/11** | [**ShaolinMonksRPG-Windows.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Windows.zip) | 334 MB (includes the build kit) |
-| **Linux** | [**ShaolinMonksRPG-Linux.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Linux.zip) | 23 MB |
+| **Windows 10/11** | [**ShaolinMonksRPG-Windows.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Windows.zip) | 335 MB (includes the build kit) |
+| **Linux** | [**ShaolinMonksRPG-Linux.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Linux.zip) | 24 MB |
 
 **Unpack → put your game's ISO in `coloque_o_jogo_aqui` → double-click `Instalar.bat` (Windows) or `Instalar.sh` (Linux).** The first run builds for a few hours; after that just open `portatil/…/Jogar.bat` or `jogar.sh`. Details in [Build and run](#build-and-run); every version is on the [Releases page](https://github.com/lagando/MKSM/releases).
 
