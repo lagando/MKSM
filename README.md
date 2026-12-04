@@ -1,4 +1,4 @@
-<p align="center"><img src="logo.svg" alt="ShaolinMonks RPG" width="200"></p>
+<p align="center"><img src="logo.png" alt="MKSM RPG" width="220"></p>
 
 # ShaolinMonks RPG
 
