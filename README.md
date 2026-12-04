@@ -20,6 +20,8 @@
 | **Windows 10/11** | [**ShaolinMonksRPG-Windows.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Windows.zip) | 335 MB (includes the build kit) |
 | **Linux** | [**ShaolinMonksRPG-Linux.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Linux.zip) | 24 MB |
 
+🌐 Project page (Portuguese): **[lagando.com.br/mortalkombat](https://lagando.com.br/mortalkombat/)**
+
 **Unpack → put your game's ISO in `coloque_o_jogo_aqui` → double-click `Instalar.bat` (Windows) or `Instalar.sh` (Linux).** The first run builds for a few hours; after that just open `portatil/…/Jogar.bat` or `jogar.sh`. Details in [Build and run](#build-and-run); every version is on the [Releases page](https://github.com/lagando/MKSM/releases).
 
 > The zip contains neither the game nor a prebuilt executable: it builds the game on your PC from your own ISO.
