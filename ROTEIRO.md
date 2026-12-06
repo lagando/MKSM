@@ -53,6 +53,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 6. Diário deste roteiro
 
+- **06/12:** estátuas depois da luta do Ermac, câmera depois da vitória, Goro com 1 Shokan; inimigos cortados testados (`PLANO_PERSONAGENS.md`, último capítulo).
 - **03/12 (noite, 5):** Sonya → três Jax; Goro → três Shokan (o Goro não cabe e travava o jogo); frases com Lagando; chefes em volta do jogador.
 - **03/12 (noite, 4):** Raiden → Johnny Cage, Jax e Sub-Zero juntos; Sonya → três Sub-Zeros; frase de luta na 3ª conversa (`FRASE_*` no `mksm.ini`); os modelos da sala voltam depois da luta.
 - **03/12 (noite, 3):** estátuas da Warrior Shrine: falar 3 vezes com a do Liu Kang solta o Shao Kahn (medido); Goro, Kano e Johnny Cage soltam as versões inimigas deles; as estátuas continuam respondendo depois da luta do Ermac. Limite: logo depois da luta do Ermac, na mesma visita, o chefe não aparece.

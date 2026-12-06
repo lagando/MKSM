@@ -535,3 +535,17 @@ O usuário zerou o jogo com o Johnny Cage (100%) e testou a lista de 02/12 (`tes
 A tabela completa e as tarefas estão no [`PLANO_AJUSTES.md`](PLANO_AJUSTES.md).
 
 **Execução de 03/12, tarde (detalhes no `PLANO_AJUSTES.md`):** o Raiden começa o jogo (o Raiden da história, com o mesmo bloco 72, ficava de pé na sala porque o roteiro acha o jogador primeiro; agora fica escondido); golpes no ar pela lista do ar do Kung Lao (vaga `+0x0C`); Multality e Brutality do Kung Lao no gerente do Baraka, do Reptile, da Kitana e do Johnny Cage (medido no Johnny); a sala da fatality espera a fatality de verdade; golpe de inimigo emprestado de lutador carregado escondido aparece mas não acerta (o do Versus acerta), e a Sonya e o Noob ganharam a bola de fogo do Liu Kang de fábrica; um doador por sala (o jogador 5 travava a carga); trocas valendo também nos quatro com cópias próprias (Mileena, Jade, Ermac chefe, Kintaro 81).
+
+## Lutadores como inimigo das estátuas da Warrior Shrine (03–06/12)
+
+Um lutador vira inimigo pela definição de aparecimento 15 (`PLANO_AJUSTES.md` A9). Precisa caber na memória de modelos da sala: tabela `0x4D698C + n×48`, `+0` = unidades (os Goros 47 e 57 ocupam 2 e **não cabem**: a carga esperava para sempre e o jogo travava; o resto ocupa 1).
+
+| Resultado | Lutadores |
+|---|---|
+| **Funcionam como inimigo** | Shao Kahn 64, Kano 54, Johnny Cage Boss 71, Jax 74, Sub-Zero Boss 69, Shokan 31 (cortado, da raça do Goro), Banshee 2, Ninja Wraith 20, Chan Chan 24, Green Tarkata 28 |
+| **Mais ou menos** | Nagiri Swamp 34 (luta, mas a IA erra muito) |
+| **Não servem** | Cannon Demon 3, Armor Lion 5, Ninja 6 (de terno), Female Ninja 7 (só pula), Plains Snake 21 (buga e cai), Shiva 23 (parada), Turban Guard 25, "Oni de fogo" 33, "Oni de chifre" 37, Spirit Mask Basic 39, Snake Boss Rider 49, Tiger Boss 51, Ice Boss 60, Tarkata Grunt 87 |
+| **Travam o jogo** | Goro 47 e 57 (não cabem), Kintaro 58 (aparece e trava), Wind Boss 61 (nem aparece) |
+| **Sem IA de inimigo** | Liu Kang, Kung Lao, Raiden 72, Sonya 75 |
+
+Testes: os da tabela "não servem" e "funcionam" (cortados) foram vistos pelo usuário em 06/12, com o diagnóstico que troca o lutador da estátua do Goro; a automação só confere se nasce e se bate no jogador parado. Falta conferir se os que funcionam levam dano normalmente.
