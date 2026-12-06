@@ -1621,6 +1621,10 @@ namespace mksm_rpg
                 }
                 // activatetrigger (func_364378): a1+8 = valores {liga, hash, índice...}. Depois da luta do Ermac o gatilho 3 já fica ligado
                 // (bit 0x400 do +0x70 do objeto dele = desligado) e ligar de novo não solta nada: desliga (cópia dos valores com 0) e liga.
+                // Depois da luta do Ermac a entrada do gatilho 3 guarda em +0x10 quando ele disparou (-1 = nunca) e ligar de novo não
+                // dispara mais: as estátuas não soltavam ninguém nem saindo e voltando (save do usuário de 06/12). Volta a "nunca".
+                if (const uint32_t m = rd32(rdram, 0x525260u); m >= 0x80000u && m < PS2_RAM_SIZE)
+                    wr32(rdram, m + 3u * 0x110u + 0x10u, 0xFFFFFFFFu);
                 if (const uint32_t v = rd32(rdram, kEst + 0x24u))
                     for (const uint32_t liga : {0u, 1u})
                     {
