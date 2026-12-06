@@ -267,7 +267,7 @@ O usuário também pediu duas coisas:
   - **Funcionam:** Banshee (2), Ninja Wraith (20), Chan Chan (24, engraçado, ok), Green Tarkata (28), Shokan (31, já na estátua do Goro).
   - **Mais ou menos:** Nagiri Swamp (34): luta, mas a IA tem dificuldade de acertar.
   - **Não servem:** Cannon Demon (3), Armor Lion (5), Ninja (6, de terno), Female Ninja (7, só pula), Plains Snake (21, buga e cai), Shiva (23, parada), Turban Guard (25, bugado), 33 ("Oni de fogo", bugado), 37 ("Oni de chifre"), Spirit Mask Basic (39), Snake Boss Rider (49).
-  - **Faltam:** Tiger Boss (51), Ice Boss (60), Wind Boss (61), Tarkata Grunt (87). Falta conferir se os que funcionam levam dano.
+  - **Também não servem:** Tiger Boss (51), Ice Boss (60), Wind Boss (61, nem aparece e trava o jogo: não usar), Tarkata Grunt (87).
 - **O "comando secreto" do Ermac:** no roteiro não há código de botão; é só falar três vezes com a estátua dele, fechando a mensagem entre uma e outra. A sequência da luta também chama `spawnunlocknum 16` (um desbloqueio).
 
 - **Barreira achada (03/12, noite):** o Liu Kang (e o Kung Lao) nunca aparecem como inimigo no jogo, então não há IA de inimigo para eles. As versões Boss existem só para o Scorpion, Baraka, Reptile, Kitana, Sub-Zero e Johnny Cage. A luta da estátua do Ermac usa o Ermac de verdade, que tem IA.
