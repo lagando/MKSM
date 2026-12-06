@@ -1,4 +1,4 @@
-# ShaolinMonks RPG 1.5
+# ShaolinMonks RPG 1.5 (draft)
 
 ## Story
 
@@ -6,7 +6,7 @@
 
 ## Warrior Shrine
 
-- **Statue fights:** talk to a statue three times and it releases enemies. Liu Kang's statue brings three Shao Kahns; Raiden's brings Johnny Cage, Jax and Sub-Zero together; Sonya's (talk to it from on top of the stone next to it) brings three Jax; Goro's brings a Shokan warrior who hits twice as hard (Goro himself doesn't fit in the room's model memory); Kano's brings three Banshees and three Green Tarkatas; Johnny Cage's brings Johnny Cage and his stone double. The enemies appear around you. The third time, the statue says a fight line that mentions Lagando, which you can change in `mksm.ini` (`FRASE_LIU`, `FRASE_GORO`, `FRASE_KANO`, `FRASE_CAGE`, `FRASE_RAIDEN`, `FRASE_SONYA`; `\n` breaks the line, `0` keeps the game's text). After the fight, the room's own models come back and the camera returns to normal. The statues keep responding after the secret Ermac fight too. This includes saves made after the secret Ermac fight (before, the statues gave the line but no enemy).
+- **Statue fights:** talk to a statue three times and it releases enemies. Liu Kang's statue brings Shao Kahn; Raiden's brings Johnny Cage, Jax and Sub-Zero together; Sonya's (talk to it from on top of the stone next to it) brings three Jax; Goro's brings three Shokan warriors (Goro himself doesn't fit in the room's model memory); Kano's and Johnny Cage's bring their enemy versions. The enemies appear around you. The third time, the statue says a fight line that mentions Lagando, which you can change in `mksm.ini` (`FRASE_LIU`, `FRASE_GORO`, `FRASE_KANO`, `FRASE_CAGE`, `FRASE_RAIDEN`, `FRASE_SONYA`; `\n` breaks the line, `0` keeps the game's text). After the fight, the room's own models come back. The statues keep responding after the secret Ermac fight too. Right after the Ermac fight, in the same visit, the statue boss doesn't show up yet: leave and come back.
 
 ## Fighters
 
@@ -51,6 +51,7 @@
 - **Enemy moves borrowed with `GOLPE_*`** (Jax, Jade, Onis...) from a fighter loaded in the background play but don't hit; moves from Versus fighters do.
 - A head thrown by fighters outside the Versus roster lands close (with the monks it flies across the room).
 - Some movies and cutscenes play with the wrong sound or no sound.
+- Warrior Shrine: right after the secret Ermac fight, in the same visit, a statue fight doesn't start (leave and come back).
 - The fight against Sub-Zero drops to ~35–45 frames/s.
 
 ## Everything else
