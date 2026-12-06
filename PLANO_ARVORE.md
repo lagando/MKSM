@@ -60,11 +60,12 @@ Velocidade de ataque ou de movimento (precisa achar o multiplicador de animaçã
 
 Hoje: `RPG_INIMIGO_DANO=30`, `RPG_INIMIGO_VIDA=30` (fixos) e `RPG_INIMIGO_POR_NIVEL=0`. O problema: com a árvore, o jogador fica bem mais forte no fim e a história fica fácil.
 
-**Proposta:** três parcelas somadas, aplicadas no dano dos inimigos e na vida deles (o `hookDamage` e a vida no aparecimento já são usados pelo RPG):
+**Proposta:** quatro parcelas somadas, aplicadas no dano dos inimigos e na vida deles (o `hookDamage` e a vida no aparecimento já são usados pelo RPG):
 
 1. **Base** (como hoje): +30% dano e vida.
 2. **Progresso na história:** a partir de uma fase (padrão: a 10ª), +5% por fase passada, até +100% na última. A fase vem do save (fases concluídas) ou da sala atual (`0x6427B0`) numa tabela sala → fase. Chaves: `RPG_INIMIGO_DESDE_FASE=10`, `RPG_INIMIGO_POR_FASE=5`.
-3. **Nível do jogador** (opcional, já existe a chave): +X% por nível acima do nível esperado da fase. Assim quem sobe muito não passeia, e quem está atrás não é esmagado.
+3. **Moedas do jogo** (pedido do usuário, 06/12): cada moeda que libera habilidade (bloqueio, pulo duplo, golpes de corrida, Fatality, Multality, Brutality…) soma +X% em dano e vida dos inimigos (padrão +4% por moeda; `RPG_INIMIGO_POR_MOEDA=4`). Assim o jogo endurece junto com o que o jogador aprende, não só com a fase. As moedas ficam em bits no save (já conhecidos: `save+0x4BE4`, bits da Fatality/Multality/Brutality, `MODDING.md`); falta mapear os bits das outras (bloqueio, pulo duplo etc.): pegar uma moeda num save e comparar o bloco antes e depois. A conta é o número de bits ligados, então moeda nova mapeada entra sozinha.
+4. **Nível do jogador** (opcional, já existe a chave): +X% por nível acima do nível esperado da fase. Assim quem sobe muito não passeia, e quem está atrás não é esmagado.
 
 - **Chefes** à parte: `RPG_CHEFE_VIDA` (padrão +50%), porque um chefe que morre em 10 s com a árvore cheia perde a graça.
 - **Novo Jogo+** (depois): terminar a história no RPG libera recomeçar com a árvore e +50% em tudo.
@@ -113,9 +114,9 @@ Hoje: `RPG_INIMIGO_DANO=30`, `RPG_INIMIGO_VIDA=30` (fixos) e `RPG_INIMIGO_POR_NI
 ### [ ] T4 Chaves e notáveis fáceis
 - Pacto de Sangue, Pele de Pedra, Último Suspiro, Monge Iluminado, Elo de Irmãos, Golpe Final, Pele Fechada, Sábio, Ladrão de Almas. Autoteste por efeito.
 
-### [ ] T5 Dificuldade por fase
-- **Fazer:** tabela sala → fase, parcelas da §3, chaves no `mksm.ini`, linha no menu.
-- **Verificar:** save no começo e no fim da história: o bônus mostrado e o dano real batem com a conta.
+### [ ] T5 Dificuldade por fase e por moedas
+- **Fazer:** mapa dos bits das moedas no save (comparar antes e depois de pegar cada uma), tabela sala → fase, parcelas da §3, chaves no `mksm.ini`, linha no menu.
+- **Verificar:** um save antes e depois de pegar uma moeda: o bônus sobe o valor da moeda; save no começo e no fim da história: o bônus mostrado e o dano real batem com a conta.
 
 ### [ ] T6 Chaves e notáveis médios
 - Imortal, Fúria Sem Fim, Carniceiro, Sede, Muralha, Caçador de Demônios, Adrenalina, Sopro do Dragão. Um de cada vez, cada um com teste num save com inimigo (`MKSM_SALA=0x61`).
@@ -128,5 +129,5 @@ Hoje: `RPG_INIMIGO_DANO=30`, `RPG_INIMIGO_VIDA=30` (fixos) e `RPG_INIMIGO_POR_NI
 ## 6. Para o usuário decidir
 1. As 4 regiões e os nomes servem? Quer algum tema a mais (por exemplo, um por lutador)?
 2. Das habilidades da §2, quais entram e quais saem? Ideias suas?
-3. A partir de qual fase a dificuldade começa a subir, e quanto no máximo?
+3. A partir de qual fase a dificuldade começa a subir, quanto cada moeda soma e quanto no máximo?
 4. Refazer com orbes (como proposto) ou livre?
