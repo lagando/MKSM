@@ -18,7 +18,7 @@
         //     "0" deixa o texto do jogo) até a mensagem seguinte.
         // Medido em 03/12: o Shao Kahn aparece e luta na Warrior Shrine. O modelo do Ermac vem com a fase; um chefe sem o modelo na fila
         // não aparece e a câmera da luta fica presa. Raiden e Sonya não existem como inimigo (sem IA): a estátua do Raiden solta
-        // Johnny Cage, Jax e Sub-Zero, a da Sonya três Jax e a do Goro três Shokan (o 31, guerreiro cortado da raça do Goro; pedidos do
+        // Johnny Cage, Jax e Sub-Zero, a da Sonya três Jax e a do Goro um Shokan (o 31, guerreiro cortado da raça do Goro; pedidos do
         // usuário: o Goro não cabe, abaixo, e o Kintaro 58 aparece e trava o jogo, medido em 03/12). O estado fica na RAM em 0xDD800
         // ("MKS2", sobrevive ao save state): +4 estátua pendente (índice + 1), +8 espera, +0xC estátua com chefes em campo,
         // +0x10 definição 15 guardada (1), +0x14 quadros sem chefe, +0x18 última sala, +0x20 roteiro achado (só na Warrior Shrine),
@@ -31,7 +31,7 @@
         struct Estatua { uint32_t texto; int32_t chefes[3]; const char *chave, *frase; };
         constexpr Estatua kEstatuas[] = {
             {0x76u, {64}, "FRASE_LIU", "The statue's eyes burn red...\nLagando sends Shao Kahn\nto defend the shrine!"},
-            {0x77u, {31, 31, 31}, "FRASE_GORO", "The ground trembles...\nLagando sends three Shokan\nwarriors to defend the shrine!"},
+            {0x77u, {31}, "FRASE_GORO", "The ground trembles...\nLagando sends a Shokan warrior\nto defend the shrine!"},
             {0x78u, {54}, "FRASE_KANO", "A blade flashes in the dark...\nLagando sends Kano\nto defend the shrine!"},
             {0x79u, {71}, "FRASE_CAGE", "The statue cracks a smile...\nLagando sends Johnny Cage\nto defend the shrine!"},
             {0x75u, {71, 74, 69}, "FRASE_RAIDEN", "Thunder roars over the shrine!\nRaiden and Lagando send\nEarthrealm warriors for you!"},
