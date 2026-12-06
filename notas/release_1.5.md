@@ -1,4 +1,4 @@
-# ShaolinMonks RPG 1.5 (draft)
+# ShaolinMonks RPG 1.5
 
 ## Story
 
