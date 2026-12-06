@@ -75,11 +75,26 @@ Hoje: `RPG_INIMIGO_DANO=30`, `RPG_INIMIGO_VIDA=30` (fixos) e `RPG_INIMIGO_POR_NI
 - **Arquivo da árvore** `arvore_rpg.txt` ao lado do `mksm.ini` (vem um padrão no pacote; o usuário pode editar): uma linha por nó, `id x y tipo nome | efeitos | ligações`. Ex.: `s12 340 -120 pequeno Fúria Menor | dano_combo=3 | s11 s13`. Validação ao carregar: ids únicos, ligações nos dois sentidos, tudo alcançável do início; erro no log e volta à árvore padrão embutida.
 - **Efeitos** viram uma tabela `efeito → valor` somada de todos os nós pegos; o código atual (`effect()`, `dealtDamage`, `takenDamage`) passa a ler dessa tabela. Os atributos de hoje ficam como efeitos (`dano`, `defesa`, `vida`, `roubo`, `regen`, `xp`).
 - **Save:** `rpg_mc0_slot<n>.ini` ganha `ARVORE=s1,s4,s12,…`. Save antigo (atributos): os pontos voltam livres e o jogador monta a árvore (aviso na primeira vez).
-- **Tela:** ImGui, desenhada com `ImDrawList` (círculos, linhas, cores por região), sem textura nova; só desenha com o menu aberto (zero custo no jogo).
+- **Tela:** ImGui, desenhada com `ImDrawList`; só desenha com o menu aberto (zero custo no jogo). **O visual tem de ser bonito**, no espírito do da imagem que o usuário mostrou (desenho nosso, sem copiar arte de outro jogo):
+  - fundo escuro com textura sutil (pedra/pergaminho) e vinheta; regiões com tom próprio (vermelho, cinza, azul, dourado);
+  - nós apagados em cinza com contorno fino; **nó pego acende**: brilho em camadas (círculos com transparência crescente para fora), cor da região, pulso leve;
+  - **ligações acendem** do nó pego até o vizinho, como um fio de luz; ligações para nós que já podem ser pegos ficam meio acesas, para mostrar o caminho; as outras, apagadas;
+  - ao pegar um nó, um "estouro" curto de luz e partículas, e o brilho correndo pela ligação até ele;
+  - notáveis maiores, com moldura; chaves grandes, com um anel ornamentado e o ícone da região;
+  - descrição em caixa com moldura, nome colorido pelo tipo e o custo em vermelho;
+  - zoom suave (interpolado) e arrasto com inércia;
+  - ícones e molduras desenhados por nós (vetor no código ou PNG próprio no pacote), no estilo do logo do projeto (sangue, dragão, pedra).
 - **Onde:** `mksm_arvore.inc` (árvore, efeitos, tela) e `mksm_dificuldade.inc`, incluídos no `mksm_rpg.cpp` como os outros.
 - **Desempenho:** a soma dos efeitos só é refeita quando a árvore muda; no golpe é uma leitura de tabela.
 
 ## 5. Tarefas, na ordem
+
+### [ ] T0 Barra amarela da regeneração (defeito de hoje, vale para a árvore também)
+- **Sintoma (usuário, 06/12):** com 3 ou mais pontos de Regeneração, toda a vida que falta fica amarela na barra, como se o jogador tivesse pegado um item de cura na hora.
+- **Causa provável:** a regeneração grava a vida atual (`+0x398` da estrutura em `obj+0x210`) direto. A barra do jogo tem uma segunda medida, a "vida a recuperar" (a parte amarela, que normalmente aparece quando se pega cura e vai enchendo aos poucos), e ela não acompanha: ou o jogo a recalcula como "até a vida máxima" quando a vida sobe sem passar pela função de cura, ou um campo de alvo fica com o valor máximo.
+- **Fazer:** num save com o jogador ferido, comparar a estrutura da vida antes e depois de pegar um item de cura do próprio jogo (o campo da parte amarela e o caminho da cura). Depois, ou (a) a regeneração passa pela cura do jogo em passos pequenos, ou (b) a cada passo de regeneração o campo amarelo recebe o mesmo valor da vida atual.
+- **Verificar:** com Regeneração alta (e com o nó Monge Iluminado), a barra mostra só a vida subindo devagar, sem faixa amarela; pegar um item de cura do jogo continua mostrando o amarelo normal.
+- **Pronto quando:** o usuário confere com 3, 10 e 20 pontos.
 
 ### [ ] T1 Efeitos em tabela (sem mudar nada para o jogador)
 - **Fazer:** os 6 atributos de hoje viram efeitos somados numa tabela; `effect()`/`dealtDamage`/`takenDamage` leem dela.
@@ -91,9 +106,9 @@ Hoje: `RPG_INIMIGO_DANO=30`, `RPG_INIMIGO_VIDA=30` (fixos) e `RPG_INIMIGO_POR_NI
 - **Verificar:** autoteste: nó solto recusado, nó sem ligação recusado, devolver nó que deixaria outro solto recusado; save grava e lê.
 
 ### [ ] T3 Tela da árvore
-- **Fazer:** aba Árvore com mapa, zoom, arrasto, navegação por controle, descrição, pontos livres, refazer.
+- **Fazer:** aba Árvore com mapa, zoom, arrasto, navegação por controle, descrição, pontos livres, refazer, com o visual da §4 (nós e ligações que acendem, brilho, animação ao pegar).
 - **Verificar:** abrir no menu, pegar 5 nós só com o controle, salvar, carregar; quadros por segundo iguais com o menu fechado.
-- **Pronto quando:** o usuário monta uma build sem ajuda.
+- **Pronto quando:** o usuário monta uma build sem ajuda e aprova o visual (capturas antes, para ele opinar).
 
 ### [ ] T4 Chaves e notáveis fáceis
 - Pacto de Sangue, Pele de Pedra, Último Suspiro, Monge Iluminado, Elo de Irmãos, Golpe Final, Pele Fechada, Sábio, Ladrão de Almas. Autoteste por efeito.
