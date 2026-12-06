@@ -33,7 +33,7 @@
             {0x76u, {64, 64, 64}, "FRASE_LIU", "The statue's eyes burn red...\nLagando sends three Shao Kahns\nto defend the shrine!"},
             {0x77u, {31}, "FRASE_GORO", "The ground trembles...\nLagando sends a Shokan warrior\nto defend the shrine!"},
             {0x78u, {2, 2, 2, 28, 28, 28}, "FRASE_KANO", "A blade flashes in the dark...\nLagando sends Banshees and\nTarkatas to defend the shrine!"},
-            {0x79u, {71}, "FRASE_CAGE", "The statue cracks a smile...\nLagando sends Johnny Cage\nto defend the shrine!"},
+            {0x79u, {71, 86}, "FRASE_CAGE", "The statue cracks a smile...\nLagando sends Johnny Cage\nand his stone double!"},
             {0x75u, {71, 74, 69}, "FRASE_RAIDEN", "Thunder roars over the shrine!\nRaiden and Lagando send\nEarthrealm warriors for you!"},
             {0x74u, {74, 74, 74}, "FRASE_SONYA", "Metal fists pound the stone...\nLagando sends three Jax\nto defend the shrine!"}};
         static_assert(std::size(kEstatuas) <= 8u, "um contador por estátua em +0xA0");
