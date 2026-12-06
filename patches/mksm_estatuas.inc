@@ -40,7 +40,7 @@
         constexpr const char *kEstatuaGatilhos[] = {"(d)_d_statliu", "(d)_d_statgoro", "(d)_d_statkano", "(d)_d_statcage", "(d)_d_statraid",
                                                      "(d)_d_statsony", "(d)_d_liur2",   "(d)_d_goror2",   "(d)_d_kanor2",   "(d)_d_cager2",
                                                      "(d)_d_raidr2",   "(d)_d_sonyr2"};
-        bool g_spawnEstatua = false, g_religarEstatuas = false;
+        bool g_spawnEstatua = false, g_religarEstatuas = false, g_desligaEstatua = false;
         // Endereço de nome (com o \0) entre ini e fim, ou 0.
         uint32_t achaNome(const uint8_t *rdram, uint32_t ini, uint32_t fim, const char *nome)
         {
@@ -202,6 +202,8 @@
                 }
                 const uint32_t ausente = vivo ? 0u : rd32(rdram, kEst + 0x14u) + 1u;
                 wr32(rdram, kEst + 0x14u, ausente);
+                if (ausente == 60u) // 1 s sem chefe: desliga o gatilho 3, que deixava a câmera de luta presa depois da vitória
+                    g_desligaEstatua = true;
                 if (ausente > 600u)
                     restauraDef15(rdram), restauraModelos(rdram), wr32(rdram, kEst + 0xCu, 0u);
             }

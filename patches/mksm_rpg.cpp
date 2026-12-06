@@ -1596,6 +1596,25 @@ namespace mksm_rpg
                         *ctx = keep;
                     }
             }
+            if (g_desligaEstatua) // fora da trava: activatetrigger com 0 no gatilho 3 (o da luta), como o fim da luta do Ermac
+            {
+                g_desligaEstatua = false;
+                if (const uint32_t v = rd32(rdram, kEst + 0x24u))
+                {
+                    const R5900Context keep = *ctx;
+                    std::memcpy(rdram + kEst + 0x80u, rdram + v, 0x18);
+                    wr32(rdram, kEst + 0x80u, 0u), wr32(rdram, kEst + 0x30u + 8u, kEst + 0x80u);
+                    ctx->r[4] = _mm_set_epi64x(0, 0), ctx->r[5] = _mm_set_epi64x(0, kEst + 0x30u);
+                    g_origTrigger(rdram, ctx, runtime);
+                    *ctx = keep;
+                }
+                // E solta a câmera de luta, como a ação "fightcam_off" do roteiro (comando cameraoffon, func_161550, valores {0x40, 0}):
+                // câmera 0x40 da lista em [0x4B2180] (+284 primeiro número, +28 + i×4 objetos), +652 = ligada. Escrito direto porque a
+                // função cede no meio quando chamada de fora (medido em 06/12); sem isso a câmera ficava presa depois da vitória.
+                if (const uint32_t m = rd32(rdram, 0x4B2180u); m >= 0x80000u && m < PS2_RAM_SIZE)
+                    if (const uint32_t c = rd32(rdram, m + (0x40u - rd32(rdram, m + 284u)) * 4u + 28u); c >= 0x80000u && c < PS2_RAM_SIZE)
+                        wr32(rdram, c + 652u, 0u);
+            }
             if (g_spawnEstatua) // fora da trava: a função do jogo pode chamar outros ganchos
             {
                 g_spawnEstatua = false;
