@@ -655,6 +655,16 @@ namespace mksm_rpg
                             scaled = static_cast<int32_t>(std::lround(scaled * dealt));
                     }
                 }
+                // O Shokan (31, inimigo da estátua do Goro) bate sempre 2× no jogador, com ou sem RPG (pedido do usuário, 06/12):
+                // a luta fica mais difícil. O atacante é a estrutura de vida (obj+0x210) do objeto.
+                if (normalHit && attacker && (target == objs[0] || (objs[1] && target == objs[1])))
+                    for (uint32_t k = 3; k < 16; ++k)
+                        if (const uint32_t o = 0x5E3780u + k * 0x33C0u; rd32(rdram, o + 0x210u) == attacker)
+                        {
+                            if (static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16) == 31)
+                                scaled *= 2;
+                            break;
+                        }
                 if (scaled != damage)
                     SET_GPR_S32(ctx, 5, scaled);
             }

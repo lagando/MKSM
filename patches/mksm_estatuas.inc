@@ -26,13 +26,13 @@
         // ninguém: medido em 03/12), +0x30 ação falsa para o activatetrigger, +0x40 valores das 12 ações, +0x80 cópia dos valores do
         // gatilho 3, +0xA0 contadores (um byte por estátua), +0xA8 entrada da tabela de textos trocada e +0xAC o ponteiro original,
         // +0xB0 vagas de modelo trocadas (um bit por vaga) e +0xB4 o lutador original de cada vaga,
-        // +0x100 cópia dos primeiros 0x180 bytes da definição 15 (cabeçalho e 3 pontos) e +0x280 o +0xAB8 dela, +0x300 a frase.
+        // +0x98 o +0xAB8 da definição 15, +0x100 cópia dos primeiros 0x2E8 bytes dela (cabeçalho e 6 pontos), +0x400 a frase.
         constexpr uint32_t kEst = 0xDD800u, kEstMagic = 0x32534B4Du, kDef15 = 0x6FB570u + 15u * 0xAC0u;
-        struct Estatua { uint32_t texto; int32_t chefes[3]; const char *chave, *frase; };
+        struct Estatua { uint32_t texto; int32_t chefes[6]; const char *chave, *frase; };
         constexpr Estatua kEstatuas[] = {
-            {0x76u, {64}, "FRASE_LIU", "The statue's eyes burn red...\nLagando sends Shao Kahn\nto defend the shrine!"},
+            {0x76u, {64, 64, 64}, "FRASE_LIU", "The statue's eyes burn red...\nLagando sends three Shao Kahns\nto defend the shrine!"},
             {0x77u, {31}, "FRASE_GORO", "The ground trembles...\nLagando sends a Shokan warrior\nto defend the shrine!"},
-            {0x78u, {54}, "FRASE_KANO", "A blade flashes in the dark...\nLagando sends Kano\nto defend the shrine!"},
+            {0x78u, {2, 2, 2, 28, 28, 28}, "FRASE_KANO", "A blade flashes in the dark...\nLagando sends Banshees and\nTarkatas to defend the shrine!"},
             {0x79u, {71}, "FRASE_CAGE", "The statue cracks a smile...\nLagando sends Johnny Cage\nto defend the shrine!"},
             {0x75u, {71, 74, 69}, "FRASE_RAIDEN", "Thunder roars over the shrine!\nRaiden and Lagando send\nEarthrealm warriors for you!"},
             {0x74u, {74, 74, 74}, "FRASE_SONYA", "Metal fists pound the stone...\nLagando sends three Jax\nto defend the shrine!"}};
@@ -67,14 +67,14 @@
         // A entrada da tabela de textos que aponta para a frase volta ao texto do jogo (se ninguém mudou a tabela).
         void devolveTexto(uint8_t *rdram)
         {
-            if (const uint32_t e = rd32(rdram, kEst + 0xA8u); e && rd32(rdram, e) == kEst + 0x300u)
+            if (const uint32_t e = rd32(rdram, kEst + 0xA8u); e && rd32(rdram, e) == kEst + 0x400u)
                 wr32(rdram, e, rd32(rdram, kEst + 0xACu));
             wr32(rdram, kEst + 0xA8u, 0u);
         }
         void restauraDef15(uint8_t *rdram)
         {
             if (rd32(rdram, kEst + 0x10u) == 1u)
-                std::memcpy(rdram + kDef15, rdram + kEst + 0x100u, 0x180u), wr32(rdram, kDef15 + 0xAB8u, rd32(rdram, kEst + 0x280u));
+                std::memcpy(rdram + kDef15, rdram + kEst + 0x100u, 0x2E8u), wr32(rdram, kDef15 + 0xAB8u, rd32(rdram, kEst + 0x98u));
             wr32(rdram, kEst + 0x10u, 0u);
         }
         bool chefeDe(const Estatua &e, int32_t bloco) { return bloco > 0 && std::find(std::begin(e.chefes), std::end(e.chefes), bloco) != std::end(e.chefes); }
@@ -98,8 +98,8 @@
             // (medido em 03/12).
             if (rd32(rdram, kEst + 0x10u) != 1u)
             {
-                std::memcpy(rdram + kEst + 0x100u, rdram + kDef15, 0x180u);
-                wr32(rdram, kEst + 0x280u, rd32(rdram, kDef15 + 0xAB8u)), wr32(rdram, kEst + 0x10u, 1u);
+                std::memcpy(rdram + kEst + 0x100u, rdram + kDef15, 0x2E8u); // cabeçalho e 6 pontos
+                wr32(rdram, kEst + 0x98u, rd32(rdram, kDef15 + 0xAB8u)), wr32(rdram, kEst + 0x10u, 1u);
             }
             const uint32_t vagasA = rd32(rdram, 0x64E958u + 0x24u);
             // Os chefes nascem em volta do jogador (na frente da estátua com que ele falou), não no ponto do Ermac: aquele fica no
@@ -107,7 +107,7 @@
             float pos[3];
             std::memcpy(pos, rdram + 0x5E3780u + 0x33C0u + 0x80u, sizeof pos);
             const bool perto = std::isfinite(pos[0]) && std::isfinite(pos[1]) && std::isfinite(pos[2]);
-            const int32_t dx[] = {300, -300, 0}, dz[] = {0, 0, -300};
+            const int32_t dx[] = {300, -300, 0, 450, -450, 0}, dz[] = {0, 0, -300, -300, -300, -550};
             int32_t naVaga[3] = {};
             uint32_t vagas = 0, usadas = 0, n = 0;
             for (const int32_t f : e.chefes)
@@ -151,7 +151,7 @@
         void estatuaSala(uint8_t *rdram)
         {
             if (rd32(rdram, kEst) != kEstMagic)
-                std::memset(rdram + kEst, 0, 0x400), wr32(rdram, kEst, kEstMagic);
+                std::memset(rdram + kEst, 0, 0x500), wr32(rdram, kEst, kEstMagic);
             const uint32_t sala = rd32(rdram, 0x6427B0u);
             if (sala == rd32(rdram, kEst + 0x18u))
                 return;
@@ -240,9 +240,9 @@
                         const uint32_t tab = rd32(rdram, 0x5E3768u), ent = tab + texto * 4u;
                         if (!(ini && std::strcmp(ini, "0") == 0) && !frase.empty() && tab >= 0x80000u && ent + 4u < PS2_RAM_SIZE)
                         {
-                            std::memset(rdram + kEst + 0x300u, 0, 0x100u);
-                            std::memcpy(rdram + kEst + 0x300u, frase.data(), frase.size());
-                            wr32(rdram, kEst + 0xA8u, ent), wr32(rdram, kEst + 0xACu, rd32(rdram, ent)), wr32(rdram, ent, kEst + 0x300u);
+                            std::memset(rdram + kEst + 0x400u, 0, 0x100u);
+                            std::memcpy(rdram + kEst + 0x400u, frase.data(), frase.size());
+                            wr32(rdram, kEst + 0xA8u, ent), wr32(rdram, kEst + 0xACu, rd32(rdram, ent)), wr32(rdram, ent, kEst + 0x400u);
                         }
                         break;
                     }
