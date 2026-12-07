@@ -1,6 +1,7 @@
 #include "../ps2_vu1_thread.h"
 #include "runtime/ps2_perf.h"
 #include "gs_async.h"
+#include "fast_mutex.h"
 #include "runtime/gs/gs_frontend.h"
 
 #include <atomic>
@@ -32,12 +33,12 @@ namespace
 
     struct Frontend
     {
-        std::mutex submitMutex; // one writer at a time
+        FastMutex submitMutex; // one writer at a time (fast_mutex.h: SRWLOCK on Windows; taken per packet)
         std::vector<uint8_t> ring;
         alignas(64) std::atomic<uint64_t> head{0u}; // bytes decoded (never wraps; position = % kRingBytes)
         alignas(64) std::atomic<uint64_t> tail{0u}; // bytes submitted
-        std::mutex sleepMutex;
-        std::condition_variable work, progress;
+        FastMutex sleepMutex;
+        FastCondVar work, progress;
         std::atomic<bool> sleeping{false};     // the frontend waits on `work`
         std::atomic<uint32_t> drainers{0u};    // threads waiting on `progress`
         std::atomic<uint64_t> vblankMark{0u};  // tail at the last vblank
@@ -81,7 +82,7 @@ namespace
         const uint64_t start = ps2_perf::enabled() ? ps2_perf::nowNs() : 0u;
         if (!spinUntil(ready))
         {
-            std::unique_lock<std::mutex> lock(g_frontend.sleepMutex);
+            std::unique_lock<FastMutex> lock(g_frontend.sleepMutex);
             g_frontend.drainers.fetch_add(1u);
             g_frontend.progress.wait(lock, ready);
             g_frontend.drainers.fetch_sub(1u);
@@ -101,7 +102,7 @@ namespace
         {
             if (!hasWork() && !spinUntil(hasWork))
             {
-                std::unique_lock<std::mutex> lock(g_frontend.sleepMutex);
+                std::unique_lock<FastMutex> lock(g_frontend.sleepMutex);
                 g_frontend.sleeping.store(true);
                 g_frontend.work.wait(lock, hasWork);
                 g_frontend.sleeping.store(false);
@@ -121,7 +122,7 @@ namespace
             g_frontend.head.store(head);
             if (g_frontend.drainers.load() != 0u)
             {
-                std::lock_guard<std::mutex> lock(g_frontend.sleepMutex);
+                std::lock_guard<FastMutex> lock(g_frontend.sleepMutex);
                 g_frontend.progress.notify_all();
             }
         }
@@ -137,7 +138,7 @@ void gsAsyncSubmit(GS &gs, const uint8_t *data, uint32_t sizeBytes)
         gs.processGIFPacket(data, sizeBytes);
         return;
     }
-    std::lock_guard<std::mutex> submit(g_frontend.submitMutex);
+    std::lock_guard<FastMutex> submit(g_frontend.submitMutex);
     if (g_frontend.ring.empty())
     {
         g_frontend.ring.resize(kRingBytes);
@@ -160,7 +161,7 @@ void gsAsyncSubmit(GS &gs, const uint8_t *data, uint32_t sizeBytes)
     g_frontend.tail.store(tail + needed);
     if (g_frontend.sleeping.load())
     {
-        std::lock_guard<std::mutex> lock(g_frontend.sleepMutex);
+        std::lock_guard<FastMutex> lock(g_frontend.sleepMutex);
         g_frontend.work.notify_one();
     }
 }

@@ -48,6 +48,16 @@ void FastRecursiveMutex::unlock()
         ReleaseSRWLockExclusive(reinterpret_cast<PSRWLOCK>(&m_srw));
     }
 }
+void FastMutex::lock() { AcquireSRWLockExclusive(reinterpret_cast<PSRWLOCK>(&m_srw)); }
+bool FastMutex::try_lock() { return TryAcquireSRWLockExclusive(reinterpret_cast<PSRWLOCK>(&m_srw)) != 0; }
+void FastMutex::unlock() { ReleaseSRWLockExclusive(reinterpret_cast<PSRWLOCK>(&m_srw)); }
+static_assert(sizeof(CONDITION_VARIABLE) == sizeof(void *), "FastCondVar keeps a CONDITION_VARIABLE in one pointer");
+void FastCondVar::notify_one() { WakeConditionVariable(reinterpret_cast<PCONDITION_VARIABLE>(&m_cv)); }
+void FastCondVar::notify_all() { WakeAllConditionVariable(reinterpret_cast<PCONDITION_VARIABLE>(&m_cv)); }
+void FastCondVar::wait(std::unique_lock<FastMutex> &lock)
+{
+    SleepConditionVariableSRW(reinterpret_cast<PCONDITION_VARIABLE>(&m_cv), reinterpret_cast<PSRWLOCK>(&lock.mutex()->m_srw), INFINITE, 0);
+}
 #endif
 #include "runtime/ps2_perf.h"
 
@@ -331,6 +341,7 @@ struct GSHwBackend::Renderer
         VkDescriptorSet set = VK_NULL_HANDLE;
         uint32_t w = 0, h = 0;
         VkFormat format = VK_FORMAT_UNDEFINED;
+        VkImageUsageFlags usage = 0; // as asked of createImage (the pool only hands an image to the same use)
     };
     struct Slot
     {
@@ -406,7 +417,7 @@ struct GSHwBackend::Renderer
     // every frame (4 MB each), and 3000 of them filled the 4 GB card (driver crash in 50 s).
     static constexpr uint64_t kContentBudget = 512ull << 20, kRecycledBudget = 128ull << 20;
     uint64_t contentBytes = 0, recycledBytes = 0;
-    static uint64_t textureBytes(const Image &img) { return uint64_t(img.w) * img.h * 4u; } // RGBA8
+    static uint64_t textureBytes(const Image &img) { return uint64_t(img.w) * img.h * (img.format == kColorFormat ? 8u : 4u); }
     struct BatchState
     {
         Surface *color = nullptr, *depth = nullptr;
@@ -529,18 +540,23 @@ struct GSHwBackend::Renderer
             return vkGetFenceStatus(device, sl.fence) == VK_SUCCESS;
         return false; // not submitted yet
     }
-    Image textureImage(uint32_t w, uint32_t h)
+    // A recycled image keeps its old contents: only for callers that overwrite all of it.
+    Image pooledImage(uint32_t w, uint32_t h, VkFormat format, VkImageUsageFlags usage = 0, bool *reused = nullptr)
     {
         for (size_t i = 0; i < recycled.size(); ++i)
-            if (recycled[i].image.w == w && recycled[i].image.h == h && gpuDone(recycled[i]))
+            if (recycled[i].image.w == w && recycled[i].image.h == h && recycled[i].image.format == format &&
+                recycled[i].image.usage == usage && gpuDone(recycled[i]))
             {
                 Image img = recycled[i].image;
                 recycled.erase(recycled.begin() + static_cast<std::ptrdiff_t>(i));
                 recycledBytes -= textureBytes(img);
+                if (reused)
+                    *reused = true;
                 return img;
             }
-        return createImage(w, h, VK_FORMAT_R8G8B8A8_UNORM, 0);
+        return createImage(w, h, format, usage);
     }
+    Image textureImage(uint32_t w, uint32_t h) { return pooledImage(w, h, VK_FORMAT_R8G8B8A8_UNORM); }
     uint64_t writeCounter = 0;
     // Blocks a host transfer queued on the CPU backend may still be writing: reading them from
     // the mirror needs syncInner, anything else does not (each sync is a thread round trip).
@@ -676,7 +692,7 @@ struct GSHwBackend::Renderer
     Image createImage(uint32_t w, uint32_t h, VkFormat format, VkImageUsageFlags usage)
     {
         Image img;
-        img.w = w, img.h = h, img.format = format;
+        img.w = w, img.h = h, img.format = format, img.usage = usage;
         VkImageCreateInfo info{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
         info.imageType = VK_IMAGE_TYPE_2D;
         info.format = format;
@@ -740,6 +756,26 @@ struct GSHwBackend::Renderer
         }
         fullBarrier();
         return img;
+    }
+
+    // Zeroes a whole image, as createImage leaves a new one (for an image taken back from the pool).
+    void clearImage(const Image &img)
+    {
+        VkCommandBuffer c = cmd();
+        endPass();
+        gpuKind(GkOther);
+        const VkImageSubresourceRange range{static_cast<VkImageAspectFlags>(img.format == kDepthFormat ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT), 0, 1, 0, 1};
+        if (img.format != kDepthFormat)
+        {
+            VkClearColorValue zero{};
+            vkCmdClearColorImage(c, img.image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
+        }
+        else
+        {
+            VkClearDepthStencilValue zero{};
+            vkCmdClearDepthStencilImage(c, img.image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &range);
+        }
+        fullBarrier();
     }
 
     // Frees once the GPU is done: the slot must be recording, otherwise its begin would free
@@ -1470,8 +1506,10 @@ void GSHwBackend::Renderer::destroySurface(Surface *s)
         else
             ++it;
     }
-    retire(s->image);
-    retire(s->shadow);
+    // To the pool, not freed: MKSM's bloom drops and remakes surfaces of other widths every frame, and on
+    // Windows each device allocation and free is a call into the kernel (WDDM), ~10% of the GSHwWorker.
+    recycle(s->image);
+    recycle(s->shadow);
     ++generation;
     surfaces.erase(std::remove_if(surfaces.begin(), surfaces.end(), [s](const std::unique_ptr<Surface> &p) { return p.get() == s; }),
                    surfaces.end());
@@ -1522,8 +1560,11 @@ GSHwBackend::Renderer::Surface *GSHwBackend::Renderer::surface(uint32_t block, u
     auto s = std::make_unique<Surface>();
     s->block = block, s->fbw = fbw, s->psm = psm, s->depth = depth;
     s->w = fbw * 64u, s->h = height, s->b0 = b0, s->b1 = b1;
-    s->image = createImage(s->w * scale, s->h * scale, depth ? kDepthFormat : kColorFormat,
-                           depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
+    bool reused = false;
+    s->image = pooledImage(s->w * scale, s->h * scale, depth ? kDepthFormat : kColorFormat,
+                           depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT, &reused);
+    if (reused)
+        clearImage(s->image); // starts cleared, like a new one
     s->mirrorNewer = !fresh; // a dropped surface leaves a cleared one, not the stale mirror
     surfaces.push_back(std::move(s));
     return surfaces.back().get();
@@ -1580,7 +1621,9 @@ void GSHwBackend::Renderer::upload(Surface &s)
         vkCmdCopyBufferToImage(c, slots[slot].staging.buffer, s.image.image, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
     else
     {
-        Image temp = createImage(s.w, s.h, s.image.format, 0);
+        // Scratch at 1x, overwritten whole by the copy. From the pool: a fresh image per upload was a device
+        // allocation and a free each time, and on Windows each one is a trip to the kernel (WDDM).
+        Image temp = pooledImage(s.w, s.h, s.image.format);
         gpuKind(GkUpload);
         vkCmdCopyBufferToImage(c, slots[slot].staging.buffer, temp.image, VK_IMAGE_LAYOUT_GENERAL, 1, &region);
         fullBarrier();
@@ -1589,7 +1632,7 @@ void GSHwBackend::Renderer::upload(Surface &s)
         blit.srcOffsets[1] = {static_cast<int32_t>(s.w), static_cast<int32_t>(s.h), 1};
         blit.dstOffsets[1] = {static_cast<int32_t>(s.w * scale), static_cast<int32_t>(s.h * scale), 1};
         vkCmdBlitImage(c, temp.image, VK_IMAGE_LAYOUT_GENERAL, s.image.image, VK_IMAGE_LAYOUT_GENERAL, 1, &blit, VK_FILTER_NEAREST);
-        retire(temp);
+        recycle(temp);
     }
     fullBarrier();
     s.mirrorNewer = false;
@@ -1628,7 +1671,7 @@ void GSHwBackend::Renderer::download(const std::vector<Surface *> &list)
         {
             // shortcut: nearest picks one sample per GS pixel, so detail drawn at the higher scale
             // is lost in the mirror; only matters when the game reads a target back.
-            temp = createImage(s->w, s->h, s->image.format, 0);
+            temp = pooledImage(s->w, s->h, s->image.format); // overwritten whole by the blit
             VkImageBlit blit{};
             blit.srcSubresource = blit.dstSubresource = {aspect, 0, 0, 1};
             blit.srcOffsets[1] = {static_cast<int32_t>(s->w * scale), static_cast<int32_t>(s->h * scale), 1};
@@ -1644,7 +1687,7 @@ void GSHwBackend::Renderer::download(const std::vector<Surface *> &list)
         gpuKind(GkDownload);
         vkCmdCopyImageToBuffer(c, source, VK_IMAGE_LAYOUT_GENERAL, readback.buffer, 1, &region);
         if (temp.image)
-            retire(temp);
+            recycle(temp);
         submit(true);
         const uint8_t *src = static_cast<const uint8_t *>(readback.mapped);
         const double range = depthRange(s->psm);
@@ -2573,7 +2616,7 @@ bool GSHwBackend::Renderer::resolveTextureSlow(const GSPrimitiveBatch &b, Surfac
             ++owner.m_stats.feedback;
             feedbackRead = true;
             if (!s->shadow.image)
-                s->shadow = createImage(s->image.w, s->image.h, s->image.format, 0), s->shadowFull = false;
+                s->shadow = pooledImage(s->image.w, s->image.h, s->image.format), s->shadowFull = false; // copied whole before use (shadowFull)
             int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
             readArea(b, out.push.texOffset, x0, y0, x1, y1);
             if (!s->shadowServes(x0, y0, x1, y1))
@@ -2956,7 +2999,7 @@ bool GSHwBackend::Renderer::drawState(const GSPrimitiveBatch &b)
     if (dateOn && ((ctx.test >> 14) & 1u) && next.set1 == defaultMapSet && color->psm != GS_PSM_CT24 && !color->depth)
     {
         if (!color->shadow.image)
-            color->shadow = createImage(color->image.w, color->image.h, color->image.format, 0), color->shadowFull = false;
+            color->shadow = pooledImage(color->image.w, color->image.h, color->image.format), color->shadowFull = false;
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
         drawArea(b, x0, y0, x1, y1);
         if (!color->shadowServes(x0, y0, x1, y1))
@@ -3380,8 +3423,8 @@ struct GSHwBackend::Async
         }
     };
     std::thread thread;
-    std::mutex mutex;
-    std::condition_variable cv;
+    FastMutex mutex; // fast_mutex.h: SRWLOCK on Windows
+    FastCondVar cv;
     Work pending;
     uint64_t queued = 0, done = 0; // commands handed over / finished by the worker
     bool stop = false;
@@ -3392,7 +3435,7 @@ void GSHwBackend::enqueue(F &&fill)
 {
     Async &a = *m_async;
     constexpr size_t kMaxCommands = 65536u;
-    std::unique_lock<std::mutex> lock(a.mutex);
+    std::unique_lock<FastMutex> lock(a.mutex);
     if (a.pending.commands.size() >= kMaxCommands)
         a.cv.wait(lock, [&a] { return a.pending.commands.size() < kMaxCommands; });
     fill(a.pending);
@@ -3406,7 +3449,7 @@ void GSHwBackend::waitIdle() const
     if (!m_async || std::this_thread::get_id() == m_async->thread.get_id())
         return;
     Async &a = *m_async;
-    std::unique_lock<std::mutex> lock(a.mutex);
+    std::unique_lock<FastMutex> lock(a.mutex);
     const uint64_t target = a.queued; // what was queued before this call, not what comes later
     a.cv.wait(lock, [&a, target] { return a.done >= target; });
 }
@@ -3416,7 +3459,7 @@ void GSHwBackend::workerLoop()
     pthread_setname_np(pthread_self(), "GSHwWorker"); // PS2X_PROFILE_THREAD picks threads by name
     Async &a = *m_async;
     Async::Work work;
-    std::unique_lock<std::mutex> lock(a.mutex);
+    std::unique_lock<FastMutex> lock(a.mutex);
     for (;;)
     {
         a.cv.wait(lock, [&a] { return a.stop || !a.pending.commands.empty(); });
@@ -3579,7 +3622,7 @@ GSHwBackend::~GSHwBackend()
     if (m_async)
     {
         {
-            std::lock_guard<std::mutex> lock(m_async->mutex);
+            std::lock_guard<FastMutex> lock(m_async->mutex);
             m_async->stop = true;
         }
         m_async->cv.notify_all();
@@ -3932,7 +3975,7 @@ PresentationFrame GSHwBackend::Present(const GSPresentationRequest &request)
         const auto busy = [&] {
             if (m_async)
             {
-                std::lock_guard<std::mutex> lock(m_async->mutex);
+                std::lock_guard<FastMutex> lock(m_async->mutex);
                 if (m_async->done < m_async->queued)
                     return true;
             }

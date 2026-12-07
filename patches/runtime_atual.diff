@@ -1635,7 +1635,7 @@ index d0fc95d..d180aa9 100644
                      return fmt::format("// NOP operation, no action needed for VU0");
                  case VU0_S2_VRNEXT:
 diff --git a/ps2xRuntime/CMakeLists.txt b/ps2xRuntime/CMakeLists.txt
-index 589d768..910ab15 100644
+index 589d768..12fad63 100644
 --- a/ps2xRuntime/CMakeLists.txt
 +++ b/ps2xRuntime/CMakeLists.txt
 @@ -11,7 +11,7 @@ option(PS2X_ENABLE_RUNNER_PCH "Precompile the heavy runtime headers for ps2Entry
@@ -1817,7 +1817,7 @@ index 589d768..910ab15 100644
  target_link_libraries(ps2EntryRunner
      PRIVATE
      ps2_runtime
-@@ -591,6 +702,34 @@ if(PS2X_IS_ANDROID)
+@@ -591,6 +702,41 @@ if(PS2X_IS_ANDROID)
      target_sources(ps2EntryRunner PRIVATE src/lib/ps2_android_runtime.cpp)
  endif()
  
@@ -1834,7 +1834,14 @@ index 589d768..910ab15 100644
 +if(MINGW)
 +    # -fprofile-prefix-path: o perfil fica com nomes relativos à pasta de compilação, e o do pacote do Windows
 +    # (vendor/pgo, gravado aqui) serve em qualquer pasta do PC de quem instala.
-+    set(PS2X_PGO_EXTRA -fno-profile-values -fno-profile-reorder-functions -fprofile-prefix-path=${CMAKE_BINARY_DIR})
++    # Compilando no próprio Windows, o GCC vê o objeto como D:\...\out\build\ps2xRuntime/CMakeFiles/... (barras
++    # invertidas na parte que vem do CMake) e não casa com o prefixo em barras normais: o perfil era ignorado
++    # ("does not start with profile prefix") e o .exe do instalador saía sem PGO.
++    set(pgo_prefix "${CMAKE_BINARY_DIR}")
++    if(CMAKE_HOST_WIN32)
++        file(TO_NATIVE_PATH "${CMAKE_BINARY_DIR}" pgo_prefix)
++    endif()
++    set(PS2X_PGO_EXTRA -fno-profile-values -fno-profile-reorder-functions -fprofile-prefix-path=${pgo_prefix})
 +endif()
 +if(PS2X_PGO STREQUAL "gerar" AND NOT MSVC)
 +    foreach(pgo_target ps2_runtime ps2_iop)
@@ -7210,7 +7217,7 @@ index 8590f14..9b3156f 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..ea397f8 100644
+index 45cb9d2..7abcc7c 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7271,7 +7278,61 @@ index 45cb9d2..ea397f8 100644
  
      constexpr uint32_t COP0_CAUSE_EXCCODE_MASK = 0x0000007Cu;
      constexpr uint32_t COP0_CAUSE_BD = 0x80000000u;
-@@ -373,10 +394,986 @@ namespace
+@@ -107,7 +128,34 @@ namespace
+         bool wrapped = false;
+     };
+ 
+-    thread_local DispatchHistory g_dispatchHistory;
++#if defined(_WIN32)
++}
++// lookupFunction records every dispatch here; a thread_local is MinGW's emulated TLS (a call through
++// pthread_getspecific each time). A Win32 TLS slot is a read of the TEB. Declared by hand: windows.h in this
++// file clashes with raylib (ARQUITETURA.md, Windows).
++extern "C" __declspec(dllimport) unsigned long __stdcall TlsAlloc(void);
++extern "C" __declspec(dllimport) void *__stdcall TlsGetValue(unsigned long);
++extern "C" __declspec(dllimport) int __stdcall TlsSetValue(unsigned long, void *);
++namespace
++{
++    DispatchHistory &dispatchHistory()
++    {
++        static const unsigned long slot = TlsAlloc();
++        auto *h = static_cast<DispatchHistory *>(TlsGetValue(slot));
++        if (!h)
++        {
++            h = new DispatchHistory(); // one per thread that dispatches, kept for the process
++            TlsSetValue(slot, h);
++        }
++        return *h;
++    }
++#else
++    DispatchHistory &dispatchHistory()
++    {
++        thread_local DispatchHistory history;
++        return history;
++    }
++#endif
+ 
+     bool computeFileCrc32(const std::string &path, uint32_t &crcOut)
+     {
+@@ -153,7 +201,7 @@ namespace
+ 
+     void pushDispatchPc(uint32_t pc)
+     {
+-        DispatchHistory &h = g_dispatchHistory;
++        DispatchHistory &h = dispatchHistory();
+         h.pcs[h.next] = pc;
+         h.next = (h.next + 1u) % static_cast<uint32_t>(h.pcs.size());
+         if (h.next == 0u)
+@@ -164,7 +212,7 @@ namespace
+ 
+     std::string formatDispatchHistory()
+     {
+-        const DispatchHistory &h = g_dispatchHistory;
++        const DispatchHistory &h = dispatchHistory();
+         const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
+         if (count == 0u)
+         {
+@@ -373,10 +421,986 @@ namespace
      }
  }
  
@@ -8260,7 +8321,7 @@ index 45cb9d2..ea397f8 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1384,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +1411,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -8285,7 +8346,7 @@ index 45cb9d2..ea397f8 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1400,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +1427,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -8313,7 +8374,7 @@ index 45cb9d2..ea397f8 100644
          return;
      }
  
-@@ -450,13 +1441,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +1468,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -8350,7 +8411,7 @@ index 45cb9d2..ea397f8 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +1479,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +1506,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -8386,7 +8447,7 @@ index 45cb9d2..ea397f8 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +1518,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +1545,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -8395,7 +8456,7 @@ index 45cb9d2..ea397f8 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +1540,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +1567,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -8406,7 +8467,7 @@ index 45cb9d2..ea397f8 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +1566,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +1593,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -8416,7 +8477,7 @@ index 45cb9d2..ea397f8 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +1706,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +1733,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -8512,7 +8573,7 @@ index 45cb9d2..ea397f8 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +1791,68 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +1818,68 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -8551,8 +8612,7 @@ index 45cb9d2..ea397f8 100644
 +                std::fprintf(stderr, "[pgo] perfil gravado aos %d s\n", at);
 +                std::_Exit(0);
 +            }).detach();
- #endif
--        SetTargetFPS(60);
++#endif
 +        // Test harness: PS2X_DUMP_RAM_AT="70,74" writes ram_<s>.bin (32 MB) and vu1_<s>.bin at those seconds.
 +        if (const char *dumpAt = std::getenv("PS2X_DUMP_RAM_AT"))
 +        {
@@ -8578,12 +8638,13 @@ index 45cb9d2..ea397f8 100644
 +                }
 +            }).detach();
 +        }
-+#endif
+ #endif
+-        SetTargetFPS(60);
 +        SetTargetFPS(gfx().vsync ? 240 : 60); // com vsync quem segura o ritmo é a troca do buffer (applyVsync)
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2088,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2115,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -8594,7 +8655,7 @@ index 45cb9d2..ea397f8 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3330,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +3357,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -8606,7 +8667,7 @@ index 45cb9d2..ea397f8 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +3481,16 @@ void PS2Runtime::run()
+@@ -2360,13 +3508,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -8623,7 +8684,7 @@ index 45cb9d2..ea397f8 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +3512,63 @@ void PS2Runtime::run()
+@@ -2388,9 +3539,63 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -8688,7 +8749,7 @@ index 45cb9d2..ea397f8 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +3579,248 @@ void PS2Runtime::run()
+@@ -2401,25 +3606,248 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -8951,7 +9012,7 @@ index 45cb9d2..ea397f8 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +3831,199 @@ void PS2Runtime::run()
+@@ -2430,21 +3858,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -9160,7 +9221,7 @@ index 45cb9d2..ea397f8 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4049,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4076,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }
