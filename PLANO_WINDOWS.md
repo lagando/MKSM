@@ -145,14 +145,15 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 - **Fazer:** montar o zip (`scripts/montar_pacote_windows.sh`) e rodar o `instalar_windows.ps1` no Wine numa pasta nova, sem internet, até abrir o jogo (várias horas: recompila tudo).
 - **Pronto quando:** o zip da versão instalar e abrir no Wine; a W9 no Windows de verdade fica só como confirmação.
 
-### [ ] W14 VU1: chamar os blocos do JIT sem trocar de convenção a cada bloco
+### [-] W14 VU1: chamar os blocos do JIT sem trocar de convenção a cada bloco
+- **Tentado e desfeito (08/12):** sem mexer no cabeçalho, a `runJitBlock` virou "preparar / bloco / terminar" (funções locais) e, no Windows, um laço System V rodava os blocos seguidos (as mesmas condições do laço do `run`); o `objdump` confirmou o laço sem salvar xmm6–15. Luta do Sub-Zero, 3 pares: **Linux 44,6 → 42,3** (o GCC compilou pior o caminho reorganizado, que é o do Linux) e Wine 32,9 → 33,3 (ruído). Se voltar: o caminho do Linux tem de ficar com o código original intacto (só o Windows reorganizado) e o ganho no Wine é pequeno.
 - **Por quê:** como na IOP (W10, item 4): `VU1Interpreter::runJitBlock` salva e restaura xmm6–15 a cada bloco no Windows (+1,5 ms por quadro na luta pesada no Wine).
 - **Custo:** o laço que chama os blocos (`VU1Interpreter::run`) está declarado no `ps2_vu1.h`, que o `ps2_runtime.h` inclui: recompila o código gerado nos dois sistemas (horas). Fazer junto com outra mudança que também recompile. No Linux o atributo é vazio (nada muda); o laço não pode ter limpeza de exceção (o MinGW recusa `sysv_abi` com `.seh_handlerdata`).
 - **Verificar:** `objdump` sem `movaps %xmm6..15` no caminho do bloco; luta pesada no Wine, 3 pares.
 
 ## 5. Ordem de agora
 
-- **Sem o usuário:** W13 (instalador no Wine, horas) e W14 (com a próxima recompilação longa).
+- **Sem o usuário:** nada que valha a pena sem antes ver o perfil do Windows de verdade (W7). A W13 precisa do PowerShell dentro do Wine (o `powershell.exe` do Wine é só um esqueleto): baixar o PowerShell 7 pede o OK do usuário.
 - **Com o usuário:** W7 (`Jogar-medindo.bat` no Windows), W4 (`PS2X_PRIO=1`), W9.
 
 ## 6. Para o usuário decidir
@@ -162,5 +163,6 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 ## 7. Diário
 
 - **08/12:** plano criado. Clang medido e descartado como padrão; a diferença do Windows aparece também no Wine, com os dois compiladores.
+- **08/12 (noite):** medida acumulada do dia (manhã contra agora, primeira luta, 3 pares): **Linux 57,3 → 58,6, Wine 40,6 → 48,3 (+19%)**. W14 tentada e desfeita (piorava o Linux). O PC reiniciou no meio de uma medida; nada do código se perdeu.
 - **08/12 (tarde):** plano ampliado (W10–W14). W11 feita (luta pesada: Linux ~42, Wine ~28; o código do jogo custa o mesmo). W10: quatro tentativas, ficaram as duas da IOP (Wine +1,3 na primeira luta; o Linux sem mudança). Medida corrigida: a média das últimas 40 medidas pegava o carregamento da luta; só da luta, o Linux faz ~58,5 na primeira luta (não 55).
 - **08/12 (depois):** W1 feita (o código do jogo custa o mesmo; a diferença está nas bibliotecas do sistema); W2 descartada; `GSHwWorker` fixa em núcleo (Wine +1,7 quadros/s, Linux igual com o GS mais leve); W4 no código; amostrador para a W7. Tentativa nas filas (W3) desfeita. Testes 462/465. Próximo: o usuário roda o `Jogar-medindo.bat` no Windows (W7) e testa `PS2X_PRIO=1` (W4).
