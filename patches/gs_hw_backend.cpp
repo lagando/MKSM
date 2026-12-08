@@ -3457,6 +3457,7 @@ void GSHwBackend::waitIdle() const
 void GSHwBackend::workerLoop()
 {
     pthread_setname_np(pthread_self(), "GSHwWorker"); // PS2X_PROFILE_THREAD picks threads by name
+    ps2_perf::pinHeavyThread(ps2_perf::HeavyThread::GsHwWorker);
     Async &a = *m_async;
     Async::Work work;
     std::unique_lock<FastMutex> lock(a.mutex);

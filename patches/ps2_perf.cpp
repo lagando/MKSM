@@ -20,6 +20,9 @@
 #endif
 #include <windows.h>
 #include <algorithm>
+#include <cstring>
+#include <mutex>
+#include <unordered_map>
 #endif
 
 namespace ps2_perf
@@ -77,6 +80,116 @@ namespace ps2_perf
             .detach();
     }
 
+#if defined(_WIN32)
+    namespace
+    {
+        // W7 (PLANO_WINDOWS.md): amostrador das threads pesadas para o Windows de verdade (sem WPR nem administrador).
+        // PS2X_AMOSTRAR=<segundo inicial> (1 = desde o começo): ~500 amostras/s por thread (suspende, lê o RIP), cada
+        // uma pesada pelos ciclos de CPU desde a anterior; a cada 10 s regrava amostras_windows.txt na pasta atual.
+        // scripts/amostras_windows.py resolve os endereços pelo nm do .exe.
+        struct Sampler
+        {
+            std::mutex mutex;
+            HANDLE threads[5]{};
+        };
+        Sampler &sampler()
+        {
+            static Sampler instance;
+            return instance;
+        }
+
+        void samplerLoop(unsigned startSeconds)
+        {
+            Sleep(startSeconds * 1000u);
+            std::unordered_map<uint64_t, uint64_t> hits[5];
+            uint64_t totals[5]{}, lastCycles[5]{};
+            DWORD lastDump = GetTickCount();
+            const DWORD begin = lastDump;
+            for (;;)
+            {
+                Sleep(2); // ~500 por segundo por thread: suspender custa caro (no Wine, muito)
+                HANDLE handles[5];
+                {
+                    std::lock_guard<std::mutex> lock(sampler().mutex);
+                    std::copy(std::begin(sampler().threads), std::end(sampler().threads), handles);
+                }
+                for (unsigned role = 0; role < 5u; ++role)
+                {
+                    if (!handles[role] || SuspendThread(handles[role]) == static_cast<DWORD>(-1))
+                        continue;
+                    CONTEXT context{};
+                    context.ContextFlags = CONTEXT_CONTROL;
+                    const bool ok = GetThreadContext(handles[role], &context);
+                    ResumeThread(handles[role]); // nada que aloque com a thread parada: ela pode ter a trava do heap
+                    // Peso = ciclos de CPU desde a amostra anterior (em milhares): esperando, a thread não conta.
+                    ULONG64 cycles = 0;
+                    uint64_t weight = 1u;
+                    if (QueryThreadCycleTime(handles[role], &cycles))
+                    {
+                        weight = lastCycles[role] ? (cycles - lastCycles[role]) / 1000u : 0u;
+                        lastCycles[role] = cycles;
+                    }
+                    if (ok && weight)
+                        hits[role][context.Rip] += weight, totals[role] += weight;
+                }
+                if (GetTickCount() - lastDump < 10000u)
+                    continue;
+                lastDump = GetTickCount();
+                FILE *out = std::fopen("amostras_windows.txt", "w");
+                if (!out)
+                    continue;
+                static const char *const names[5] = {"GameThread", "VU1Thread", "GSCpuWorker", "GSFrontend", "GSHwWorker"};
+                std::fprintf(out, "# amostras_windows segundos %.1f\n", (lastDump - begin) / 1000.0);
+                for (unsigned role = 0; role < 5u; ++role)
+                {
+                    std::fprintf(out, "T %s %llu\n", names[role], static_cast<unsigned long long>(totals[role]));
+                    for (const auto &[rip, count] : hits[role])
+                    {
+                        HMODULE module = nullptr;
+                        char path[MAX_PATH] = "?";
+                        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                               reinterpret_cast<LPCSTR>(rip), &module))
+                            GetModuleFileNameA(module, path, MAX_PATH);
+                        const char *base = std::strrchr(path, '\\');
+                        std::fprintf(out, "%s %llx %llu\n", base ? base + 1 : path,
+                                     static_cast<unsigned long long>(rip - reinterpret_cast<uint64_t>(module)),
+                                     static_cast<unsigned long long>(count));
+                    }
+                }
+                std::fclose(out);
+            }
+        }
+
+        // Windows: PS2X_AMOSTRAR põe esta thread no amostrador (chamada por pinHeavyThread).
+        void sampleThread(HeavyThread role)
+        {
+            const char *setting = std::getenv("PS2X_AMOSTRAR");
+            const unsigned index = static_cast<unsigned>(role);
+            if (!setting || std::atoi(setting) <= 0 || index >= 5u)
+                return;
+            HANDLE self = nullptr;
+            if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &self,
+                                 THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0))
+                return;
+            static std::once_flag started;
+            std::call_once(started, [setting] { std::thread(samplerLoop, static_cast<unsigned>(std::atoi(setting))).detach(); });
+            std::lock_guard<std::mutex> lock(sampler().mutex);
+            if (sampler().threads[index])
+                CloseHandle(sampler().threads[index]);
+            sampler().threads[index] = self;
+        }
+    }
+#endif
+
+    namespace
+    {
+        // Os dois trabalhadores do GS (CPU e Vulkan) nunca rodam juntos: o mesmo núcleo.
+        unsigned coreSlot(HeavyThread role)
+        {
+            return role == HeavyThread::GsHwWorker ? static_cast<unsigned>(HeavyThread::GsWorker) : static_cast<unsigned>(role);
+        }
+    }
+
     void pinHeavyThread(HeavyThread role)
     {
 #if defined(__linux__)
@@ -109,9 +222,10 @@ namespace ps2_perf
             return;
         cpu_set_t set;
         CPU_ZERO(&set);
-        CPU_SET(cores[static_cast<unsigned>(role) % cores.size()], &set);
+        CPU_SET(cores[coreSlot(role) % cores.size()], &set);
         pthread_setaffinity_np(pthread_self(), sizeof(set), &set);
 #elif defined(_WIN32)
+        sampleThread(role);
         // Mesma regra do Linux: um processador lógico por núcleo físico (o menor bit da máscara do núcleo), só com 4+
         // núcleos. Em processador híbrido, os núcleos de desempenho (EfficiencyClass maior) vêm primeiro.
         static const std::vector<DWORD_PTR> cores = []
@@ -153,9 +267,25 @@ namespace ps2_perf
                 firstMasks.clear();
             return firstMasks;
         }();
+        // W4 (PLANO_WINDOWS.md): o Windows não estrangula o processo (EcoQoS, relógio de 1 ms ignorado em segundo
+        // plano), uma vez. PS2X_PRIO=1 sobe as threads pesadas para acima do normal (a medir no Windows de verdade).
+        static const bool raisePriority = []
+        {
+#if defined(PROCESS_POWER_THROTTLING_CURRENT_VERSION) && defined(PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION)
+            PROCESS_POWER_THROTTLING_STATE state{};
+            state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+            state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+            state.StateMask = 0; // os dois desligados
+            SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state));
+#endif
+            const char *setting = std::getenv("PS2X_PRIO");
+            return setting && setting[0] == '1';
+        }();
+        if (raisePriority)
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
         if (cores.empty())
             return;
-        SetThreadAffinityMask(GetCurrentThread(), cores[static_cast<unsigned>(role) % cores.size()]);
+        SetThreadAffinityMask(GetCurrentThread(), cores[coreSlot(role) % cores.size()]);
 #else
         (void)role;
 #endif
