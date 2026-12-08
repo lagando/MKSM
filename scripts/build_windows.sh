@@ -10,12 +10,12 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
 RAIZ=$(cd "${1:-$AQUI}" && pwd)
 SRC=$RAIZ/PS2Recomp B=$RAIZ/PS2Recomp/out/build-win OUT=$RAIZ/portatil/MKSM-windows DEPS=$RAIZ/PS2Recomp/out/build/_deps
-TOOLCHAIN=$AQUI/scripts/mingw-w64.cmake
+TOOLCHAIN=$AQUI/scripts/mingw-w64.cmake LDFLAGS_WIN=-static
 if [[ -n "${LLVM_MINGW:-}" ]]; then
   [[ -x "$LLVM_MINGW/bin/x86_64-w64-mingw32-clang++" ]] || { echo "LLVM_MINGW não tem bin/x86_64-w64-mingw32-clang++" >&2; exit 1; }
   export LLVM_MINGW
   B=$SRC/out/build-win-llvm OUT=$RAIZ/portatil/MKSM-windows-clang
-  TOOLCHAIN=$AQUI/scripts/mingw-w64-clang.cmake
+  TOOLCHAIN=$AQUI/scripts/mingw-w64-clang.cmake LDFLAGS_WIN="-static -Wl,--delayload=vulkan-1.dll"
 else
   command -v x86_64-w64-mingw32-g++ >/dev/null || { echo "Falta o MinGW: sudo pacman -S mingw-w64-gcc" >&2; exit 1; }
 fi
@@ -25,8 +25,13 @@ mkdir -p "$B"
 { echo "LIBRARY vulkan-1.dll"; echo EXPORTS; grep -rhoE '\bvk[A-Z][A-Za-z0-9]+\(' "$SRC/ps2xRuntime/src" | tr -d '(' | sort -u; } > "$B/vulkan-1.def"
 # Carga atrasada (-y): o Windows só procura o vulkan-1.dll na primeira chamada. Sem isso, PC sem Vulkan ou com um
 # Vulkan 1.0 antigo nem abria ("ponto de entrada vkGetPhysicalDeviceFeatures2 não encontrado"); o runtime confere
-# antes (ps2xVulkanLoaderUsable) e desenha pela CPU. O llvm-dlltool não tem -y: com Clang também é o do binutils.
-x86_64-w64-mingw32-dlltool -d "$B/vulkan-1.def" -y "$B/libvulkan-1.a"
+# antes (ps2xVulkanLoaderUsable) e desenha pela CPU. Com Clang, a biblioteca do binutils com -y quebra (o jogo cai no
+# primeiro vkResetCommandBuffer): lá a biblioteca é normal e a carga atrasada vem do lld (--delayload).
+if [[ -n "${LLVM_MINGW:-}" ]]; then
+  "$LLVM_MINGW/bin/x86_64-w64-mingw32-dlltool" -m i386:x86-64 -d "$B/vulkan-1.def" -l "$B/libvulkan-1.a"
+else
+  x86_64-w64-mingw32-dlltool -d "$B/vulkan-1.def" -y "$B/libvulkan-1.a"
+fi
 
 # Reaproveita as fontes que o build do Linux já baixou.
 fontes=()
@@ -37,7 +42,7 @@ done
 # scripts/pgo_windows.sh sumia e o .exe saía sem PGO (~4% mais lento). Guarda a escolha antes.
 pgo=$(sed -n 's/^PS2X_PGO:STRING=//p' "$B/CMakeCache.txt" 2>/dev/null || true)
 cmake -S "$SRC" -B "$B" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" ${pgo:+-DPS2X_PGO=$pgo} \
-  -DCMAKE_CXX_FLAGS="-msse4.1 -O1 -g0" -DCMAKE_EXE_LINKER_FLAGS="-static" \
+  -DCMAKE_CXX_FLAGS="-msse4.1 -O1 -g0" -DCMAKE_EXE_LINKER_FLAGS="$LDFLAGS_WIN" \
   -DPS2X_BUILD_RECOMP=OFF -DPS2X_BUILD_ANALYZER=OFF -DPS2X_BUILD_STUDIO=OFF -DPS2X_BUILD_TEST=OFF \
   -DPS2X_NATIVE_ARCH=OFF -DPS2X_OPTIMIZE_RUNTIME_LIB=ON -DPS2X_SHOW_WINDOWS_CONSOLE=OFF \
   -DPS2X_VULKAN_LIBRARY="$B/libvulkan-1.a" "${fontes[@]}"

@@ -1635,7 +1635,7 @@ index d0fc95d..d180aa9 100644
                      return fmt::format("// NOP operation, no action needed for VU0");
                  case VU0_S2_VRNEXT:
 diff --git a/ps2xRuntime/CMakeLists.txt b/ps2xRuntime/CMakeLists.txt
-index 589d768..12fad63 100644
+index 589d768..c6fbe57 100644
 --- a/ps2xRuntime/CMakeLists.txt
 +++ b/ps2xRuntime/CMakeLists.txt
 @@ -11,7 +11,7 @@ option(PS2X_ENABLE_RUNNER_PCH "Precompile the heavy runtime headers for ps2Entry
@@ -1817,7 +1817,7 @@ index 589d768..12fad63 100644
  target_link_libraries(ps2EntryRunner
      PRIVATE
      ps2_runtime
-@@ -591,6 +702,41 @@ if(PS2X_IS_ANDROID)
+@@ -591,6 +702,58 @@ if(PS2X_IS_ANDROID)
      target_sources(ps2EntryRunner PRIVATE src/lib/ps2_android_runtime.cpp)
  endif()
  
@@ -1831,7 +1831,22 @@ index 589d768..12fad63 100644
 +# MinGW: a libgcov do sistema (a do Arch) é reduzida, só com a contagem de caminhos; o perfil sai sem o perfil de valores e
 +# o de tempo (iguais no gerar e no usar) e o runtime grava os arquivos ele mesmo (pgoWriteAll no ps2_runtime.cpp).
 +set(PS2X_PGO_EXTRA "")
-+if(MINGW)
++if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
++    # Clang (LLVM-MinGW, scripts/build_windows.sh com LLVM_MINGW): perfil de IR, um .profraw por rodada que o
++    # llvm-profdata junta em pgo/default.profdata (scripts/pgo_windows.sh).
++    if(PS2X_PGO STREQUAL "gerar")
++        foreach(pgo_target ps2_runtime ps2_iop)
++            target_compile_options(${pgo_target} PRIVATE -fprofile-generate=${PS2X_PGO_DIR})
++        endforeach()
++        target_link_options(ps2_runtime INTERFACE -fprofile-generate=${PS2X_PGO_DIR})
++        target_compile_definitions(ps2_runtime PRIVATE PS2X_PGO_GEN=1)
++    elseif(PS2X_PGO STREQUAL "usar")
++        foreach(pgo_target ps2_runtime ps2_iop)
++            target_compile_options(${pgo_target} PRIVATE -fprofile-use=${PS2X_PGO_DIR}/default.profdata
++                                   -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -Wno-profile-instr-missing)
++        endforeach()
++    endif()
++elseif(MINGW)
 +    # -fprofile-prefix-path: o perfil fica com nomes relativos à pasta de compilação, e o do pacote do Windows
 +    # (vendor/pgo, gravado aqui) serve em qualquer pasta do PC de quem instala.
 +    # Compilando no próprio Windows, o GCC vê o objeto como D:\...\out\build\ps2xRuntime/CMakeFiles/... (barras
@@ -1843,7 +1858,9 @@ index 589d768..12fad63 100644
 +    endif()
 +    set(PS2X_PGO_EXTRA -fno-profile-values -fno-profile-reorder-functions -fprofile-prefix-path=${pgo_prefix})
 +endif()
-+if(PS2X_PGO STREQUAL "gerar" AND NOT MSVC)
++if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
++    # feito acima
++elseif(PS2X_PGO STREQUAL "gerar" AND NOT MSVC)
 +    foreach(pgo_target ps2_runtime ps2_iop)
 +        target_compile_options(${pgo_target} PRIVATE -fprofile-generate=${PS2X_PGO_DIR} -fprofile-update=prefer-atomic ${PS2X_PGO_EXTRA})
 +    endforeach()
@@ -7217,7 +7234,7 @@ index 8590f14..9b3156f 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..7abcc7c 100644
+index 45cb9d2..b3b8850 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7332,7 +7349,7 @@ index 45cb9d2..7abcc7c 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +421,986 @@ namespace
+@@ -373,10 +421,989 @@ namespace
      }
  }
  
@@ -7352,10 +7369,13 @@ index 45cb9d2..7abcc7c 100644
 +
 +// Graphics menu ("Gráfico"): R3 opens it out of gameplay (menus, pause, map), F1 anywhere. The
 +// options apply at once, except the renderer and its thread (next start), and go to MKSM_INI.
-+#if defined(PS2X_PGO_GEN)
++#if defined(PS2X_PGO_GEN) && defined(__clang__)
++extern "C" int __llvm_profile_write_file(void); // compiler-rt: grava o perfil do PGO (PS2X_PGO_DUMP_AT)
++extern "C" void __llvm_profile_set_filename(const char *);
++#elif defined(PS2X_PGO_GEN)
 +extern "C" void __gcov_dump(void); // libgcov: grava o perfil do PGO (PS2X_PGO_DUMP_AT)
 +#endif
-+#if defined(PS2X_PGO_GEN) && defined(_WIN32)
++#if defined(PS2X_PGO_GEN) && defined(_WIN32) && !defined(__clang__)
 +// MinGW (o do Arch): a libgcov vem reduzida e não grava arquivo. O runtime guarda o gcov_info de cada arquivo no
 +// __gcov_init (chamado ao abrir) e grava cada perfil pelo __gcov_info_to_gcda, a API do GCC para isso, com o fopen do
 +// próprio runtime. PS2X_PGO_OUT=<pasta> grava lá (nome igual), para juntar rodadas com o gcov-tool.
@@ -8321,7 +8341,7 @@ index 45cb9d2..7abcc7c 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1411,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +1414,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -8346,7 +8366,7 @@ index 45cb9d2..7abcc7c 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1427,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +1430,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -8374,7 +8394,7 @@ index 45cb9d2..7abcc7c 100644
          return;
      }
  
-@@ -450,13 +1468,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +1471,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -8411,7 +8431,7 @@ index 45cb9d2..7abcc7c 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +1506,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +1509,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -8447,7 +8467,7 @@ index 45cb9d2..7abcc7c 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +1545,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +1548,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -8456,7 +8476,7 @@ index 45cb9d2..7abcc7c 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +1567,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +1570,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -8467,7 +8487,7 @@ index 45cb9d2..7abcc7c 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +1593,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +1596,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -8477,7 +8497,7 @@ index 45cb9d2..7abcc7c 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +1733,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +1736,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -8573,7 +8593,7 @@ index 45cb9d2..7abcc7c 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +1818,68 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +1821,75 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -8604,7 +8624,14 @@ index 45cb9d2..7abcc7c 100644
 +            std::thread([at = std::atoi(pgoAt)]
 +            {
 +                std::this_thread::sleep_for(std::chrono::seconds(at));
-+#if defined(_WIN32)
++#if defined(__clang__)
++                if (const char *dir = std::getenv("PS2X_PGO_OUT")) // PS2X_PGO_OUT=<pasta>: um .profraw por rodada
++                {
++                    static const std::string file = std::string(dir) + "/mksm.profraw";
++                    __llvm_profile_set_filename(file.c_str());
++                }
++                __llvm_profile_write_file();
++#elif defined(_WIN32)
 +                pgoWriteAll();
 +#else
 +                __gcov_dump();
@@ -8644,7 +8671,7 @@ index 45cb9d2..7abcc7c 100644
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2115,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2125,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -8655,7 +8682,7 @@ index 45cb9d2..7abcc7c 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3357,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +3367,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -8667,7 +8694,7 @@ index 45cb9d2..7abcc7c 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +3508,16 @@ void PS2Runtime::run()
+@@ -2360,13 +3518,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -8684,7 +8711,7 @@ index 45cb9d2..7abcc7c 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +3539,63 @@ void PS2Runtime::run()
+@@ -2388,9 +3549,63 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -8749,7 +8776,7 @@ index 45cb9d2..7abcc7c 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +3606,248 @@ void PS2Runtime::run()
+@@ -2401,25 +3616,248 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9012,7 +9039,7 @@ index 45cb9d2..7abcc7c 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +3858,199 @@ void PS2Runtime::run()
+@@ -2430,21 +3868,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -9221,7 +9248,7 @@ index 45cb9d2..7abcc7c 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4076,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4086,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }
