@@ -46,6 +46,7 @@
 # Menu "Gráfico": R3 nos menus, na pausa (Select) e no mapa, ou F1 a qualquer hora. As opções valem na
 # hora (renderizador e thread ao reiniciar) e ficam gravadas neste mksm.ini. F12: painel de depuração.
 # Dois controles: o segundo joga na porta 2; o teclado só no primeiro jogador.
+# F5 grava um save state (savestate.bin, nesta pasta) e F6 carrega; só vale no mesmo executável. MKSM_SAVESTATE=0 desliga.
 # F11 alterna tela cheia. F9 grava a cena (2 quadros do GS) em gsrec/cena_<data>.gsr; F10 salva a tela em capturas/.
 set -euo pipefail
 raiz="$(cd "$(dirname "$0")/.." && pwd)"

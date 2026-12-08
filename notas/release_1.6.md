@@ -12,6 +12,10 @@
 - **Camera after a statue fight:** the fight camera stayed stuck close to the player after winning. It now goes back to the room's camera.
 - Up to six enemies per statue.
 
+## Save state
+
+- **F5 saves and F6 loads in every build.** Before, it needed `MKSM_SAVESTATE=1` in `mksm.ini`, and a folder built from scratch did not have that line, so save state did nothing. `MKSM_SAVESTATE=0` turns it off. A save state only loads in the same build that made it.
+
 ## Project
 
 - New project logo, made by Lagando, in the README and on the page **[lagando.com.br/shaolinmonks](https://lagando.com.br/shaolinmonks/)**.

@@ -663,8 +663,8 @@ namespace ps2_savestate
     bool enabled()
     {
         static const bool on = [] {
-            const char *v = std::getenv("MKSM_SAVESTATE");
-            return v && v[0] == '1';
+            const char *v = std::getenv("MKSM_SAVESTATE"); // on by default in every build; MKSM_SAVESTATE=0 turns off
+            return !v || v[0] != '0';
         }();
         return on;
     }
