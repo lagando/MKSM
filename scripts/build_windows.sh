@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Compila o jogo para Windows a partir do Linux (MinGW-w64) e monta portatil/MKSM-windows.
 # uso: scripts/build_windows.sh [raiz com PS2Recomp/ e extraido_full/]   (padrão: a raiz deste repositório)
+# Com LLVM_MINGW=<pasta do LLVM-MinGW> compila com Clang em vez do GCC: build em out/build-win-llvm e a pasta
+# portatil/MKSM-windows-clang (a do GCC não muda).
 # Precisa de mingw-w64-gcc, cmake, ninja e glslc. O primeiro build baixa o FFmpeg para Windows (GitHub, o
 # mesmo pacote que o PS2Recomp usa no Windows, 34 MB). O código gerado vai em lotes de 32 arquivos com cabeçalho
 # pré-compilado: ~0,5 GB por job, menos de 1 h com JOBS = número de threads (o padrão).
@@ -8,14 +10,22 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
 RAIZ=$(cd "${1:-$AQUI}" && pwd)
 SRC=$RAIZ/PS2Recomp B=$RAIZ/PS2Recomp/out/build-win OUT=$RAIZ/portatil/MKSM-windows DEPS=$RAIZ/PS2Recomp/out/build/_deps
-command -v x86_64-w64-mingw32-g++ >/dev/null || { echo "Falta o MinGW: sudo pacman -S mingw-w64-gcc" >&2; exit 1; }
+TOOLCHAIN=$AQUI/scripts/mingw-w64.cmake
+if [[ -n "${LLVM_MINGW:-}" ]]; then
+  [[ -x "$LLVM_MINGW/bin/x86_64-w64-mingw32-clang++" ]] || { echo "LLVM_MINGW não tem bin/x86_64-w64-mingw32-clang++" >&2; exit 1; }
+  export LLVM_MINGW
+  B=$SRC/out/build-win-llvm OUT=$RAIZ/portatil/MKSM-windows-clang
+  TOOLCHAIN=$AQUI/scripts/mingw-w64-clang.cmake
+else
+  command -v x86_64-w64-mingw32-g++ >/dev/null || { echo "Falta o MinGW: sudo pacman -S mingw-w64-gcc" >&2; exit 1; }
+fi
 mkdir -p "$B"
 
 # vulkan-1.dll vem com o driver de vídeo; a biblioteca de ligação sai da lista de funções que o runtime chama.
 { echo "LIBRARY vulkan-1.dll"; echo EXPORTS; grep -rhoE '\bvk[A-Z][A-Za-z0-9]+\(' "$SRC/ps2xRuntime/src" | tr -d '(' | sort -u; } > "$B/vulkan-1.def"
 # Carga atrasada (-y): o Windows só procura o vulkan-1.dll na primeira chamada. Sem isso, PC sem Vulkan ou com um
 # Vulkan 1.0 antigo nem abria ("ponto de entrada vkGetPhysicalDeviceFeatures2 não encontrado"); o runtime confere
-# antes (ps2xVulkanLoaderUsable) e desenha pela CPU.
+# antes (ps2xVulkanLoaderUsable) e desenha pela CPU. O llvm-dlltool não tem -y: com Clang também é o do binutils.
 x86_64-w64-mingw32-dlltool -d "$B/vulkan-1.def" -y "$B/libvulkan-1.a"
 
 # Reaproveita as fontes que o build do Linux já baixou.
@@ -26,7 +36,7 @@ done
 # Rodar de outro checkout (um worktree) muda o caminho do toolchain, e o CMake apaga o cache: o PS2X_PGO=usar do
 # scripts/pgo_windows.sh sumia e o .exe saía sem PGO (~4% mais lento). Guarda a escolha antes.
 pgo=$(sed -n 's/^PS2X_PGO:STRING=//p' "$B/CMakeCache.txt" 2>/dev/null || true)
-cmake -S "$SRC" -B "$B" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$AQUI/scripts/mingw-w64.cmake" ${pgo:+-DPS2X_PGO=$pgo} \
+cmake -S "$SRC" -B "$B" -G Ninja -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" ${pgo:+-DPS2X_PGO=$pgo} \
   -DCMAKE_CXX_FLAGS="-msse4.1 -O1 -g0" -DCMAKE_EXE_LINKER_FLAGS="-static" \
   -DPS2X_BUILD_RECOMP=OFF -DPS2X_BUILD_ANALYZER=OFF -DPS2X_BUILD_STUDIO=OFF -DPS2X_BUILD_TEST=OFF \
   -DPS2X_NATIVE_ARCH=OFF -DPS2X_OPTIMIZE_RUNTIME_LIB=ON -DPS2X_SHOW_WINDOWS_CONSOLE=OFF \
