@@ -84,7 +84,7 @@ namespace ps2_perf
     namespace
     {
         // W7 (PLANO_WINDOWS.md): amostrador das threads pesadas para o Windows de verdade (sem WPR nem administrador).
-        // PS2X_AMOSTRAR=<segundo inicial> (1 = desde o começo): ~500 amostras/s por thread (suspende, lê o RIP), cada
+        // PS2X_AMOSTRAR=<segundo inicial> (1 = desde o começo): ~100 amostras/s por thread (suspende, lê o RIP), cada
         // uma pesada pelos ciclos de CPU desde a anterior; a cada 10 s regrava amostras_windows.txt na pasta atual.
         // scripts/amostras_windows.py resolve os endereços pelo nm do .exe.
         struct Sampler
@@ -103,11 +103,12 @@ namespace ps2_perf
             Sleep(startSeconds * 1000u);
             std::unordered_map<uint64_t, uint64_t> hits[5];
             uint64_t totals[5]{}, lastCycles[5]{};
+            HANDLE lastHandle[5]{};
             DWORD lastDump = GetTickCount();
             const DWORD begin = lastDump;
             for (;;)
             {
-                Sleep(2); // ~500 por segundo por thread: suspender custa caro (no Wine, muito)
+                Sleep(10); // ~100 por segundo por thread: suspender custa caro (no Wine, ~30% dos quadros a 500/s)
                 HANDLE handles[5];
                 {
                     std::lock_guard<std::mutex> lock(sampler().mutex);
@@ -126,7 +127,9 @@ namespace ps2_perf
                     uint64_t weight = 1u;
                     if (QueryThreadCycleTime(handles[role], &cycles))
                     {
-                        weight = lastCycles[role] ? (cycles - lastCycles[role]) / 1000u : 0u;
+                        if (handles[role] != lastHandle[role]) // outra thread na vaga: a conta recomeça
+                            lastHandle[role] = handles[role], lastCycles[role] = 0u;
+                        weight = lastCycles[role] && cycles > lastCycles[role] ? (cycles - lastCycles[role]) / 1000u : 0u;
                         lastCycles[role] = cycles;
                     }
                     if (ok && weight)
