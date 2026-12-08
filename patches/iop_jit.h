@@ -35,9 +35,19 @@ namespace ps2x::iop::detail
         // Runs one block at cpu.pc of at most maxInstructions; returns how many ran (0: none).
         uint32_t run(IopCpuState &cpu, uint32_t maxInstructions);
 
+#if defined(_WIN32)
+        // The emitted blocks are System V. A Microsoft-ABI function calling one saves and restores xmm6-15 (20 movaps)
+        // per call, once per block in run (Wine, heavy fight: IopJit::run 3.4 ms per frame against 1.7 on Linux). The
+        // IOP loop (runCpu, System V on Windows) calls find and the block itself; GCC cannot make run System V (it
+        // has exception cleanups, and MinGW rejects .seh_handlerdata in a sysv_abi function).
+        using BlockFn = uint32_t(__attribute__((sysv_abi)) *)(IopCpuState *cpu, uint8_t *ram, uint8_t *owned);
+        BlockFn find(IopCpuState &cpu, uint32_t maxInstructions); // run without the call: null when run returns 0
+        uint8_t *ram() { return m_memory.ramData(); }
+        uint8_t *owned() { return m_memory.ownedData(); }
+#endif
+
     private:
         #if defined(_WIN32)
-        using BlockFn = uint32_t(__attribute__((sysv_abi)) *)(IopCpuState *cpu, uint8_t *ram, uint8_t *owned); // emitted code is System V
 #else
         using BlockFn = uint32_t (*)(IopCpuState *cpu, uint8_t *ram, uint8_t *owned);
 #endif

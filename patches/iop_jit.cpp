@@ -23,6 +23,33 @@ namespace ps2x::iop::detail
         constexpr uint32_t kMaxBlockInstructions = 64u;
         constexpr uint32_t kRamSize = IopMemory::RamSize;
 
+        // memcmp(...) == 0 for a block's words. On Windows, inline: blocks are a few words and the ucrtbase memcmp
+        // call per block run doubled IopJit::run (Wine: +1.3 frames/s in the first fight). glibc's memcmp is faster
+        // than the loop (Linux: -0.1 frames/s with it in 6 of 6 pairs), so Linux keeps it.
+        bool sameWords(const uint32_t *a, const uint8_t *b, size_t count)
+        {
+#if !defined(_WIN32)
+            return std::memcmp(a, b, count * 4u) == 0;
+#else
+            size_t i = 0;
+            for (; i + 2u <= count; i += 2u)
+            {
+                uint64_t x, y;
+                std::memcpy(&x, a + i, 8);
+                std::memcpy(&y, b + i * 4u, 8);
+                if (x != y)
+                    return false;
+            }
+            if (i < count)
+            {
+                uint32_t y;
+                std::memcpy(&y, b + i * 4u, 4);
+                return a[i] == y;
+            }
+            return true;
+#endif
+        }
+
         uint32_t gprOffset(uint32_t reg) { return static_cast<uint32_t>(offsetof(IopCpuState, gpr) + reg * 4u); }
         const uint32_t kHi = offsetof(IopCpuState, hi);
         const uint32_t kLo = offsetof(IopCpuState, lo);
@@ -431,17 +458,27 @@ namespace ps2x::iop::detail
         return block;
     }
 
+#if defined(_WIN32)
     uint32_t IopJit::run(IopCpuState &cpu, uint32_t maxInstructions)
     {
+        const BlockFn fn = find(cpu, maxInstructions);
+        return fn ? fn(&cpu, m_memory.ramData(), m_memory.ownedData()) : 0u;
+    }
+
+    IopJit::BlockFn IopJit::find(IopCpuState &cpu, uint32_t maxInstructions)
+#else
+    uint32_t IopJit::run(IopCpuState &cpu, uint32_t maxInstructions)
+#endif
+    {
         if (!m_enabled || (cpu.pc & 3u) != 0u)
-            return 0;
+            return {};
         const uint32_t phys = cpu.pc & 0x1FFFFFFFu;
         if (phys + 8u > kRamSize)
-            return 0;
+            return {};
         uint8_t *ram = m_memory.ramData();
         auto found = m_blocks.find(phys);
         // Code can be reloaded (modules): a block runs only on the words it was built from.
-        if (found == m_blocks.end() || std::memcmp(found->second.words.data(), ram + phys, found->second.words.size() * 4u) != 0)
+        if (found == m_blocks.end() || !sameWords(found->second.words.data(), ram + phys, found->second.words.size()))
         {
             const size_t arenaBefore = m_arenaUsed;
             Block block = compile(phys);
@@ -451,7 +488,11 @@ namespace ps2x::iop::detail
         }
         const Block &block = found->second;
         if (block.fn == nullptr || block.length > maxInstructions)
-            return 0;
+            return {};
+#if defined(_WIN32)
+        return block.fn;
+#else
         return block.fn(&cpu, ram, m_memory.ownedData());
+#endif
     }
 }

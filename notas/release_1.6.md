@@ -18,7 +18,7 @@
 
 ## Performance
 
-- **Windows:** gameplay at 59–60 frames/s on the test PC (i7-7700HQ + GTX 1050), up from ~51: the profile-guided build now really applies when compiled on Windows, GPU memory is reused instead of allocated every frame, and faster locks. Fights are still behind Linux (~45 against ~55 frames/s in the first fight); the plan is in `PLANO_WINDOWS.md`.
+- **Windows:** gameplay at 59–60 frames/s on the test PC (i7-7700HQ + GTX 1050), up from ~51: the profile-guided build now really applies when compiled on Windows, GPU memory is reused instead of allocated every frame, and faster locks. The IOP processor's recompiler runs faster on Windows (it no longer saves 10 registers on every block, and compares code without a C runtime call): +1.3 frames/s in the first fight under Wine. Fights are still behind Linux (under Wine, ~46 against ~58 frames/s in the first fight, ~28 against ~42 against Sub-Zero); the plan is in `PLANO_WINDOWS.md`.
 - The GS worker thread is now pinned to its own core like the other heavy threads (Linux: the GS ~1 ms lighter per frame; Windows under Wine: +1.7 frames/s in the first fight).
 - `Jogar-medindo.bat` also writes `amostras_windows.txt` (where each thread spends its time); send it along with `medida.txt` if the game stutters.
 

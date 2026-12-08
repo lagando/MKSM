@@ -16,10 +16,11 @@ Pedido do usuário (08/12): "faz um plano para o Windows, anota tudo que já foi
 | Medida | Linux nativo | Windows (Wine, aqui) | Windows de verdade (usuário) |
 |---|---|---|---|
 | Gameplay da sala `0x61` | 60 | — | 59–60 (07/12, depois das correções) |
-| Primeira luta (R5) | ~55 | 44,2 (GCC + PGO) | "caiu durante a luta" (07/12) |
-| Luta com muitos inimigos | 33–43 (N22) | — | ~40 (D2) |
+| Primeira luta (R5, só a luta) | ~58,5 | ~45–46 (GCC + PGO) | "caiu durante a luta" (07/12) |
+| Luta contra o Sub-Zero (save state) | ~42 | ~28 | — |
+| Luta com muitos inimigos (relato do usuário) | — | — | ~40 (D2) |
 
-A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** lá o Windows fica uns 20% atrás do Linux no mesmo PC.
+A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wine, o Windows fica ~20% atrás do Linux na primeira luta e ~33% na luta pesada.
 
 **O que a medida de 08/12 mostrou:** o Wine reproduz os 40–45 quadros/s do Windows de verdade, **com o GCC e com o Clang**. Então o atraso não vem do compilador nem do TLS emulado. Vem de algo que os dois `.exe` têm em comum. Em ordem de suspeita:
 
@@ -92,7 +93,8 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** lá o
 - **Verificar:** `GSHwWorker` por quadro no Windows perto do Linux (hoje 13,3 no Wine contra 11,4 no Linux).
 - **Pronto quando:** a diferença nessa thread for menor que 1 ms por quadro.
 
-### [ ] W6 PGO atualizado a cada versão (era o D3)
+### [ ] W6 PGO atualizado a cada versão (era o D3) — dá para fazer sem o usuário (treino no Wine)
+- **08/12:** perfil refeito com o código atual (81 arquivos, os dois treinos gravaram); `portatil/MKSM-windows` montada com ele. Repetir antes de cada zip.
 - **Fazer:** antes de montar o zip, `scripts/build_windows.sh` + `scripts/pgo_windows.sh` com o código atual. Incluir a primeira luta no treino, se ainda não estiver (o treino hoje tem duas rodadas, de 230 s e 200 s).
 - **Verificar:** `grep -c fprofile PS2Recomp/out/build-win/build.ninja` maior que zero, e a R5 no Wine igual ou melhor que a do perfil antigo.
 - **Pronto quando:** o zip da versão sair com perfil do mesmo código.
@@ -110,11 +112,55 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** lá o
 - **Fazer:** o usuário descompacta o zip da versão numa pasta nova e roda o `Instalar.bat` sem internet (algumas horas).
 - **Pronto quando:** o jogo abrir pela pasta montada e chegar à primeira luta com save state funcionando.
 
-## 5. Para o usuário decidir
+### [ ] W10 Cópias, travas e alocações nos caminhos quentes (vale para os dois sistemas)
+- **Por quê:** a W1 mostrou que o que separa o Windows do Linux são as bibliotecas do sistema, e elas pesam também no Linux (libc ~10,5 ms de CPU por quadro na primeira luta: `memcpy` ~35%, travas `pthread_mutex` ~30%, trava interna do `malloc` disputada entre a GSFrontend e a GSHwWorker ~1,1 ms). Cada chamada dessas custa mais no Windows (`RtlAllocateHeap`, SRW, `memmove` da `ucrtbase`). Cortar a chamada ajuda os dois, sem depender de medir no Windows.
+- **Fazer, um por vez, cada um com A/B no Linux e no Wine:**
+  1. Envios de imagem para o GS num buffer único reaproveitado (antes, um vetor por envio, alocado numa thread e liberado na outra).
+  2. A fila do `GSHwWorker`: a GSFrontend pega a trava uma vez por comando (~1,2 ms por quadro só de trava no Linux). Juntar comandos num lote local e entregar de uma vez, sem mudar a ordem (o `waitIdle` e as leituras entregam o lote antes de esperar).
+  3. A janela copia ~1,4 ms por quadro (`convertPresent` e a subida da imagem): ver se dá para copiar menos.
+  4. GameThread: `memcpy` 0,9 e travas 0,7 ms por quadro (fila da VU1, `job.data.assign`, escrita nos registradores do GS).
+- **Verificar:** R5 alternada, 3 pares, Linux e Wine; testes 462/465. Só fica o que não piora o Linux.
+- **Pronto quando:** as bibliotecas do sistema caírem pelo menos um terço no perfil do Wine.
+- **08/12, o que se mediu (média só da luta, depois do carregamento):**
+
+  | Tentativa | Linux | Wine | Ficou? |
+  |---|---|---|---|
+  | 1. Envios de imagem num buffer único | 58,4 → 58,2 | 45,0 → 43,1 | não |
+  | 2. Fila do `GSHwWorker` em lotes de 256, com entrega quando a GSFrontend fica sem trabalho, em flush/sync/present e no `waitIdle` (luta do Sub-Zero) | 41,5 → 42,4 numa série, igual na outra | 28,2 → 27,7 | não: ganho não confirmado e risco de travar se faltar uma entrega |
+  | 3. Comparação dos blocos da IOP sem o `memcmp` da CRT | 58,65 → 58,55 (6 de 6 pares um pouco abaixo) | 45,0 → 46,3 | **só no Windows** (o Linux continua com o `memcmp` da glibc) |
+  | 4. A IOP chama os blocos do JIT sem trocar de convenção a cada bloco (`runCpu` System V no Windows, `IopJit::find`) | código idêntico | `IopJit` 3,4 → 3,0 ms por quadro na luta pesada | **sim** |
+- **O que sobra no Wine** é quase todo do próprio Wine: relógio (`QueryPerformanceCounter` vira `clock_gettime`), travas SRW e despertares por chamada ao kernel, `memmove` da `ucrtbase`. No Windows de verdade essas funções são outras (o relógio é `rdtsc`, as travas ficam em modo usuário); só a W7 diz quanto pesam lá.
+
+### [x] W11 Medir a luta pesada (save state), não só a primeira luta
+- **Feito (08/12):** o save state do Linux carrega no `.exe` do Windows (mesmo hash da RAM; `MKSM_SAVESTATE_IGNORE_EXE=1`). Luta contra o Sub-Zero (`luta_subzero.bin`): **Linux ~42 quadros/s, Wine ~28**. Em ms de CPU por quadro, o código do jogo de novo quase igual (EE gerado 7,9 contra 8,1); bibliotecas do sistema 17,6 no Linux contra ~36 no Wine. Quem limita no Wine é a GameThread (~29 ms por quadro contra ~20 no Linux): `IopJit` +1,7, `memmove` +1,5, relógio +1,2, chamadas ao kernel +1,1. Achado: a troca de convenção na entrada de cada bloco do JIT (da IOP e da VU1) salva xmm6–15 a cada bloco (W10, item 4; W14).
+- **Fazer:** a mesma medida da W1 com `capturas/savestates/luta_subzero.bin` e `luta_lenta.bin` (`MKSM_SAVESTATE_AUTO=load@15`), no Linux e no Wine. Primeiro, conferir se um save state do Linux carrega no `.exe` do Windows (`MKSM_SAVESTATE_IGNORE_EXE=1`); se não carregar, gravar um no próprio Wine.
+- **Pronto quando:** houver a tabela da W1 também para a luta pesada; ela diz se o que pesa lá é o mesmo da primeira luta.
+
+### [x] W12 Estabilidade automática no Wine (ajuda a W8)
+- **Feito (08/12):** 12 rodadas da R5 no Wine e 8 no Linux com os executáveis finais: todas completas, nenhuma parou de contar quadros, nenhum `missing-target`. A queda no `missing-target` vista numa rodada da tentativa das filas (W3) não se repetiu em nada que ficou.
+- **Fazer:** 20 rodadas da R5 no Wine com o `.exe` atual, contando as que param de contar quadros (W8) e as que caem no `missing-target`; o mesmo número de rodadas no Linux.
+- **Pronto quando:** souber a taxa de cada uma; se alguma passar de 1 em 20, achar a causa antes de soltar a versão.
+
+### [ ] W13 Instalador do Windows no Wine (antecipa a W9)
+- **Fazer:** montar o zip (`scripts/montar_pacote_windows.sh`) e rodar o `instalar_windows.ps1` no Wine numa pasta nova, sem internet, até abrir o jogo (várias horas: recompila tudo).
+- **Pronto quando:** o zip da versão instalar e abrir no Wine; a W9 no Windows de verdade fica só como confirmação.
+
+### [ ] W14 VU1: chamar os blocos do JIT sem trocar de convenção a cada bloco
+- **Por quê:** como na IOP (W10, item 4): `VU1Interpreter::runJitBlock` salva e restaura xmm6–15 a cada bloco no Windows (+1,5 ms por quadro na luta pesada no Wine).
+- **Custo:** o laço que chama os blocos (`VU1Interpreter::run`) está declarado no `ps2_vu1.h`, que o `ps2_runtime.h` inclui: recompila o código gerado nos dois sistemas (horas). Fazer junto com outra mudança que também recompile. No Linux o atributo é vazio (nada muda); o laço não pode ter limpeza de exceção (o MinGW recusa `sysv_abi` com `.seh_handlerdata`).
+- **Verificar:** `objdump` sem `movaps %xmm6..15` no caminho do bloco; luta pesada no Wine, 3 pares.
+
+## 5. Ordem de agora
+
+- **Sem o usuário:** W13 (instalador no Wine, horas) e W14 (com a próxima recompilação longa).
+- **Com o usuário:** W7 (`Jogar-medindo.bat` no Windows), W4 (`PS2X_PRIO=1`), W9.
+
+## 6. Para o usuário decidir
 
 - A W4 e a W7 precisam do Windows de verdade: quando der, copiar a pasta `portatil/MKSM-windows` nova, rodar o `Jogar-medindo.bat` na primeira luta (~5 min) e mandar `medida.txt` e `amostras_windows.txt`; depois o mesmo com `PS2X_PRIO=1` no `mksm.ini`.
 
-## 6. Diário
+## 7. Diário
 
 - **08/12:** plano criado. Clang medido e descartado como padrão; a diferença do Windows aparece também no Wine, com os dois compiladores.
+- **08/12 (tarde):** plano ampliado (W10–W14). W11 feita (luta pesada: Linux ~42, Wine ~28; o código do jogo custa o mesmo). W10: quatro tentativas, ficaram as duas da IOP (Wine +1,3 na primeira luta; o Linux sem mudança). Medida corrigida: a média das últimas 40 medidas pegava o carregamento da luta; só da luta, o Linux faz ~58,5 na primeira luta (não 55).
 - **08/12 (depois):** W1 feita (o código do jogo custa o mesmo; a diferença está nas bibliotecas do sistema); W2 descartada; `GSHwWorker` fixa em núcleo (Wine +1,7 quadros/s, Linux igual com o GS mais leve); W4 no código; amostrador para a W7. Tentativa nas filas (W3) desfeita. Testes 462/465. Próximo: o usuário roda o `Jogar-medindo.bat` no Windows (W7) e testa `PS2X_PRIO=1` (W4).

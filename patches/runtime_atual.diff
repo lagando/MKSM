@@ -681,7 +681,7 @@ index 11b53b6..35bfea4 100644
          void reset() noexcept;
  
 diff --git a/ps2xIOP/src/emulator/iop_emulator.cpp b/ps2xIOP/src/emulator/iop_emulator.cpp
-index e5f63a9..1fafd28 100644
+index e5f63a9..8fd535f 100644
 --- a/ps2xIOP/src/emulator/iop_emulator.cpp
 +++ b/ps2xIOP/src/emulator/iop_emulator.cpp
 @@ -1,6 +1,9 @@
@@ -789,7 +789,7 @@ index e5f63a9..1fafd28 100644
          bool step(CpuState &cpu)
          {
              if (cpu.stopped)
-@@ -368,29 +416,15 @@ namespace ps2x::iop::detail
+@@ -368,35 +416,24 @@ namespace ps2x::iop::detail
                  return false;
              }
              if (physicalAddress(cpu.pc) >= kRamSize)
@@ -825,7 +825,16 @@ index e5f63a9..1fafd28 100644
              schedulePendingDma();
              ++totalInstructions;
              ++totalCycles;
-@@ -404,6 +438,33 @@ namespace ps2x::iop::detail
+             return running;
+         }
+ 
++#if defined(_WIN32)
++        __attribute__((sysv_abi)) // calls the System V JIT blocks directly (iop_jit.h, find)
++#endif
+         uint32_t runCpu(CpuState &cpu, uint32_t instructionBudget)
+         {
+             CpuState *previous = activeCpu;
+@@ -404,6 +441,38 @@ namespace ps2x::iop::detail
              const uint64_t start = totalInstructions;
              while (!cpu.stopped && !cpu.yielded && totalInstructions - start < instructionBudget)
              {
@@ -844,7 +853,12 @@ index e5f63a9..1fafd28 100644
 +                        const uint64_t due = pendingGuestCallbacks.begin()->first;
 +                        limit = due > totalCycles ? std::min(limit, due - totalCycles) : 0u;
 +                    }
++#if defined(_WIN32)
++                    const IopJit::BlockFn fn = limit != 0u ? jit.find(cpu, static_cast<uint32_t>(std::min<uint64_t>(limit, UINT32_MAX))) : nullptr;
++                    const uint32_t ran = fn ? fn(&cpu, jit.ram(), jit.owned()) : 0u;
++#else
 +                    const uint32_t ran = limit != 0u ? jit.run(cpu, static_cast<uint32_t>(std::min<uint64_t>(limit, UINT32_MAX))) : 0u;
++#endif
 +                    if (ran != 0u)
 +                    {
 +                        totalInstructions += ran;
@@ -859,7 +873,7 @@ index e5f63a9..1fafd28 100644
                  if (!step(cpu))
                      break;
                  if (!servicingDmaInterrupts && !pendingDmaInterrupts.empty())
-@@ -480,10 +541,29 @@ namespace ps2x::iop::detail
+@@ -480,10 +549,29 @@ namespace ps2x::iop::detail
              return callFunction(address, a0, a1, a2, a3, gp, instructionBudget);
          }
  
@@ -890,7 +904,7 @@ index e5f63a9..1fafd28 100644
                  return;
  
              servicingDmaInterrupts = true;
-@@ -499,10 +579,16 @@ namespace ps2x::iop::detail
+@@ -499,10 +587,16 @@ namespace ps2x::iop::detail
                  completed.push_back(it->first);
                  it = pendingDmaInterrupts.erase(it);
              }
@@ -907,7 +921,7 @@ index e5f63a9..1fafd28 100644
              }
              catch (...)
              {
-@@ -553,10 +639,22 @@ namespace ps2x::iop::detail
+@@ -553,10 +647,22 @@ namespace ps2x::iop::detail
              servicingGuestCallbacks = false;
          }
  
@@ -931,7 +945,7 @@ index e5f63a9..1fafd28 100644
                  const uint64_t target = totalCycles + cycles;
                  while (totalCycles < target)
                  {
-@@ -577,10 +675,23 @@ namespace ps2x::iop::detail
+@@ -577,10 +683,23 @@ namespace ps2x::iop::detail
                      }
                      const uint64_t before = totalCycles;
                      runCpu(next->cpu, static_cast<uint32_t>(std::min<uint64_t>(kDefaultSlice, target - totalCycles)));
@@ -955,7 +969,7 @@ index e5f63a9..1fafd28 100644
              }
              catch (...)
              {
-@@ -692,10 +803,12 @@ namespace ps2x::iop::detail
+@@ -692,10 +811,12 @@ namespace ps2x::iop::detail
          IopTimrman timrman;
          IopIoman ioman;
          IopCpuCore cpuCore;
@@ -968,7 +982,7 @@ index e5f63a9..1fafd28 100644
          std::multimap<uint64_t, ScheduledGuestCallback> pendingGuestCallbacks;
          uint32_t nextModuleId = 1;
          uint32_t moduleCursor = kModuleLoadBase;
-@@ -712,6 +825,119 @@ namespace ps2x::iop::detail
+@@ -712,6 +833,119 @@ namespace ps2x::iop::detail
          GuestCallback checkKelfPathCallback;
      };
  
@@ -1088,7 +1102,7 @@ index e5f63a9..1fafd28 100644
      IopEmulator::IopEmulator(IopHost &host)
          : m_impl(std::make_unique<Impl>(host))
      {
-@@ -741,11 +967,17 @@ namespace ps2x::iop::detail
+@@ -741,11 +975,17 @@ namespace ps2x::iop::detail
  
      void IopEmulator::runEeCycles(uint64_t eeCycles) noexcept
      {
