@@ -263,7 +263,7 @@ Referências do original em `RAIZ/referencias_original/`: `goro_1_kunglao_luta.w
     - **Atraso:** `PS2X_PERF` mede o tempo do fim de cada campo até a janela mostrá-lo. Com a fila em ordem da N20 item 7, ele ficava em 20–29 ms e às vezes travava em ~54 ms (dois quadros sempre esperando: os relógios do jogo e da janela se afastaram um campo). Agora a janela pula uma vez quando há dois esperando por meio segundo seguido: menus 4–18 ms, gameplay 20–25 ms, sem os 54 ms, com 59–60 de 60 imagens. O resto do caminho (controle lido uma vez por quadro da janela, ~8 ms em média; o jogo lê no começo do quadro e desenha nele) é do próprio jogo e do raylib.
     - **Quadro cheio (T21): abandonado.** Com o renderizador novo em 2x, juntar os dois campos acrescentaria pouco detalhe e um quadro de atraso.
 - [ ] N20 60 quadros/s fixos e ritmo regular (pedido do usuário em 15/11: "70 fps ou no mínimo 60, pra ficar fluido") — plano na seção 7
-- [ ] N22 60 quadros/s, fase 2 (pedido do usuário em 17/11): engasgo no Windows (medida, threads fixas, vsync) e os vales que sobraram (PGO, JIT da VU1, IOP em thread) — plano na seção 7
+- [ ] N22 60 quadros/s, fase 2 (pedido do usuário em 17/11): engasgo no Windows (medida, threads fixas, vsync) e os vales que sobraram (PGO, JIT da VU1, IOP em thread) — plano na seção 7; a parte do Windows passou para o `PLANO_WINDOWS.md` (08/12)
 - [x] N21 Opção "Gráfico" para PC fraco (pedido do usuário em 15/11) — feito: menu do runtime por cima do jogo (R3 fora da gameplay, F1 a qualquer hora), escolha do usuário; detalhes na seção 7
 
 ---
