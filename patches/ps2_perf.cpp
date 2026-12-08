@@ -46,6 +46,13 @@ namespace ps2_perf
                                          .count());
     }
 
+#if defined(_WIN32)
+    namespace
+    {
+        void reportThreadTimes(double seconds); // abaixo, com o amostrador
+    }
+#endif
+
     void startReporter()
     {
         static bool started = false;
@@ -76,6 +83,9 @@ namespace ps2_perf
                              c.eeWaitingVu1Ns.exchange(0) * perFrame, c.eeWaitingFrontNs.exchange(0) * perFrame,
                              c.vu1WaitingFrontNs.exchange(0) * perFrame, c.vu1BusyNs.exchange(0) * perFrame,
                              c.gsDecodeNs.exchange(0) * perFrame, c.hwWorkerBusyNs.exchange(0) * perFrame);
+#if defined(_WIN32)
+                reportThreadTimes(seconds);
+#endif
             } })
             .detach();
     }
@@ -87,6 +97,8 @@ namespace ps2_perf
         // PS2X_AMOSTRAR=<segundo inicial> (1 = desde o começo): ~100 amostras/s por thread (suspende, lê o RIP), cada
         // uma pesada pelos ciclos de CPU desde a anterior; a cada 10 s regrava amostras_windows.txt na pasta atual.
         // scripts/amostras_windows.py resolve os endereços pelo nm do .exe.
+        const char *const kThreadNames[5] = {"GameThread", "VU1Thread", "GSCpuWorker", "GSFrontend", "GSHwWorker"};
+
         struct Sampler
         {
             std::mutex mutex;
@@ -141,7 +153,7 @@ namespace ps2_perf
                 FILE *out = std::fopen("amostras_windows.txt", "w");
                 if (!out)
                     continue;
-                static const char *const names[5] = {"GameThread", "VU1Thread", "GSCpuWorker", "GSFrontend", "GSHwWorker"};
+                const char *const *names = kThreadNames;
                 std::fprintf(out, "# amostras_windows segundos %.1f\n", (lastDump - begin) / 1000.0);
                 for (unsigned role = 0; role < 5u; ++role)
                 {
@@ -163,19 +175,50 @@ namespace ps2_perf
             }
         }
 
-        // Windows: PS2X_AMOSTRAR põe esta thread no amostrador (chamada por pinHeavyThread).
+        // PS2X_PERF no Windows: quanto da janela de 2 s cada thread pesada passou de fato na CPU, e quanto disso no
+        // kernel. Separa "roda devagar" (CPU alta, clock baixo ou núcleo disputado), "o Windows tira a thread da CPU"
+        // (ocupada no [perf] quadro, mas CPU baixa) e "presa em chamadas ao sistema" (kernel alto).
+        void reportThreadTimes(double seconds)
+        {
+            static uint64_t lastTotal[5]{}, lastKernel[5]{};
+            static HANDLE lastHandle[5]{};
+            HANDLE handles[5];
+            {
+                std::lock_guard<std::mutex> lock(sampler().mutex);
+                std::copy(std::begin(sampler().threads), std::end(sampler().threads), handles);
+            }
+            char line[512];
+            int used = std::snprintf(line, sizeof(line), "[perf] threads (%% de CPU em %.0f s: total/kernel):", seconds);
+            const auto ticks = [](const FILETIME &t) { return (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime; };
+            for (unsigned role = 0; role < 5u; ++role)
+            {
+                FILETIME created, exited, kernel, user;
+                if (!handles[role] || !GetThreadTimes(handles[role], &created, &exited, &kernel, &user))
+                    continue;
+                const uint64_t k = ticks(kernel), total = k + ticks(user); // em 100 ns
+                if (handles[role] == lastHandle[role] && used > 0 && used < static_cast<int>(sizeof(line)))
+                    used += std::snprintf(line + used, sizeof(line) - used, " %s %.0f/%.0f", kThreadNames[role],
+                                          (total - lastTotal[role]) / (seconds * 1e5), (k - lastKernel[role]) / (seconds * 1e5));
+                lastHandle[role] = handles[role], lastTotal[role] = total, lastKernel[role] = k;
+            }
+            std::fprintf(stderr, "%s\n", line);
+        }
+
+        // Windows: põe esta thread na lista (PS2X_PERF: tempos de CPU; PS2X_AMOSTRAR: amostrador). Chamada por pinHeavyThread.
         void sampleThread(HeavyThread role)
         {
             const char *setting = std::getenv("PS2X_AMOSTRAR");
+            const bool sampling = setting && std::atoi(setting) > 0;
             const unsigned index = static_cast<unsigned>(role);
-            if (!setting || std::atoi(setting) <= 0 || index >= 5u)
+            if ((!sampling && !enabled()) || index >= 5u)
                 return;
             HANDLE self = nullptr;
             if (!DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &self,
                                  THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, 0))
                 return;
             static std::once_flag started;
-            std::call_once(started, [setting] { std::thread(samplerLoop, static_cast<unsigned>(std::atoi(setting))).detach(); });
+            if (sampling)
+                std::call_once(started, [setting] { std::thread(samplerLoop, static_cast<unsigned>(std::atoi(setting))).detach(); });
             std::lock_guard<std::mutex> lock(sampler().mutex);
             if (sampler().threads[index])
                 CloseHandle(sampler().threads[index]);
