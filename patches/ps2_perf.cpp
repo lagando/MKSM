@@ -272,11 +272,18 @@ namespace ps2_perf
         static const bool raisePriority = []
         {
 #if defined(PROCESS_POWER_THROTTLING_CURRENT_VERSION) && defined(PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION)
-            PROCESS_POWER_THROTTLING_STATE state{};
-            state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
-            state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
-            state.StateMask = 0; // os dois desligados
-            SetProcessInformation(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state));
+            // Pela tabela do kernel32, não pela declaração: o WinLibs do instalador compila para o Windows 7
+            // (_WIN32_WINNT 0x0601, sem SetProcessInformation no cabeçalho), e o Windows 7 não tem a função.
+            using SetInformation = BOOL(WINAPI *)(HANDLE, PROCESS_INFORMATION_CLASS, LPVOID, DWORD);
+            if (const auto set = reinterpret_cast<SetInformation>(reinterpret_cast<void *>(
+                    GetProcAddress(GetModuleHandleW(L"kernel32.dll"), "SetProcessInformation"))))
+            {
+                PROCESS_POWER_THROTTLING_STATE state{};
+                state.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+                state.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+                state.StateMask = 0; // os dois desligados
+                set(GetCurrentProcess(), ProcessPowerThrottling, &state, sizeof(state));
+            }
 #endif
             const char *setting = std::getenv("PS2X_PRIO");
             return setting && setting[0] == '1';
