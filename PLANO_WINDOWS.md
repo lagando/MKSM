@@ -95,6 +95,7 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 
 ### [ ] W6 PGO atualizado a cada versão (era o D3) — dá para fazer sem o usuário (treino no Wine)
 - **08/12:** perfil refeito com o código atual (81 arquivos, os dois treinos gravaram); `portatil/MKSM-windows` montada com ele. Repetir antes de cada zip.
+- **09/12:** refeito depois dos buffers reaproveitados (81 arquivos). Contra o perfil anterior no mesmo código, 3 pares no Wine: primeira luta 57,3 → 57,1, Sub-Zero 35,6 → 36,2 (ruído). O treino 1 já é a rotina da primeira luta.
 - **Fazer:** antes de montar o zip, `scripts/build_windows.sh` + `scripts/pgo_windows.sh` com o código atual. Incluir a primeira luta no treino, se ainda não estiver (o treino hoje tem duas rodadas, de 230 s e 200 s).
 - **Verificar:** `grep -c fprofile PS2Recomp/out/build-win/build.ninja` maior que zero, e a R5 no Wine igual ou melhor que a do perfil antigo.
 - **Pronto quando:** o zip da versão sair com perfil do mesmo código.
