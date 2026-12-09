@@ -117,6 +117,8 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 
 - **09/12, depois da medida da tarde:** o "`compileJitBlock` 5%" são as funções auxiliares chamadas pelo código do JIT (sem símbolo próprio no `.exe`; a luta não compila nada). O `memset` que sobrava na GSFrontend é o `GSPrimitiveBatch batch{}` de cada primitiva; no Windows ele agora sai em linha (`-mmemset-strategy`, só no `gs_frontend.cpp` do MinGW). Wine igual (35,7 / 57,0 contra 35,6 / 57,0): falta a medida no Windows de verdade. As cópias que sobram na VU1 (`gsAsyncSubmit`, pacotes para o anel do GS) e na janela (4,5 MB por quadro, duas vezes) são trabalho de verdade.
 
+- **09/12, noite, Windows com o zeramento em linha:** atual 57,7 / 38,1 (`PIN` 58,0 / 37,3; `PRIO` 58,0 / 37,7): igual à medida anterior (58,5 / 38,3), ruído. O `memset` saiu das amostras (o custo foi para dentro do `vertexKick`), sem mudar os quadros/s. Fica (não pesa em nada e o Linux não muda). Arquivos em `kit_windows/medidas_windows_0912b`. Conclusão do dia: Windows 58 / 38, Linux 59 / 47; o que separa o Sub-Zero é a VU1, a mesma dos dois sistemas.
+
 ### [ ] W8 Travada de 1 em 11 (vigiar)
 - **Fazer:** se o jogo parar de contar quadros de novo (janela viva, jogo parado), deixar parado e amostrar as threads (amostrador de 07/12) antes de mexer nas esperas (`FastCondVar`, giro da VU1). Até lá, nada a fazer.
 - **Pronto quando:** 20 rodadas seguidas sem parar, ou a causa achada e corrigida.
