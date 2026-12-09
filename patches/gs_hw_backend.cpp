@@ -981,6 +981,7 @@ struct GSHwBackend::Renderer
     int published = -1, reading = -1;
     int backlogTicks = 0; // window frames in a row with two finished copies waiting (takeNewest)
     uint64_t publishedSeq = 0;
+    std::vector<uint32_t> clutBlocksScratch; // loadClut's (not reentrant): a vector per CLUT load was ~100 k allocations/s
     GSPresentationRequest presentGeom{}; // the window's last request (display geometry)
     bool hasPresentGeom = false, presentFailed = false;
     std::atomic<int64_t> lastFieldCaptureMs{0};
@@ -2277,7 +2278,8 @@ void GSHwBackend::Renderer::loadClut(const GSTex0Reg &tex0, const GSTexClutReg &
     uint32_t c0 = 0, c1 = 0;
     blockRange(tex0.cbp, std::max<uint32_t>(texclut.cbw, 1u), tex0.cpsm, 256u, 64u, c0, c1);
     syncIfPending(c0, c1);
-    std::vector<uint32_t> clutBlocks;
+    std::vector<uint32_t> &clutBlocks = clutBlocksScratch;
+    clutBlocks.clear();
     {
         // The exact CLUT blocks; surfaces that hold them give up just those blocks.
         const uint32_t cw = tex0.csm == 0u ? (fourBit ? 8u : 16u) : 256u, ch = tex0.csm == 0u ? (fourBit ? 2u : 16u) : 1u;
@@ -3265,6 +3267,15 @@ bool GSHwBackend::Renderer::copyDone(const PresentCopy &copy) const
     return __atomic_load_n(&s.serial, __ATOMIC_ACQUIRE) != copy.serial || vkGetFenceStatus(device, s.fence) == VK_SUCCESS;
 }
 
+namespace
+{
+std::vector<uint8_t> &presentationSpare()
+{
+    thread_local std::vector<uint8_t> spare; // the window thread's: Present and the latch run there
+    return spare;
+}
+}
+
 // Window side: the next finished copy, or the last one shown while the GPU is still on it.
 // One copy per window frame, oldest first: the window and the game tick on separate 60 Hz clocks,
 // and taking only the newest showed a field twice and dropped the next one 2-5 times a second
@@ -3273,6 +3284,9 @@ bool GSHwBackend::Renderer::copyDone(const PresentCopy &copy) const
 // 20-29) also jump once.
 bool GSHwBackend::Renderer::takeNewest(PresentationFrame &out)
 {
+    // The copy handed to the window goes into the buffer the window gave back (gsRecyclePresentationPixels):
+    // a fresh 4.5 MB vector per window frame was a VirtualAlloc/VirtualFree pair and fresh pages on Windows.
+    std::vector<uint8_t> &spare = presentationSpare();
     int index = -1;
     {
         std::lock_guard<std::mutex> lock(presentMutex);
@@ -3304,7 +3318,11 @@ bool GSHwBackend::Renderer::takeNewest(PresentationFrame &out)
     }
     if (shownSeq == 0u)
         return false;
-    out = shown;
+    std::vector<uint8_t> pixels = std::move(shown.pixels);
+    out = shown; // everything but the pixels
+    shown.pixels = std::move(pixels);
+    out.pixels = std::move(spare);
+    out.pixels.assign(shown.pixels.begin(), shown.pixels.end());
     return true;
 }
 
@@ -4234,3 +4252,14 @@ void GSHwBackend::report() const
 }
 
 #undef HW
+
+// The window's previous picture buffer, back from GS::latchHostPresentationFrame (same thread).
+void gsRecyclePresentationPixels(std::vector<uint8_t> &&pixels)
+{
+#if defined(PS2X_HAVE_VULKAN)
+    if (pixels.capacity() > presentationSpare().capacity())
+        presentationSpare() = std::move(pixels);
+#else
+    (void)pixels;
+#endif
+}
