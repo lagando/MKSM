@@ -272,13 +272,15 @@ namespace ps2_perf
         pthread_setaffinity_np(pthread_self(), sizeof(set), &set);
 #elif defined(_WIN32)
         sampleThread(role);
-        // Mesma regra do Linux: um processador lógico por núcleo físico (o menor bit da máscara do núcleo), só com 4+
-        // núcleos. Em processador híbrido, os núcleos de desempenho (EfficiencyClass maior) vêm primeiro.
+        // Desligado por padrão no Windows (PS2X_PIN=1 liga): medido num Windows de verdade (08/12, i7-7700HQ, rotina
+        // R5), fixar as threads derrubava a primeira luta de 54,8 para 26,9 quadros/s (Sub-Zero 32,6 -> 28,5); no Wine e
+        // no Linux ajuda. Ligado, a mesma regra do Linux: um processador lógico por núcleo físico (o menor bit da máscara
+        // do núcleo), só com 4+ núcleos; em processador híbrido, os núcleos de desempenho (EfficiencyClass maior) primeiro.
         static const std::vector<DWORD_PTR> cores = []
         {
             std::vector<DWORD_PTR> firstMasks;
             const char *setting = std::getenv("PS2X_PIN");
-            if (setting && setting[0] == '0')
+            if (!setting || setting[0] != '1')
                 return firstMasks;
             DWORD length = 0;
             GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &length);
