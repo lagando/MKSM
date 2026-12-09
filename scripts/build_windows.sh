@@ -100,14 +100,17 @@ EOF
 crlf > "$OUT/Medir-automatico.bat" <<'EOF'
 @echo off
 rem Medida automatica: abre o jogo sozinho e mede (PLANO_WINDOWS.md W7). Nao mexa no teclado nem no controle.
-rem Rodadas: primeira luta pela rotina de botoes (~2 min) e, se existir savestate_luta_subzero.bin nesta pasta, a luta
-rem do Sub-Zero (~1,5 min). Se existir bin\MKSM_comparar.exe, mede ele tambem. Tudo vai para medidas\ (com as DLLs do
-rem Windows em medidas\dlls); o seu mksm.ini e o seu savestate.bin nao sao tocados.
+rem Cada versao: primeira luta pela rotina de botoes (~2 min) e, se existir savestate_luta_subzero.bin nesta pasta, a
+rem luta do Sub-Zero (~1,5 min). Versoes (~11 min): atual; prioridade (threads pesadas acima do normal, PS2X_PRIO=1);
+rem fixar (threads presas em nucleos, PS2X_PIN=1); e bin\MKSM_comparar.exe, se existir. Tudo vai para medidas\
+rem (DLLs do Windows em medidas\dlls, plano de energia, CPU e placa em medidas\sistema.txt); o seu mksm.ini e o seu
+rem savestate.bin nao sao tocados.
 setlocal
 set "D=%~dp0"
 set "M=%D%medidas"
 if not exist "%M%\dlls" mkdir "%M%\dlls"
 for %%f in (ntdll.dll ucrtbase.dll kernelbase.dll kernel32.dll win32u.dll) do copy /y "%SystemRoot%\System32\%%f" "%M%\dlls\" >nul
+powershell -NoProfile -Command "powercfg /getactivescheme; Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed; Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion; Get-CimInstance Win32_Battery | Format-List BatteryStatus,EstimatedChargeRemaining; Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version" > "%M%\sistema.txt" 2>&1
 if exist "%D%mksm.ini" copy /y "%D%mksm.ini" "%M%\mksm.ini" >nul
 if exist "%M%\savestate.bin" del "%M%\savestate.bin"
 if exist "%D%savestate_luta_subzero.bin" copy /y "%D%savestate_luta_subzero.bin" "%M%\savestate.bin" >nul
@@ -119,6 +122,8 @@ set "MKSM_SKIP_INTRO=1"
 set "MKSM_SAVESTATE_IGNORE_EXE=1"
 cd /d "%D%jogo"
 call :versao MKSM.exe atual
+call :versao MKSM.exe prioridade "PS2X_PRIO=1"
+call :versao MKSM.exe fixar "PS2X_PIN=1"
 if exist "%D%bin\MKSM_comparar.exe" call :versao MKSM_comparar.exe comparar
 echo Pronto. Os resultados estao em medidas\.
 pause
@@ -126,6 +131,7 @@ exit /b 0
 
 :versao
 setlocal
+if not "%~3"=="" set "%~3"
 echo [%2] primeira luta automatica (~2 min). Nao mexa em nada.
 set "MKSM_AUTO_PAD=xs"
 set "MKSM_AUTO_PAD_UNTIL=40"

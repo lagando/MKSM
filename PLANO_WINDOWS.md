@@ -168,6 +168,7 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 ## 7. Diário
 
 - **08/12:** plano criado. Clang medido e descartado como padrão; a diferença do Windows aparece também no Wine, com os dois compiladores.
+- **08/12 (noite, fim, 3):** o `Medir-automatico.bat` mede também `PS2X_PRIO=1` (W4, nunca medida no Windows) e `PS2X_PIN=1` (confirmar a fixação), grava `sistema.txt`; o `[perf]` traz o clock estimado da CPU a cada 2 s, e o `medidas_windows.py` mostra os dois.
 - **08/12 (noite, fim, 2):** `Medir-automatico.bat` permanente (gerado pelo `build_windows.sh`, no zip; mede em `medidas\` sem tocar no ini e no save de quem joga) e `scripts/medidas_windows.py` para ler o resultado. Linux conferido depois da mudança da fixação: 59,2 / 58,9 / 58,9 na primeira luta (as threads continuam fixas nos núcleos 0–3).
 - **08/12 (noite, fim):** o `Medir-automatico.bat` no Windows achou a causa: a fixação das threads em núcleos (primeira luta 26,9 -> 54,8 sem ela). Desligada por padrão no Windows.
 - **08/12 (noite, depois):** duas jogadas do usuário no Windows: ainda injogável (~33 e ~28 quadros/s; W7). Amostrador mais leve, tempo de CPU por thread no `[perf]`, `Medir-automatico.bat` com três versões. W13 feita (achou e corrigiu um bug do instalador).

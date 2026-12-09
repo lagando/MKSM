@@ -17,7 +17,13 @@ def numeros(chave, texto):
     return [float(x) for x in re.findall(chave + r' ([\d.]+)', texto)]
 
 
-print('== Quadros/s e custo por quadro (ms)')
+sistema = os.path.join(pasta, 'sistema.txt')
+if os.path.exists(sistema):
+    print('== Sistema')
+    for l in open(sistema, errors='ignore', encoding='utf-8-sig'):
+        if l.strip():
+            print('   ' + l.rstrip())
+print('== Quadros/s, custo por quadro (ms), CPU por thread e clock estimado')
 for f in sorted(glob.glob(os.path.join(pasta, 'medida_*_*.txt'))):
     t = open(f, errors='ignore').read()
     v = [float(x) for x in re.findall(r'jogo ([\d.]+) quadros', t)]
@@ -29,6 +35,7 @@ for f in sorted(glob.glob(os.path.join(pasta, 'medida_*_*.txt'))):
     w = v[a:b]
     quadro = [l for l in t.splitlines() if '[perf] quadro' in l][a:b]
     th = [l for l in t.splitlines() if '[perf] threads' in l][a:b]
+    clock = [float(x) for x in re.findall(r'relógio da CPU \(estimado\): ([\d.]+) MHz', t)][a:b]
 
     def media(k, ls):
         x = [float(m.group(1)) for l in ls for m in [re.search(k + r' ([\d.]+)', l)] if m]
@@ -38,6 +45,7 @@ for f in sorted(glob.glob(os.path.join(pasta, 'medida_*_*.txt'))):
     print(f"{os.path.basename(f):26s} {sum(w) / len(w) if w else 0:5.1f} quadros/s | VU1 {media('VU1 ocupada', quadro):5.1f}"
           f" GS {media('decodificando', quadro):5.1f} GSHw {media('GSHwWorker', quadro):5.1f}"
           f" EE esperando VU1 {media('esperando VU1', quadro):4.1f} | CPU {cpu}"
+          f"{f' | clock {sum(clock) / len(clock):.0f} MHz (mín {min(clock):.0f})' if clock else ''}"
           f"{'' if 'Save state carregado' in t or f.endswith('_r5.txt') else '  (SAVE NÃO CARREGOU)'}")
 
 # Símbolos: o .exe pelo nm, as DLLs pelas exportações.

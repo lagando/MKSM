@@ -1,5 +1,6 @@
 #include "runtime/ps2_perf.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -53,6 +54,31 @@ namespace ps2_perf
     }
 #endif
 
+    namespace
+    {
+        // Clock que a CPU está dando agora, estimado por um laço de somas dependentes (~1 por ciclo nos x86-64 de hoje):
+        // o melhor de 3 tentativas de ~0,6 ms, para uma troca de thread no meio não contar. Mostra turbo e
+        // estrangulamento (energia, calor) ao longo da partida, no Linux e no Windows (PLANO_WINDOWS.md W7).
+        double estimateCpuMHz()
+        {
+            constexpr uint64_t kIterations = 2000000u;
+            double best = 1e30;
+            for (int attempt = 0; attempt < 3; ++attempt)
+            {
+                uint64_t x = 0;
+                const auto start = std::chrono::steady_clock::now();
+                for (uint64_t i = 0; i < kIterations; ++i)
+                {
+                    x += i;
+                    __asm__ volatile("" : "+r"(x)); // a soma fica, uma por volta
+                }
+                const double ns = std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count();
+                best = std::min(best, ns);
+            }
+            return kIterations / best * 1000.0;
+        }
+    }
+
     void startReporter()
     {
         static bool started = false;
@@ -86,6 +112,7 @@ namespace ps2_perf
 #if defined(_WIN32)
                 reportThreadTimes(seconds);
 #endif
+                std::fprintf(stderr, "[perf] relógio da CPU (estimado): %.0f MHz\n", estimateCpuMHz());
             } })
             .detach();
     }
