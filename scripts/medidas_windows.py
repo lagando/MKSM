@@ -56,7 +56,7 @@ for l in subprocess.run(['x86_64-w64-mingw32-objdump', '-p', exe], capture_outpu
         break
 sim = sorted((int(f[0], 16), f[2]) for l in subprocess.run(['x86_64-w64-mingw32-nm', '-C', exe], capture_output=True,
                                                             text=True).stdout.splitlines()
-             for f in [l.split(' ', 2)] if len(f) == 3 and f[0] and f[1] in 'tTwW')
+             for f in [l.split(' ', 2)] if len(f) == 3 and f[0] and f[1] in 'tTwW' and not f[2].startswith('.'))  # rótulos de seção (.text.hot) empatam com funções
 end_exe = [a for a, _ in sim]
 dlls = {}
 try:

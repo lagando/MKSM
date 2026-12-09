@@ -71,6 +71,9 @@ void FastCondVar::wait(std::unique_lock<FastMutex> &lock)
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <immintrin.h>
+#include <new>
+#include <type_traits>
 #include <map>
 #include <unordered_map>
 #include <vector>
@@ -3407,8 +3410,24 @@ struct GSHwBackend::Async
     {
         Kind kind;
         uint32_t index; // into the matching side list
-        GSPrimitiveBatch batch;
+        // Raw bytes, not zeroed per command: a value-initialized batch was a 312-byte memset right before the 312-byte
+        // copy, on every primitive (rep stosb + rep movsb in the Windows ucrtbase: ~10% of the GS frontend in a heavy
+        // fight). Copied byte for byte, padding too: draw() compares states with memcmp.
+        alignas(16) unsigned char batch[sizeof(GSPrimitiveBatch)];
+        Command() {}
+        Command(Kind k, uint32_t i) : kind(k), index(i) {}
+        const GSPrimitiveBatch &primitive() const { return *std::launder(reinterpret_cast<const GSPrimitiveBatch *>(batch)); }
+        void setPrimitive(const GSPrimitiveBatch &b) // 16 bytes at a time, no library call (its size is fixed)
+        {
+            constexpr size_t kFull = sizeof(GSPrimitiveBatch) / 16u * 16u;
+            const unsigned char *from = reinterpret_cast<const unsigned char *>(&b);
+            for (size_t i = 0; i < kFull; i += 16u)
+                _mm_storeu_si128(reinterpret_cast<__m128i *>(batch + i), _mm_loadu_si128(reinterpret_cast<const __m128i *>(from + i)));
+            if constexpr (kFull < sizeof(GSPrimitiveBatch))
+                std::memcpy(batch + kFull, from + kFull, sizeof(GSPrimitiveBatch) - kFull);
+        }
     };
+    static_assert(std::is_trivially_copyable_v<GSPrimitiveBatch>, "Command copies it as bytes");
     struct Work
     {
         std::vector<Command> commands;
@@ -3476,7 +3495,7 @@ void GSHwBackend::workerLoop()
             for (const Async::Command &c : work.commands)
                 switch (c.kind)
                 {
-                case Async::KSubmit: submitNow(c.batch); break;
+                case Async::KSubmit: submitNow(c.primitive()); break;
                 case Async::KLoadClut: loadClutNow(work.cluts[c.index].first, work.cluts[c.index].second); break;
                 case Async::KTransfer: beginTransferNow(work.transfers[c.index]); break;
                 case Async::KUpload:
@@ -3513,10 +3532,9 @@ void GSHwBackend::Submit(const GSPrimitiveBatch &batch)
 {
     if (m_async)
         return enqueue([&](Async::Work &w) {
-            w.commands.push_back({Async::KSubmit, 0u, {}});
             // Byte for byte, padding too: draw() compares states with memcmp, and a member-wise
             // copy left garbage there (shortcut misses, run-to-run differences in what was drawn).
-            std::memcpy(&w.commands.back().batch, &batch, sizeof(batch));
+            w.commands.emplace_back(Async::KSubmit, 0u).setPrimitive(batch);
         });
     submitNow(batch);
 }
@@ -3525,7 +3543,7 @@ void GSHwBackend::LoadClut(const GSTex0Reg &tex0, const GSTexClutReg &texclut)
 {
     if (m_async)
         return enqueue([&](Async::Work &w) {
-            w.commands.push_back({Async::KLoadClut, static_cast<uint32_t>(w.cluts.size()), {}});
+            w.commands.emplace_back(Async::KLoadClut, static_cast<uint32_t>(w.cluts.size()));
             w.cluts.emplace_back(tex0, texclut);
         });
     loadClutNow(tex0, texclut);
@@ -3535,7 +3553,7 @@ void GSHwBackend::BeginTransfer(const GSTransferCommand &command)
 {
     if (m_async)
         return enqueue([&](Async::Work &w) {
-            w.commands.push_back({Async::KTransfer, static_cast<uint32_t>(w.transfers.size()), {}});
+            w.commands.emplace_back(Async::KTransfer, static_cast<uint32_t>(w.transfers.size()));
             w.transfers.push_back(command);
         });
     beginTransferNow(command);
@@ -3545,7 +3563,7 @@ void GSHwBackend::UploadImage(const uint8_t *data, uint32_t sizeBytes)
 {
     if (m_async)
         return enqueue([&](Async::Work &w) {
-            w.commands.push_back({Async::KUpload, static_cast<uint32_t>(w.uploads.size()), {}});
+            w.commands.emplace_back(Async::KUpload, static_cast<uint32_t>(w.uploads.size()));
             w.uploads.emplace_back(data, data + sizeBytes);
         });
     uploadImageNow(data, sizeBytes);
@@ -3565,14 +3583,14 @@ void GSHwBackend::Flush()
     if (onPresentThread())
         return; // the window's latch: Present takes copies without the renderer lock or the queue
     if (m_async)
-        return enqueue([&](Async::Work &w) { w.commands.push_back({Async::KFlush, 0u, {}}); });
+        return enqueue([&](Async::Work &w) { w.commands.emplace_back(Async::KFlush, 0u); });
     flushNow();
 }
 
 void GSHwBackend::TextureFlush()
 {
     if (m_async)
-        return enqueue([&](Async::Work &w) { w.commands.push_back({Async::KTextureFlush, 0u, {}}); });
+        return enqueue([&](Async::Work &w) { w.commands.emplace_back(Async::KTextureFlush, 0u); });
     m_inner.TextureFlush();
 }
 
@@ -3583,7 +3601,7 @@ void GSHwBackend::Sync(GSSyncReason reason)
     // FINISH only flushes: nothing reads state back.
     if (m_async && (reason == GSSyncReason::Finish || reason == GSSyncReason::Presentation))
         return enqueue([&](Async::Work &w) {
-            w.commands.push_back({Async::KSync, static_cast<uint32_t>(w.syncs.size()), {}});
+            w.commands.emplace_back(Async::KSync, static_cast<uint32_t>(w.syncs.size()));
             w.syncs.push_back(reason);
         });
     waitIdle();
@@ -3954,7 +3972,7 @@ PresentationFrame GSHwBackend::Present(const GSPresentationRequest &request)
                             steadyMs() - r.lastFieldCaptureMs.load(std::memory_order_relaxed) < 250;
         if (!fields && m_async)
             enqueue([&](Async::Work &w) {
-                w.commands.push_back({Async::KPresent, static_cast<uint32_t>(w.presents.size()), {}});
+                w.commands.emplace_back(Async::KPresent, static_cast<uint32_t>(w.presents.size()));
                 w.presents.push_back(request);
             });
         else if (!fields)
