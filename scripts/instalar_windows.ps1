@@ -82,8 +82,14 @@ foreach ($item in Get-ChildItem extraido_full) {
 }
 
 Passo 'Limpando (apaga o kit e o que foi intermediário; o jogo fica em portatil\MKSM-windows)'
+# O jogo já está pronto: um erro aqui só deixa sobras. Remove-Item -Recurse às vezes falha com "o diretório não está
+# vazio" (antivírus ou indexador segurando um arquivo por um instante; visto também no Wine): tenta de novo e usa o rd.
 foreach ($p in 'ferramentas', 'vendor', 'PS2Recomp', 'output', 'extraido', 'extraido_full') {
-    if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+    for ($tentativa = 1; (Test-Path $p) -and $tentativa -le 3; $tentativa++) {
+        try { Remove-Item $p -Recurse -Force -ErrorAction Stop } catch { Start-Sleep -Seconds 2 }
+    }
+    if (Test-Path $p) { try { cmd /c "rd /s /q `"$p`"" } catch { } }
+    if (Test-Path $p) { Write-Host "Aviso: não consegui apagar a pasta $p (pode apagar à mão; o jogo já está pronto)." -ForegroundColor Yellow }
 }
 Write-Host ""
 Write-Host "Pronto! Abra a pasta portatil\MKSM-windows e dê dois cliques em Jogar.bat." -ForegroundColor Green
