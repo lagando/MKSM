@@ -35,7 +35,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 ## 3. Desempenho
 
 - [ ] **D1 Luta contra o Sub-Zero** (`PLANO_CORRECOES.md` §6, ~35–45 quadros/s): blocos maiores no JIT da VU1 (6.2) e a decodificação do GS (6.3). Medir com `capturas/savestates/luta_subzero.bin` e `PS2X_PERF=1`.
-- [ ] **D2 Windows** (`PLANO_WINDOWS.md`, tarefas W1–W9, 08/12). **09/12:** sem a fixação de threads o Windows do usuário foi a 56,0 na primeira luta e 32,5 no Sub-Zero; com os buffers reaproveitados (W10, item 5) o Wine foi a 57,3 e 35,8 (e o Linux a 59,4 e 47,6). Falta medir no Windows de verdade. Texto de 08/12: a gameplay leve já está a 60; nas lutas o Windows fica ~20% atrás do Linux (44 contra 55 na primeira luta, medido no Wine com GCC e Clang). W1 feita (08/12: o código do jogo custa o mesmo; a diferença está nas bibliotecas do sistema). Próximo: o usuário roda o `Jogar-medindo.bat` no Windows (W7) e testa `PS2X_PRIO=1` (W4).
+- [ ] **D2 Windows** (`PLANO_WINDOWS.md`, tarefas W1–W9, 08/12). **09/12, fim do dia:** medido no Windows do usuário: 58,5 na primeira luta e 38,3 no Sub-Zero com os buffers reaproveitados e o PGO novo (eram 56,0 e 32,5); o zeramento em linha deu 57,7 / 38,1 (ruído); fixar threads e prioridade alta não ajudam. Linux 59,4 / ~47, sem perda. O que sobra no Sub-Zero é a velocidade da VU1 (rodar laços inteiros no JIT, projeto grande, adiado). Falta o W9 (instalar o zip do Windows do zero).
 
 ## 4. Distribuição e qualidade
 
