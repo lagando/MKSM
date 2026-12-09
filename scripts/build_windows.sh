@@ -96,6 +96,63 @@ cd /d "%D%jogo"
 if exist "%D%jogo\amostras_windows.txt" move /y "%D%jogo\amostras_windows.txt" "%D%" >nul
 EOF
 
+# Medida automática (PLANO_WINDOWS.md W7): abre o jogo sozinho e mede a mesma rotina do Linux e do Wine.
+crlf > "$OUT/Medir-automatico.bat" <<'EOF'
+@echo off
+rem Medida automatica: abre o jogo sozinho e mede (PLANO_WINDOWS.md W7). Nao mexa no teclado nem no controle.
+rem Rodadas: primeira luta pela rotina de botoes (~2 min) e, se existir savestate_luta_subzero.bin nesta pasta, a luta
+rem do Sub-Zero (~1,5 min). Se existir bin\MKSM_comparar.exe, mede ele tambem. Tudo vai para medidas\ (com as DLLs do
+rem Windows em medidas\dlls); o seu mksm.ini e o seu savestate.bin nao sao tocados.
+setlocal
+set "D=%~dp0"
+set "M=%D%medidas"
+if not exist "%M%\dlls" mkdir "%M%\dlls"
+for %%f in (ntdll.dll ucrtbase.dll kernelbase.dll kernel32.dll win32u.dll) do copy /y "%SystemRoot%\System32\%%f" "%M%\dlls\" >nul
+if exist "%D%mksm.ini" copy /y "%D%mksm.ini" "%M%\mksm.ini" >nul
+if exist "%M%\savestate.bin" del "%M%\savestate.bin"
+if exist "%D%savestate_luta_subzero.bin" copy /y "%D%savestate_luta_subzero.bin" "%M%\savestate.bin" >nul
+if exist "%M%\mksm.ini" for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%M%\mksm.ini") do set "%%a=%%b"
+set "MKSM_INI=%M%\mksm.ini"
+set "PS2X_PERF=1"
+set "PS2X_AMOSTRAR=1"
+set "MKSM_SKIP_INTRO=1"
+set "MKSM_SAVESTATE_IGNORE_EXE=1"
+cd /d "%D%jogo"
+call :versao MKSM.exe atual
+if exist "%D%bin\MKSM_comparar.exe" call :versao MKSM_comparar.exe comparar
+echo Pronto. Os resultados estao em medidas\.
+pause
+exit /b 0
+
+:versao
+setlocal
+echo [%2] primeira luta automatica (~2 min). Nao mexa em nada.
+set "MKSM_AUTO_PAD=xs"
+set "MKSM_AUTO_PAD_UNTIL=40"
+set "MKSM_AUTO_HOLD=x@45-45.3,x@50-50.3,x@55-55.3,x@60-60.3,x@65-65.3,x@70-70.3,x@75-75.3,x@80-80.3,x@85-85.3,x@90-90.3,x@95-95.3,x@100-100.3,x@105-105.3,x@110-110.3,x@115-115.3,x@120-120.3"
+start "" /b cmd /c ""%D%bin\%1" "%D%jogo\SLUS_210.87" > "%M%\medida_%2_r5.txt" 2>&1"
+ping -n 126 127.0.0.1 >nul
+taskkill /im %1 /f >nul 2>&1
+ping -n 4 127.0.0.1 >nul
+if exist "%D%jogo\amostras_windows.txt" move /y "%D%jogo\amostras_windows.txt" "%M%\amostras_%2_r5.txt" >nul
+if not exist "%M%\savestate.bin" goto :fim
+echo [%2] luta do Sub-Zero automatica (~1,5 min). Nao mexa em nada.
+set "MKSM_AUTO_PAD="
+set "MKSM_AUTO_PAD_UNTIL="
+set "MKSM_AUTO_HOLD="
+set "MKSM_SAVESTATE_AUTO=load@15"
+start "" /b cmd /c ""%D%bin\%1" "%D%jogo\SLUS_210.87" > "%M%\medida_%2_sz.txt" 2>&1"
+ping -n 81 127.0.0.1 >nul
+taskkill /im %1 /f >nul 2>&1
+ping -n 4 127.0.0.1 >nul
+if exist "%D%jogo\amostras_windows.txt" move /y "%D%jogo\amostras_windows.txt" "%M%\amostras_%2_sz.txt" >nul
+:fim
+endlocal
+exit /b 0
+EOF
+# O save da luta do Sub-Zero (dados do jogo: fica fora do git) vai junto quando existe aqui.
+[ -f "$RAIZ/capturas/savestates/luta_subzero.bin" ] && cp "$RAIZ/capturas/savestates/luta_subzero.bin" "$OUT/savestate_luta_subzero.bin"
+
 if [[ ! -f "$OUT/mksm.ini" ]]; then  # o jogo regrava as chaves gráficas e mantém o resto
   { echo "# Configuração do jogo: tire o # da frente de uma linha VAR=valor para usar."
     sed -n '3,/^set -euo/{/^#/p}' "$AQUI/scripts/jogar.sh"; } | crlf > "$OUT/mksm.ini"
