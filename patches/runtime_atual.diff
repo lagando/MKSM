@@ -1649,7 +1649,7 @@ index d0fc95d..d180aa9 100644
                      return fmt::format("// NOP operation, no action needed for VU0");
                  case VU0_S2_VRNEXT:
 diff --git a/ps2xRuntime/CMakeLists.txt b/ps2xRuntime/CMakeLists.txt
-index 589d768..c6fbe57 100644
+index 589d768..02f1443 100644
 --- a/ps2xRuntime/CMakeLists.txt
 +++ b/ps2xRuntime/CMakeLists.txt
 @@ -11,7 +11,7 @@ option(PS2X_ENABLE_RUNNER_PCH "Precompile the heavy runtime headers for ps2Entry
@@ -1750,7 +1750,7 @@ index 589d768..c6fbe57 100644
  if(PS2X_ENABLE_RUNNER_UNITY_BUILD)
      set_target_properties(ps2EntryRunner PROPERTIES
          UNITY_BUILD ON
-@@ -507,6 +544,80 @@ target_include_directories(ps2_runtime PUBLIC
+@@ -507,6 +544,87 @@ target_include_directories(ps2_runtime PUBLIC
  )
  
  target_link_libraries(ps2_runtime PUBLIC ps2_host_backend ffmpeg ps2_iop)
@@ -1761,6 +1761,13 @@ index 589d768..c6fbe57 100644
 +# The VU FMAC rounds the product and the sum separately (and so does the VU1 JIT): an
 +# MADD fused into one rounding came out 1 ulp off.
 +set_source_files_properties(src/lib/vu/ps2_vu1_upper.cpp PROPERTIES COMPILE_OPTIONS "-ffp-contract=off")
++# Windows (MinGW GCC): the GS frontend zeroes a 312-byte GSPrimitiveBatch per primitive (~2 M/s in a heavy
++# fight; padding included, the backend memcmps draw states). ucrtbase's memset is rep stosb, slow at that size
++# (~3% of the GSFrontend on Windows): small fills inline as SSE stores. Linux keeps glibc's.
++if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
++    set_source_files_properties(src/lib/gs/gs_frontend.cpp PROPERTIES COMPILE_OPTIONS
++        "-mmemset-strategy=vector_loop:1024:noalign,libcall:-1:noalign")
++endif()
 +
 +# GS on the GPU (PS2X_GS_GPU=1 at run time): Vulkan compute. Headers come from Khronos;
 +# the loader (libvulkan) and glslc come from the system. Without them the CPU path stays.
@@ -1831,7 +1838,7 @@ index 589d768..c6fbe57 100644
  target_link_libraries(ps2EntryRunner
      PRIVATE
      ps2_runtime
-@@ -591,6 +702,58 @@ if(PS2X_IS_ANDROID)
+@@ -591,6 +709,58 @@ if(PS2X_IS_ANDROID)
      target_sources(ps2EntryRunner PRIVATE src/lib/ps2_android_runtime.cpp)
  endif()
  

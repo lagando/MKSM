@@ -115,6 +115,8 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 
 - **09/12, tarde, `Medir-automatico.bat` com os buffers reaproveitados e o PGO novo:** atual **58,5 / 38,3** (de manhã 56,0 / 32,5); `PS2X_PIN=1` 57,4 / 37,8; `PS2X_PRIO=1` 58,0 / 38,5 (as duas continuam desligadas). O Windows de verdade passou o Wine (57,3 / 35,8) e chegou perto do Linux na primeira luta (59,4); no Sub-Zero o Linux ainda tem 47,6. O `RtlAllocateHeap` quase sumiu das amostras. Sobram, só no Windows: `compileJitBlock` 5% da VU1 no Sub-Zero (Linux ~1,5%), `memcpy` da `ucrtbase` 3–4% da VU1 e da GSHwWorker e um `memset` (o "_local_unwind") 3% da GSFrontend. Arquivos em `kit_windows/medidas_windows_0912`.
 
+- **09/12, depois da medida da tarde:** o "`compileJitBlock` 5%" são as funções auxiliares chamadas pelo código do JIT (sem símbolo próprio no `.exe`; a luta não compila nada). O `memset` que sobrava na GSFrontend é o `GSPrimitiveBatch batch{}` de cada primitiva; no Windows ele agora sai em linha (`-mmemset-strategy`, só no `gs_frontend.cpp` do MinGW). Wine igual (35,7 / 57,0 contra 35,6 / 57,0): falta a medida no Windows de verdade. As cópias que sobram na VU1 (`gsAsyncSubmit`, pacotes para o anel do GS) e na janela (4,5 MB por quadro, duas vezes) são trabalho de verdade.
+
 ### [ ] W8 Travada de 1 em 11 (vigiar)
 - **Fazer:** se o jogo parar de contar quadros de novo (janela viva, jogo parado), deixar parado e amostrar as threads (amostrador de 07/12) antes de mexer nas esperas (`FastCondVar`, giro da VU1). Até lá, nada a fazer.
 - **Pronto quando:** 20 rodadas seguidas sem parar, ou a causa achada e corrigida.
