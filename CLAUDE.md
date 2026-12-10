@@ -57,3 +57,4 @@ cd PS2Recomp && MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD=xs ./out/build/ps2xRuntime/ps2En
 - Save state de depuração: F5 (salva) e F6 (carrega), ligado em todo build (`MKSM_SAVESTATE=0` desliga), em `savestate.bin`; `scripts/teste_savestate.sh menu` testa sem teclado (`ARQUITETURA.md` §9).
 - Testar lutadores perto de inimigos: `MKSM_SALA=0x61 MKSM_LUTADOR=n` começa o jogo novo na sala do tutorial de defesa (um Oni); fatality a partir de um save: `scripts/teste_fatality.sh` (`ARQUITETURA.md` §6). Com a tela apagada (economia de energia), a janela do jogo não abre: `kscreen-doctor --dpms on`.
 - Para rodar o jogo, a sessão gráfica precisa estar desbloqueada: com a tela travada, a janela não abre.
+- Montar os zips do release: siga o roteiro "Publicar uma versão" do `ESTADO.md` (rodar do worktree com `MKSM_RAIZ`, patches em dia, perfil do PGO do Windows refeito se o código quente mudou).
