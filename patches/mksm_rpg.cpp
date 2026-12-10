@@ -1022,6 +1022,9 @@ namespace mksm_rpg
         // (só os especiais que o lutador tem, cada um uma folha sem os níveis da loja do monge), +0x080 as folhas, +0x200
         // Fatalities do lutador do Versus e +0x280 as folhas dela. O pai de cada um é a raiz da árvore, para o "voltar".
         constexpr uint32_t kMenuArea = 0xE8000u;
+        // Fatalities que ficam à mostra para quem não é monge (as do Versus e as do Kung Lao): func_1A1B48 refaz o +0x2C das
+        // folhas pelo item 13 + i da loja do jogador (comprado = aprendida), e as de fora apareciam como "???"
+        uint32_t g_fatShow[4] = {};
         uint32_t menuCopy(uint8_t *rdram, uint32_t dst, uint32_t tpl, uint32_t parent, uint32_t txt, uint32_t desc)
         {
             std::memmove(rdram + dst, rdram + (tpl & PS2_RAM_MASK), 0x30);
@@ -1071,6 +1074,7 @@ namespace mksm_rpg
                     if (const uint32_t kid = rd32(rdram, node + 0x30u + 4u * c); kid && !(kid & 3u) && rd32(rdram, kid + 0x18u) == txt) return kid;
                 return 0u; };
             const uint32_t klFat = fatKL ? childWith(rd32(rdram, file + 0x24u), 0x190u) : 0u; // Fatalities da árvore do Kung Lao
+            std::fill(std::begin(g_fatShow), std::end(g_fatShow), 0u);
             for (uint32_t i = 0; i < 4; ++i)
             {
                 const uint32_t root = rd32(rdram, file + 0x20u + 4u * i);
@@ -1119,7 +1123,17 @@ namespace mksm_rpg
                 menuApply(rdram, rm, root, restore, [&](uint32_t kid) -> uint32_t {
                     const uint32_t t = rd32(rdram, kid + 0x18u);
                     return t == 0x192u ? kid : t == 0x1CDu ? mySpec : t == 0x190u ? (myFat ? myFat : klFat) : 0u; });
+                if (!restore) g_fatShow[i] = myFat ? myFat : klFat;
             }
+        }
+        PS2Runtime::RecompiledFunction g_origMenuFlags;
+        void hookMenuFlags(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            g_origMenuFlags(rdram, ctx, runtime); // g_fatShow é da GameThread, como o hookFrame que o grava: sem trava
+            for (const uint32_t fat : g_fatShow)
+                for (uint32_t c = 0; fat && !(fat & 3u) && c < rd32(rdram, fat + 0xCu) && c < 16u; ++c)
+                    if (const uint32_t leaf = rd32(rdram, fat + 0x30u + 4u * c); leaf && !(leaf & 3u))
+                        wr32(rdram, leaf + 0x2Cu, 1u);
         }
         void hookFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
@@ -2052,6 +2066,7 @@ namespace mksm_rpg
         if (!selfTest())
             std::fprintf(stderr, "[rpg] autoteste da curva falhou (chaves RPG_* no mksm.ini?)\n");
         replace(runtime, 0x127E30u, hookBossBlock, g_origBossBlock);
+        replace(runtime, 0x1A1B48u, hookMenuFlags, g_origMenuFlags);
         replace(runtime, 0x125AF0u, hookCanFinish, g_origCanFinish);
         replace(runtime, 0x1BB8A8u, hookStartRoom, g_origStartRoom);
         replace(runtime, 0x180810u, hookMsg, g_origMsg);
