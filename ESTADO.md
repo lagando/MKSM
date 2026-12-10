@@ -6,6 +6,7 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 ## Resumo em 03/12/2026
 
+- **09/12 (lista de golpes):** no Start + R1, quem não é monge vê só Basic Moves, os especiais que tem (o R2 sempre) e, se faz a fatality emprestada, as Fatalities do Kung Lao; os 4 monges continuam iguais (`PLANO_PERSONAGENS.md`, último capítulo).
 - **09/12 (desempenho do Windows):** buffers reaproveitados nos caminhos de cada quadro (GifArbiter, cadeia de DMA, DIRECT da VIF1, CLUT, imagem da janela), PGO refeito e zeramento em linha no MinGW. Windows do usuário: 56,0 → ~58 na primeira luta e 32,5 → ~38 no Sub-Zero; Linux 59,4 e 44,9 → ~47. Detalhes em `PLANO_WINDOWS.md` (W7) e `PLANO_CORRECOES.md`.
 
 - **História:** as 28 fases, até o Ending: o usuário zerou o jogo com o Johnny Cage, 100% (03/12); a Warrior Shrine também, 100% (README, "Testes das fases"). O HUD que sumia na Wu Shi e a trava da saída da Wu Shi estão resolvidos (`PLANO_CORRECOES.md`).

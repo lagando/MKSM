@@ -976,6 +976,99 @@ namespace mksm_rpg
             std::memcpy(rdram + o, obj, sizeof obj); std::memcpy(rdram + vaga, slot, sizeof slot);
         }
 
+        // Lista de golpes do Start (aba Moves, Start + R1): o arquivo do menu (M&PD, ponteiro em 0x5D2670) tem uma árvore por monge
+        // (raízes em arquivo+0x20: Liu Kang, Kung Lao, Sub-Zero, Scorpion); nó: +0x0C filhos, +0x14 lista de filhos, +0x18 texto.
+        // Quem não é monge abre a árvore de um monge, com combos, plataforma, habilidades e ataques em dupla que ele não tem.
+        // Para eles (pedido do usuário, 09/12): só Basic Moves, os especiais de R1 + quadrado/triângulo/bola que a lista em pé
+        // tem de verdade, o R2 (todos têm) e as fatalities de quem as faz. Só reordena os filhos e baixa a contagem; o jogo
+        // conta os itens ao entrar no nó (0x5D26A8), então o filtro fica aplicado durante a sala. A árvore de um monge que joga
+        // não é tocada (no co-op monge + outro, o outro continua vendo a lista inteira se abrir a árvore desse monge).
+        struct MenuNode { uint32_t node = 0, n = 0, kids[12] = {}, fn = 0, fkids[12] = {}; };
+        MenuNode g_menuNodes[8]; // raiz e Specials de cada uma das 4 árvores
+        uint32_t g_menuFile = 0;
+        bool menuChildren(const uint8_t *rdram, uint32_t node, uint32_t &n, uint32_t kids[12])
+        {
+            n = rd32(rdram, node + 0xCu);
+            const uint32_t kp = rd32(rdram, node + 0x14u);
+            if (n == 0u || n > 12u || kp != node + 0x30u) return false;
+            for (uint32_t i = 0; i < n; ++i) kids[i] = rd32(rdram, kp + 4u * i);
+            return true;
+        }
+        // Guarda o original do nó (ou o reconhece) e escreve a versão filtrada; pick(filho) devolve o filho que fica no lugar (ele
+        // mesmo, outro nó ou 0 para tirar). Os que saem ficam depois da contagem. restore volta ao original.
+        void menuApply(uint8_t *rdram, MenuNode &m, uint32_t node, bool restore, const std::function<uint32_t(uint32_t)> &pick)
+        {
+            uint32_t n, kids[12];
+            if (!menuChildren(rdram, node, n, kids)) return;
+            const auto same = [&](uint32_t an, const uint32_t *ak) { return an == n && std::equal(ak, ak + n, kids); };
+            if (m.node != node || !(same(m.n, m.kids) || same(m.fn, m.fkids))) // nó novo ou arquivo recarregado
+                m.node = node, m.n = n, std::copy(kids, kids + n, m.kids);
+            if (!restore) // refaz a partir do original (o filtro muda com o lutador)
+            {
+                uint32_t fn = 0, f[12];
+                for (uint32_t i = 0; i < m.n; ++i)
+                    if (const uint32_t k = pick(m.kids[i])) f[fn++] = k;
+                uint32_t k = fn;
+                for (uint32_t i = 0; i < m.n && k < m.n; ++i)
+                    if (std::find(f, f + fn, m.kids[i]) == f + fn) f[k++] = m.kids[i];
+                m.fn = fn, std::copy(f, f + m.n, m.fkids);
+            }
+            const uint32_t wn = restore ? m.n : m.fn, *wk = restore ? m.kids : m.fkids;
+            if (wn == 0u || same(wn, wk)) return;
+            for (uint32_t i = 0; i < m.n; ++i) wr32(rdram, node + 0x30u + 4u * i, wk[i]);
+            wr32(rdram, node + 0xCu, wn);
+        }
+        void filterMovesMenu(uint8_t *rdram, uint32_t save, bool kungLaoJoga)
+        {
+            const uint32_t file = rd32(rdram, 0x5D2670u);
+            if (!file || (file & 3u) || rd32(rdram, file) != 0x4450264Du || rd32(rdram, file + 0xCu) != 4u) return;
+            static const int monkRoot[4] = {0, 1, 88, 82}; // ordem das árvores no arquivo
+            bool monkUses[4] = {}, outro = false, fatKL = false;
+            uint32_t especiais = 0; // bits: 1 quadrado, 2 triângulo, 4 bola
+            for (int j = 0; j < 2; ++j)
+            {
+                const int f = fighterId(rdram, save, j);
+                if (f < 0) continue;
+                const int r = static_cast<int>(std::find(monkRoot, monkRoot + 4, f) - monkRoot);
+                if (r < 4) { monkUses[r] = true; continue; }
+                outro = true;
+                // a fatality emprestada é a do Kung Lao (as do Versus não estão no arquivo); o L1 dos Goros 47 e 57 e do Shao Kahn 64
+                // não chega ao FINISH HIM (PLANO_AJUSTES.md A6)
+                fatKL |= foraVersus(f) && !kungLaoJoga && f != 47 && f != 57 && f != 64;
+                const int32_t block = static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16);
+                if (block < 0 || block >= 256) continue;
+                for (uint32_t n = rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(block) * 0x6Cu), k = 0; n && k < 400; n = rd32(rdram, n + 0x24u), ++k)
+                    if (rd32(rdram, n + 0x8u) & 0x10000u)
+                        especiais |= rd32(rdram, n + 0x14u) == 0x80u ? 1u : rd32(rdram, n + 0x14u) == 0x10u ? 2u : rd32(rdram, n + 0x14u) == 0x20u ? 4u : 0u;
+            }
+            if (file != g_menuFile) g_menuFile = file, std::fill(std::begin(g_menuNodes), std::end(g_menuNodes), MenuNode{});
+            for (uint32_t i = 0; i < 4; ++i)
+            {
+                const uint32_t root = rd32(rdram, file + 0x20u + 4u * i);
+                if (!root || (root & 3u) || root - file > 0x10000u) continue;
+                const bool restore = !outro || monkUses[i];
+                // Basic Moves, Specials e, para quem pega a fatality do Kung Lao, as Fatalities da árvore dele
+                const uint32_t klRoot = rd32(rdram, file + 0x24u);
+                uint32_t klFat = 0;
+                for (uint32_t c = 0; fatKL && klRoot && !(klRoot & 3u) && c < rd32(rdram, klRoot + 0xCu) && c < 12u; ++c)
+                    if (const uint32_t kid = rd32(rdram, klRoot + 0x30u + 4u * c); rd32(rdram, kid + 0x18u) == 0x190u) klFat = kid;
+                menuApply(rdram, g_menuNodes[2 * i], root, restore, [&](uint32_t kid) -> uint32_t {
+                    const uint32_t t = rd32(rdram, kid + 0x18u);
+                    return t == 0x192u || t == 0x1CDu ? kid : t == 0x190u ? klFat : 0u; });
+                const MenuNode &rm = g_menuNodes[2 * i];
+                for (uint32_t c = 0; rm.node == root && c < rm.n; ++c)
+                {
+                    const uint32_t kid = rm.kids[c];
+                    if (kid && !(kid & 3u) && kid - file < 0x10000u && rd32(rdram, kid + 0x18u) == 0x1CDu)
+                    {
+                        menuApply(rdram, g_menuNodes[2 * i + 1], kid, restore, [&](uint32_t k) -> uint32_t {
+                            const uint32_t t = rd32(rdram, k + 0x18u);
+                            return t == 0x1D5u || (t == 0x1D2u && (especiais & 1u)) || (t == 0x1D3u && (especiais & 2u)) || (t == 0x1D4u && (especiais & 4u)) ? k : 0u; });
+                        break;
+                    }
+                }
+            }
+        }
         void hookFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             {
@@ -1006,6 +1099,8 @@ namespace mksm_rpg
                 const uint32_t objs[2] = {rd32(rdram, 0x6826A8u), mode == 1u ? rd32(rdram, 0x6826ACu) : 0u};
                 const bool kungLaoJoga = (objs[0] && static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x1E0Cu) >> 16) == 1) ||
                                          (objs[1] && static_cast<int16_t>(rd32(rdram, 0x5E6B40u + 0x33C0u + 0x1E0Cu) >> 16) == 1);
+                if (save && mode <= 1u)
+                    filterMovesMenu(rdram, save, kungLaoJoga);
                 // Golpe correndo: a lista de golpes de cada estado fica em 0x5CCF88 + bloco*0x6C (func_16A750);
                 // correndo, o jogo usa a do campo +0x38. Fora do Versus ela não existe (0) e, correndo, nenhum botão
                 // fazia nada. Com a lista parada (+0x00) ali, sai o golpe normal do botão.

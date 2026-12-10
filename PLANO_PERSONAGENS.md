@@ -549,3 +549,10 @@ Um lutador vira inimigo pela definição de aparecimento 15 (`PLANO_AJUSTES.md` 
 | **Sem IA de inimigo** | Liu Kang, Kung Lao, Raiden 72, Sonya 75 |
 
 Testes: os da tabela "não servem" e "funcionam" (cortados) foram vistos pelo usuário em 06/12, com o diagnóstico que troca o lutador da estátua do Goro; a automação só confere se nasce e se bate no jogador parado. Falta conferir se os que funcionam levam dano normalmente.
+
+## Lista de golpes do Start para quem não é monge (09/12)
+
+- **Pedido do usuário:** no Start + R1 (aba Moves), só os golpes que o lutador tem. Antes, todo lutador que não é monge via a árvore do Liu Kang (nomes, imagens e descrições dele, combos, plataforma, habilidades, ataques em dupla e as fatalities do Liu Kang).
+- **Feito (`filterMovesMenu`, `ARQUITETURA.md` §1):** fica Basic Moves; em Specials, só o R1 + quadrado, triângulo e bola que a lista em pé do lutador tem (com os enxertos) e o R2 sempre; Fatalities só para quem faz a fatality emprestada do Kung Lao (fora do Versus, sem o Kung Lao na partida, menos Goros 47 e 57 e Shao Kahn 64), mostrando as do Kung Lao. Saem Combos, Platform, Skill e Team. Os do Versus ficam sem Fatalities: as deles não estão no arquivo do menu.
+- **Medido (save state na sala `0x61`, menu aberto pelo controle automático):** Kintaro 81 (Basic Moves, Specials com os 4, Fatalities do Kung Lao; voltar da lista deixa o cursor em Fatalities), Johnny Cage 90 (Basic Moves e Specials), Shao Kahn 64 (Basic Moves e Specials), Kung Lao 1 (lista inteira, sem mudança).
+- **Limites:** as fatalities do Kung Lao aparecem como "???" enquanto não forem aprendidas no save; os textos de Basic Moves continuam os do monge da árvore; no Ko-op monge + outro, se o outro abrir a árvore desse monge, vê a lista inteira; no Ko-op de dois que não são monges, os especiais são a soma dos dois. Não visto: um lutador sem algum dos três especiais de R1 (todos os testados têm os três).
