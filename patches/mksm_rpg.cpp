@@ -1119,10 +1119,10 @@ namespace mksm_rpg
                         myFat = menuList(rdram, area + 0x200u, fat, root, kids, vs->n);
                     }
                 }
-                // Basic Moves, os Specials próprios e as Fatalities do Versus ou as do Kung Lao (fatality emprestada)
+                // Basic Moves, os Specials próprios, Platform e Skill (de todos) e as Fatalities do Versus ou as do Kung Lao
                 menuApply(rdram, rm, root, restore, [&](uint32_t kid) -> uint32_t {
                     const uint32_t t = rd32(rdram, kid + 0x18u);
-                    return t == 0x192u ? kid : t == 0x1CDu ? mySpec : t == 0x190u ? (myFat ? myFat : klFat) : 0u; });
+                    return t == 0x192u || t == 0x1CEu || t == 0x1D0u ? kid : t == 0x1CDu ? mySpec : t == 0x190u ? (myFat ? myFat : klFat) : 0u; });
                 if (!restore) g_fatShow[i] = myFat ? myFat : klFat;
             }
         }
