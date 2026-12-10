@@ -20,6 +20,9 @@ echo "== Repositório (só o que está no git)"
 git archive --format=tar --prefix=ShaolinMonksRPG/ HEAD | tar -x -C "$OBRA"
 # Só o instalador deste sistema, para quem baixa não se perder.
 rm -f "$P/Instalar.sh" "$P/jogar_corrigido.sh" "$P"/scripts/*.sh
+# Para quem só vai jogar: fora a documentação de desenvolvimento (fica o README e a licença).
+find "$P" -maxdepth 1 -name '*.md' ! -name 'README*.md' -delete
+rm -rf "$P/notas" "$P/.github" "$P/.gitignore" "$P/.gitattributes"
 
 echo "== PS2Recomp no commit fixado, com os patches"
 git clone -q "$RAIZ/PS2Recomp" "$OBRA/ps2recomp"
@@ -42,7 +45,8 @@ find "$BW/pgo" -maxdepth 1 -name "*.gcda" ! -name "#*" -exec cp {} "$P/vendor/pg
 { echo "LIBRARY vulkan-1.dll"; echo EXPORTS
   grep -rhoE '\bvk[A-Z][A-Za-z0-9]+\(' "$P/vendor/PS2Recomp/ps2xRuntime/src" | tr -d '(' | sort -u; } > "$P/vendor/vulkan-1.def"
 mkdir -p "$P/vendor/modelo_portatil"
-for f in Jogar.bat Jogar-medindo.bat Medir-automatico.bat LEIA-ME.txt TESTAR.txt; do cp "$RAIZ/portatil/MKSM-windows/$f" "$P/vendor/modelo_portatil/"; done
+for f in Jogar.bat LEIA-ME.txt; do # medição e roteiro de teste ficam fora do release cp "$RAIZ/portatil/MKSM-windows/$f" "$P/vendor/modelo_portatil/"; done
+sed -i '/Jogar-medindo/,/amostras_windows/d' "$P/vendor/modelo_portatil/LEIA-ME.txt"
 { echo "# Configuração do jogo: tire o # da frente de uma linha VAR=valor para usar."
   sed -n '3,/^set -euo/{/^#/p}' scripts/jogar.sh; } | sed 's/$/\r/' > "$P/vendor/modelo_portatil/mksm.ini"
 

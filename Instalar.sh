@@ -53,6 +53,7 @@ scripts/instalar.sh ${iso:+"$iso"}
 
 echo "== Montando a pasta do jogo"
 scripts/empacotar_linux.sh
+rm -f portatil/MKSM-linux/jogar-medindo.sh # medição é para desenvolvimento
 
 # Atalho na pasta principal, para não precisar entrar em portatil/MKSM-linux.
 printf '#!/usr/bin/env bash\nexec "$(dirname "$0")/portatil/MKSM-linux/jogar.sh" "$@"\n' > Jogar.sh
