@@ -10,6 +10,8 @@
 
 *Mortal Kombat: Shaolin Monks* (PS2) recompiled for PC, with an RPG mode and extra fighters.
 
+<p align="center"><a href="https://www.youtube.com/shorts/ygmTTiSwM4E"><img src="https://img.youtube.com/vi/ygmTTiSwM4E/hqdefault.jpg" alt="🎬 What's new in the game" width="320"></a><br><a href="https://www.youtube.com/shorts/ygmTTiSwM4E"><b>🎬 What's new in the game</b></a></p>
+
 ### [⬇️ Download now (Windows and Linux)](#download)
 
 **English** · [Português (Brasil)](README.pt-BR.md)
