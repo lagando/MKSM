@@ -1021,6 +1021,8 @@ namespace mksm_rpg
         // Nós próprios do menu, um bloco de 0x400 por árvore em 0xE8000 (RAM livre, ARQUITETURA.md §1): +0x000 Specials
         // (só os especiais que o lutador tem, cada um uma folha sem os níveis da loja do monge), +0x080 as folhas, +0x200
         // Fatalities do lutador do Versus e +0x280 as folhas dela. O pai de cada um é a raiz da árvore, para o "voltar".
+        // Gerentes de golpes finais, um por personagem (multalityLocked, lendKungLaoFinishers)
+        constexpr uint32_t kFinisherBase = 0x5BB2B8u, kFinisherStride = 0x610u, kFinishers = 8u;
         constexpr uint32_t kMenuArea = 0xE8000u;
         // Fatalities que ficam à mostra para quem não é monge (as do Versus e as do Kung Lao): func_1A1B48 refaz o +0x2C das
         // folhas pelo item 13 + i da loja do jogador (comprado = aprendida), e as de fora apareciam como "???"
@@ -1109,14 +1111,33 @@ namespace mksm_rpg
                     }
                     if (vs && fat && rd32(rdram, fat + 0xCu))
                     {
-                        uint32_t kids[3];
-                        for (uint32_t k = 0; k < vs->n; ++k)
+                        // depois das próprias, a Multality e a Brutality do Kung Lao que estiverem no gerente de golpes finais do
+                        // lutador (lendKungLaoFinishers: +4 = o texto, 0x43B Tornado, 0x43C Hat Control, 0x43D Razor Edge)
+                        // Só o que o gerente tem (o Johnny tem o texto da Torso Rip, mas nenhuma entrada dela); sem gerente, os nomes.
+                        uint32_t txt[6], nt = 0;
+                        bool gerente = false;
+                        for (uint32_t g = 0; g < kFinishers && !gerente; ++g)
                         {
-                            kids[k] = menuCopy(rdram, area + 0x280u + k * 0x30u, rd32(rdram, fat + 0x30u), 0, vs->base + k, vs->base + 0x78u + k);
-                            wr32(rdram, kids[k] + 0x24u, 0xFFFFFFFFu), wr32(rdram, kids[k] + 0x2Cu, 1u); // sem imagem do monge; à mostra
-                            wr32(rdram, kids[k], 0x4D4B0000u + vs->base + k); // identificador próprio (com o do modelo, só a 1ª aparecia)
+                            const uint32_t m = kFinisherBase + g * kFinisherStride;
+                            if (rd32(rdram, m) != static_cast<uint32_t>(vs->f)) continue;
+                            gerente = true;
+                            for (int pass = 0; pass < 2; ++pass) // as próprias primeiro, depois as do Kung Lao
+                                for (uint32_t e = 0, ne = std::min(rd32(rdram, m + 0x60Cu), 25u); e < ne && nt < 6u; ++e)
+                                {
+                                    const uint32_t t = rd32(rdram, m + 0x30u + e * 0x3Cu + 0x4u);
+                                    const bool ok = pass == 0 ? t >= vs->base && t < vs->base + vs->n : t >= 0x43Bu && t <= 0x43Du;
+                                    if (ok && std::find(txt, txt + nt, t) == txt + nt) txt[nt++] = t;
+                                }
                         }
-                        myFat = menuList(rdram, area + 0x200u, fat, root, kids, vs->n);
+                        for (uint32_t k = 0; !gerente && k < vs->n; ++k) txt[nt++] = vs->base + k;
+                        uint32_t kids[6];
+                        for (uint32_t k = 0; k < nt; ++k)
+                        {
+                            kids[k] = menuCopy(rdram, area + 0x280u + k * 0x30u, rd32(rdram, fat + 0x30u), 0, txt[k], txt[k] + 0x78u);
+                            wr32(rdram, kids[k] + 0x24u, 0xFFFFFFFFu), wr32(rdram, kids[k] + 0x2Cu, 1u); // sem imagem do monge; à mostra
+                            wr32(rdram, kids[k], 0x4D4B0000u + txt[k]); // identificador próprio (com o do modelo, só a 1ª aparecia)
+                        }
+                        myFat = menuList(rdram, area + 0x200u, fat, root, kids, nt);
                     }
                 }
                 // Basic Moves, os Specials próprios, Platform e Skill (de todos) e as Fatalities do Versus ou as do Kung Lao
@@ -1925,7 +1946,6 @@ namespace mksm_rpg
         // shortcut: o inimigo não morre; é só o portão.
         // Um gerente de golpes finais por personagem (8, em 0x5BB2B8 + k*0x610): entradas em gerente+0x30 + i*0x3C,
         // quantidade em gerente+0x30+0x5DC, contador de setas em gerente+0x28. No co-op, cada jogador usa o seu.
-        constexpr uint32_t kFinisherBase = 0x5BB2B8u, kFinisherStride = 0x610u, kFinishers = 8u;
         int32_t g_multEntry[kFinishers] = {-1, -1, -1, -1, -1, -1, -1, -1};
         uint32_t g_multCat = 0;
         bool g_multDone = false;
