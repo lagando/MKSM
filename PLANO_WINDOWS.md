@@ -183,6 +183,7 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 
 ## 7. Diário
 
+- **10/12:** o JIT da VU1 ficou bem mais leve (laços repetidos no próprio bloco, DIV, Q e desvio sem chamar o interpretador; `PLANO_CORRECOES.md` §6): Linux Sub-Zero ~46 → ~59, primeira luta 59,9. O código é o mesmo no Windows, e a VU1 era o caminho crítico também lá: falta medir no Wine e no Windows do usuário (zip novo).
 - **08/12:** plano criado. Clang medido e descartado como padrão; a diferença do Windows aparece também no Wine, com os dois compiladores.
 - **09/12:** medida com a fixação desligada no Windows: 56,0 / 32,5. Fila do `GSHwWorker` sem zerar o lote a cada primitiva (Wine Sub-Zero +1,5, Linux igual ou melhor).
 - **08/12 (noite, fim, 3):** o `Medir-automatico.bat` mede também `PS2X_PRIO=1` (W4, nunca medida no Windows) e `PS2X_PIN=1` (confirmar a fixação), grava `sistema.txt`; o `[perf]` traz o clock estimado da CPU a cada 2 s, e o `medidas_windows.py` mostra os dois.

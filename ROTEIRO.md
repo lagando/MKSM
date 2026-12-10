@@ -34,7 +34,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 3. Desempenho
 
-- [ ] **D1 Luta contra o Sub-Zero** (`PLANO_CORRECOES.md` §6, ~35–45 quadros/s): blocos maiores no JIT da VU1 (6.2) e a decodificação do GS (6.3). Medir com `capturas/savestates/luta_subzero.bin` e `PS2X_PERF=1`.
+- [x] **D1 Luta contra o Sub-Zero** (`PLANO_CORRECOES.md` §6). **10/12:** ~46 → ~59 quadros/s no Linux (VU1 18,8 → 13,8 ms por quadro): laços da VU1 repetidos no próprio bloco, DIV e sincronização de Q sem chamar o interpretador, desvio nativo no começo do bloco e laços partidos em dois juntados. Primeira luta 59,9. Falta medir no Windows (o mesmo código vale lá).
 - [ ] **D2 Windows** (`PLANO_WINDOWS.md`, tarefas W1–W9, 08/12). **09/12, fim do dia:** medido no Windows do usuário: 58,5 na primeira luta e 38,3 no Sub-Zero com os buffers reaproveitados e o PGO novo (eram 56,0 e 32,5); o zeramento em linha deu 57,7 / 38,1 (ruído); fixar threads e prioridade alta não ajudam. Linux 59,4 / ~47, sem perda. O que sobra no Sub-Zero é a velocidade da VU1 (rodar laços inteiros no JIT, projeto grande, adiado). Falta o W9 (instalar o zip do Windows do zero).
 
 ## 4. Distribuição e qualidade

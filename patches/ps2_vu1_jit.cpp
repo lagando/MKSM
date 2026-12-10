@@ -154,8 +154,21 @@ namespace
             u8(0x0F); u8(0x83); u32(0u);
             return bytes.size();
         }
+        size_t jaFar()
+        {
+            u8(0x0F); u8(0x87); u32(0u);
+            return bytes.size();
+        }
+        size_t jbFar()
+        {
+            u8(0x0F); u8(0x82); u32(0u);
+            return bytes.size();
+        }
         // Scalar and self-field (rdx = the interpreter) forms used by the native DIV.
         void loadScalarRaw(uint8_t xmm, uint32_t disp) { u8(0xF3); u8(0x0F); u8(0x10); modrmDisp(xmm, disp); } // movss xmm, [rdi+disp]
+        void loadSelfScalar(uint8_t xmm, uint32_t disp) { u8(0xF3); u8(0x0F); u8(0x10); u8(static_cast<uint8_t>(0x82u | (xmm << 3))); u32(disp); }
+        void storeScalarState(uint32_t disp, uint8_t xmm) { u8(0xF3); u8(0x0F); u8(0x11); modrmDisp(xmm, disp); }
+        void shlEcx6() { u8(0xC1); u8(0xE1); u8(0x06); }
         void storeSelfScalar(uint32_t disp, uint8_t xmm) { u8(0xF3); u8(0x0F); u8(0x11); u8(static_cast<uint8_t>(0x82u | (xmm << 3))); u32(disp); }
         void ucomiss(uint8_t first, uint8_t second) { op0F(0x2E, first, second); }
         void divss(uint8_t dst, uint8_t src) { u8(0xF3); op0F(0x5E, dst, src); }
@@ -937,6 +950,10 @@ struct VU1Interpreter::JitBlock
     JitBlock *qSyncVariant = nullptr; // same pairs, Q brought up to date before each later reader
     bool startsWithBranch = false;
     bool startsWithWaitQ = false; // its first lower is WAITQ: runJitBlock enters once the FDIV result landed
+    // A block that branches back to its own start (MKSM's vertex loops, ~55% of the entries) repeats in
+    // runJitBlock: each repeat enters this many cycles after the previous one, the stall its own writes
+    // give its reads (older values can't stall a later entry). 0: it can't (EFU, XGKICK, no branch).
+    uint32_t loopPeriod = 0;
     std::vector<Timing> reads;  // earliest offset first
     std::vector<Timing> writes; // latest offset first
     // The same, as pointers into this interpreter's ready arrays: runJitBlock walks ~9 reads and the
@@ -1019,11 +1036,9 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
         const UpperOp upper = decodeUpper(pair.upper);
         if (upper.kind == UpperKind::Unsupported && !clipUpper)
             return false;
-        // Q changes when the FDIV unit commits: run() checks an FDIV in flight lands before
-        // or after all of the block's Q readers. One issued inside the block would land
-        // between them.
-        if (!isFirst && upperReadsQ(upper) && hasFdiv)
-            return false;
+        // Q changes when the FDIV unit commits: run() checks an FDIV in flight lands before or after all
+        // of the block's Q readers before its own DIV. Readers after it see the result from its ready
+        // cycle on (a check emitted before each), as the interpreter's commit at that cycle boundary.
         if (pair.iBit)
             return true;
         if (pair.lowerUsage.pipeline == PipelineBranch)
@@ -1268,8 +1283,8 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
                                       pair.lowerUsage.delaysNextBranchRead && (pair.lowerUsage.viWrite & 0xFFFEu) != 0u;
         const bool recordPair = delaySlotRecords || (index + 1u < pairs.size() && recordsForBranch(pair, pairs[index + 1u]));
         const bool backupFromPrevious = index == 0u || recordsForBranch(pairs[index - 1u], pair);
-        // Inline forms. A branch at the block's start may read a backup from outside: callout.
-        const bool nativeBranch = branchPair && index != 0u && branchIsNative(pair.lower);
+        // Inline forms. A branch at the block's start may read a backup from outside: checked when it runs.
+        const bool nativeBranch = branchPair && branchIsNative(pair.lower);
         const bool nativeRecord = recordPair && lowerIsSupported(pair.lower) &&
                                   (delaySlotRecords || branchIsNative(pairs[index + 1u].lower));
         cycle = innerReady(pair.lowerUsage, innerReady(pair.upperUsage, cycle));
@@ -1280,11 +1295,25 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
         const bool clipUpper = upperIsClip(pair.upper);
         if (upperReadsQ(upper))
         {
-            if (block->qFirstOffset == JitBlock::kNone)
-                block->qFirstOffset = static_cast<uint16_t>(cycle);
-            block->qLastOffset = static_cast<uint16_t>(cycle);
-            if (jit.compileQSync && cycle != 0u)
-                emitCallout(a, reinterpret_cast<const void *>(qSyncCall), 0u, cycle);
+            if (block->fdivOffset == JitBlock::kNone)
+            {
+                if (block->qFirstOffset == JitBlock::kNone)
+                    block->qFirstOffset = static_cast<uint16_t>(cycle);
+                block->qLastOffset = static_cast<uint16_t>(cycle);
+            }
+            if ((jit.compileQSync && cycle != 0u) || block->fdivOffset != JitBlock::kNone)
+            {
+                // qSyncCall inline: Q is the pending FDIV result once it landed by this pair's cycle.
+                const size_t notPending = (a.cmpSelfImm8(selfOffset(&m_fdiv.valid), 0u), a.jzFar());
+                a.loadSelfRax(selfOffset(&m_cycle)); // the block's entry cycle while it runs
+                a.addRaxImm(static_cast<uint32_t>(cycle));
+                a.cmpRaxSelf(selfOffset(&m_fdiv.readyCycle));
+                const size_t notLanded = a.jbFar();
+                a.loadSelfScalar(1, selfOffset(&m_fdiv.value));
+                a.storeScalarState(static_cast<uint32_t>(offsetof(VU1State, q)), 1);
+                a.patchJump(notPending);
+                a.patchJump(notLanded);
+            }
         }
         if (clipUpper)
             emitCallout(a, reinterpret_cast<const void *>(upperCall), pair.upper, cycle);
@@ -1302,9 +1331,40 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
         else if (nativeBranch)
         {
             // The pair before it left the old value of the VI it wrote in the backup slot.
-            const uint32_t backupReg = backupFromPrevious ? static_cast<uint32_t>(__builtin_ctz(pairs[index - 1u].lowerUsage.viWrite & 0xFFFEu)) : 0u;
             const uint8_t opHi = (pair.lower >> 25) & 0x7Fu;
             size_t skip = 0u;
+            if (index == 0u)
+            {
+                // readBranchVi: the backup when it's valid and for this register.
+                if (opHi != 0x20u)
+                {
+                    const uint32_t is = VIS(pair.lower), it = VIT(pair.lower);
+                    a.loadViEax(viOffset(is));
+                    a.loadViEcx(viOffset(it));
+                    for (const uint32_t reg : {is, it == is ? 0u : it})
+                    {
+                        if (reg == 0u)
+                            continue;
+                        a.cmpSelfImm8(backupValidOffset, 0u);
+                        const size_t noBackup = a.jzFar();
+                        a.cmpSelfImm8(backupRegOffset, static_cast<uint8_t>(reg));
+                        const size_t otherReg = a.jnzFar();
+                        if (reg == is) a.loadSelfEax(backupValueOffset);
+                        if (reg == it) a.loadSelfEcx(backupValueOffset);
+                        a.patchJump(noBackup);
+                        a.patchJump(otherReg);
+                    }
+                }
+                a.storeSelfImm8(backupValidOffset, 0u);
+                if (opHi != 0x20u)
+                {
+                    a.cmpAxCx();
+                    skip = opHi == 0x28u ? a.jnzFar() : a.jzFar();
+                }
+            }
+            else
+            {
+            const uint32_t backupReg = backupFromPrevious ? static_cast<uint32_t>(__builtin_ctz(pairs[index - 1u].lowerUsage.viWrite & 0xFFFEu)) : 0u;
             if (backupFromPrevious) // a record callout leaves it set
                 a.storeSelfImm8(backupValidOffset, 0u);
             if (opHi != 0x20u)
@@ -1314,6 +1374,7 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
                 if (it == backupReg && it != 0u) a.loadSelfEcx(backupValueOffset); else a.loadViEcx(viOffset(it));
                 a.cmpAxCx();
                 skip = opHi == 0x28u ? a.jnzFar() : a.jzFar();
+            }
             }
             a.storeImm8(static_cast<uint32_t>(offsetof(VU1State, branchPending)), 1u);
             a.storeImm32(static_cast<uint32_t>(offsetof(VU1State, branchTarget)),
@@ -1363,8 +1424,25 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
             const uint32_t fdivValid = selfOffset(&m_fdiv.valid), fdivValue = selfOffset(&m_fdiv.value);
             const uint32_t fdivReady = selfOffset(&m_fdiv.readyCycle), fdivStatus = selfOffset(&m_fdiv.statusDi);
             const uint32_t fsf = (pair.lower >> 21) & 3u, ftf = (pair.lower >> 23) & 3u;
+            // A previous result still pending has landed (runJitBlock enters only then): commit it as
+            // commitReadyPipelines would (Q, then D/I into STATUS), unless something else is due before it
+            // (the callout commits in cycle order). A pending FSSET keeps the block out (runJitBlock).
             a.cmpSelfImm8(fdivValid, 0u);
-            const size_t toSlow = a.jnzFar();
+            const size_t toFree = a.jzFar();
+            a.loadSelfRax(fdivReady);
+            a.cmpRaxSelf(selfOffset(&m_nextPipelineCycle));
+            const size_t toSlow = a.jaFar();
+            a.loadSelfScalar(1, fdivValue);
+            a.storeScalarState(static_cast<uint32_t>(offsetof(VU1State, q)), 1);
+            a.loadViEax(static_cast<uint32_t>(offsetof(VU1State, status)));
+            a.andEaxImm(0xFCFu);
+            a.loadSelfEcx(fdivStatus);
+            a.orEaxEcx();
+            a.shlEcx6();
+            a.orEaxEcx();
+            a.storeViEax(static_cast<uint32_t>(offsetof(VU1State, status)));
+            a.storeSelfImm8(fdivValid, 0u);
+            a.patchJump(toFree);
             a.loadScalarRaw(1, vfOffset(FS(pair.lower)) + fsf * 4u);
             a.loadScalarRaw(2, vfOffset(FT(pair.lower)) + ftf * 4u);
             a.clampOperand(1);
@@ -1499,6 +1577,15 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
     { return t.kind == 0u ? &m_vfReady[t.reg & 31u][t.lane & 3u] : t.kind == 1u ? &m_viReady[t.reg & 15u] : &m_accReady[t.lane & 3u]; };
     for (const JitBlock::Timing &read : block->reads)
         block->readRefs.push_back({readySlot(read), read.offset});
+    if (endsWithBranch && block->efuOffset == JitBlock::kNone && block->xgkickOffset == JitBlock::kNone)
+    {
+        uint32_t period = cycle;
+        for (const JitBlock::Timing &read : block->reads)
+            for (const JitBlock::Timing &write : block->writes)
+                if (write.kind == read.kind && write.reg == read.reg && write.lane == read.lane && write.offset > read.offset)
+                    period = std::max<uint32_t>(period, write.offset - read.offset);
+        block->loopPeriod = period;
+    }
     for (const JitBlock::Timing &write : block->writes)
         block->writeRefs.push_back({readySlot(write), write.offset});
 
@@ -1664,6 +1751,16 @@ bool VU1Interpreter::runJitBlock(uint8_t *vuCode, uint32_t codeSize, uint8_t *vu
         block = compileJitBlock(vuCode, codeSize, memory, m_state.pc, dataSize);
         jit.tables->blocks[pairIndex] = block;
     }
+    JitBlock *const tableBlock = block; // block may become its qSyncVariant below
+    // The native DIV commits a landed result before a sticky write due at the same cycle; the interpreter after it.
+    const auto fssetPending = [this]
+    {
+        for (const FlagPipelineEntry &flag : m_flagPipeline)
+            if (flag.valid && flag.writesSticky)
+                return true;
+        return false;
+    };
+    const uint32_t startPc = m_state.pc;
     if (block->function == nullptr)
     {
         return false;
@@ -1697,6 +1794,8 @@ bool VU1Interpreter::runJitBlock(uint8_t *vuCode, uint32_t codeSize, uint8_t *vu
         return false;
     // A busy FDIV or EFU would stall the pair: leave that to the interpreter.
     if (block->fdivOffset != JitBlock::kNone && m_fdiv.valid && m_fdiv.readyCycle > entry + block->fdivOffset)
+        return false;
+    if (block->fdivOffset != JitBlock::kNone && m_fdiv.valid && fssetPending())
         return false;
     // A reader at offset o sees the FDIV result when it lands by entry + o.
     const bool qLandsFirst = block->qFirstOffset != JitBlock::kNone && m_fdiv.valid && m_fdiv.readyCycle > entry &&
@@ -1889,6 +1988,60 @@ bool VU1Interpreter::runJitBlock(uint8_t *vuCode, uint32_t codeSize, uint8_t *vu
         jit.readyMax = std::max(jit.readyMax, entry + block->writes.front().offset + jit.xgkickStall);
     finishCycles();
     jit.exitCycle = m_cycle;
+
+    // The repeats, as the code above would run each one (same entry, Q and FDIV checks), minus what can't
+    // change between them: the table lookup, the reads (loopPeriod) and the ready cycles, written once at
+    // the end (only calculatePairReadyCycle and runJitBlock read them).
+    const JitBlock &loop = *tableBlock;
+    if (loop.loopPeriod == 0u || m_state.pc != startPc || m_stopRequested)
+        return true;
+    uint64_t at = entry;
+    const bool fsset = loop.fdivOffset != JitBlock::kNone && fssetPending(); // the JIT issues none
+    for (;;)
+    {
+        uint64_t next = at + loop.loopPeriod;
+        if (loop.startsWithWaitQ && m_fdiv.valid && m_fdiv.readyCycle > next)
+            next = m_fdiv.readyCycle;
+        if (next + loop.cycles >= budgetEnd)
+            break;
+        if (loop.fdivOffset != JitBlock::kNone && m_fdiv.valid && (m_fdiv.readyCycle > next + loop.fdivOffset || fsset))
+            break;
+        const JitBlock *repeat = &loop;
+        const bool qFirst = loop.qFirstOffset != JitBlock::kNone && m_fdiv.valid && m_fdiv.readyCycle > next &&
+                            m_fdiv.readyCycle <= next + loop.qFirstOffset;
+        if (loop.qFirstOffset != JitBlock::kNone && m_fdiv.valid && m_fdiv.readyCycle > next + loop.qFirstOffset &&
+            m_fdiv.readyCycle <= next + loop.qLastOffset)
+        {
+            repeat = loop.qSyncVariant; // compiled by the first entry that needed it
+            if (repeat == nullptr || repeat->function == nullptr)
+                break;
+        }
+        advanceTo(next);
+        if (!loop.startsWithBranch)
+            m_viBranchBackupValid = false;
+        if (qFirst)
+            m_state.q = m_fdiv.value;
+        repeat->function(&m_state, vuData, this);
+        m_state.pc = startPc + loop.pairs * 8u;
+        if (m_state.branchPending)
+        {
+            m_state.pc = m_state.branchTarget & microAddressMask();
+            m_state.branchPending = false;
+            m_state.branchDelay = 0u;
+        }
+        at = next;
+        if (m_state.pc != startPc || m_stopRequested)
+            break;
+    }
+    if (at != entry)
+    {
+        for (const JitBlock::ReadyRef &write : loop.writeRefs)
+            *write.ready = at + write.offset;
+        if (!loop.writes.empty())
+            jit.readyMax = std::max(jit.readyMax, at + loop.writes.front().offset);
+        advanceTo(at + loop.cycles);
+        jit.exitCycle = m_cycle;
+    }
     return true;
 }
 

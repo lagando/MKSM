@@ -6,6 +6,7 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 ## Resumo em 03/12/2026
 
+- **10/12 (desempenho, VU1):** luta do Sub-Zero ~46 → ~59 quadros/s no Linux, primeira luta 59,9: o JIT da VU1 repete os laços de vértice dentro do próprio bloco e não chama mais o interpretador para o DIV, a sincronização de Q e o desvio do começo do bloco (`PLANO_CORRECOES.md` §6, `ARQUITETURA.md` §3). Conferido bit a bit contra o interpretador em sete save states.
 - **10/12 (lista de golpes, todos):** conferida pela RAM nos 59 lutadores de fora do Versus (especiais iguais aos R1 de cada um, Fatalities do Kung Lao menos Shao Kahn e Goros) e no Versus; README com os 67 lutadores em 100% (pedido do usuário).
 - **09/12 (lista de golpes):** no Start + R1, quem não é monge vê só Basic Moves, os especiais que tem (o R2 sempre, sem os níveis do monge) e as Fatalities dele (Versus) ou as do Kung Lao (fatality emprestada), todas à mostra; os 4 monges continuam iguais (`PLANO_PERSONAGENS.md`, último capítulo).
 - **09/12 (desempenho do Windows):** buffers reaproveitados nos caminhos de cada quadro (GifArbiter, cadeia de DMA, DIRECT da VIF1, CLUT, imagem da janela), PGO refeito e zeramento em linha no MinGW. Windows do usuário: 56,0 → ~58 na primeira luta e 32,5 → ~38 no Sub-Zero; Linux 59,4 e 44,9 → ~47. Detalhes em `PLANO_WINDOWS.md` (W7) e `PLANO_CORRECOES.md`.
