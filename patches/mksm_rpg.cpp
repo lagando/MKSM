@@ -728,6 +728,43 @@ namespace mksm_rpg
         // Baraka 83, Reptile 84, Sub-Zero 88, Kitana 89, Johnny Cage 90). Ganham item, agarrão, agarrão correndo e L1 de
         // finalizar. Do 91 em diante o jogo trava (PLANO_PERSONAGENS.md §2c).
         bool foraVersus(int32_t b) { return b >= 2 && b < 91 && b != 82 && b != 83 && b != 84 && b != 88 && b != 89 && b != 90; }
+        // Força do arremesso do item (10/12): a cabeça voando é o ponto 17 da lista de pontos de golpe do objeto
+        // (0x624290 + (obj+0x68 - 1)*0x420, 0x10 bytes por ponto), movido pela própria animação de jogar (0x96, a mesma
+        // para todos). No esqueleto dos monges esse ponto anda em linha reta até o inimigo; no dos outros ele fica preso a
+        // um osso que gira e faz um laço, e não acerta ninguém. Para quem é de fora do Versus, reescreve o ponto com o voo
+        // medido no Liu Kang: distância a partir da soltura (quadro 12) e altura sobre o chão, quadro a quadro, para a frente
+        // do jogador (que faceNearestEnemy já virou para o inimigo).
+        constexpr int kThrowFrom = 12, kThrowTo = 57;
+        constexpr int16_t kThrowDist[kThrowTo - kThrowFrom + 1] = {
+            0, 68, 174, 580, 951, 1136, 1338, 1555, 1782, 2018, 2258, 2499, 2737, 2969, 3193, 3404, 3601, 3795, 3987, 4174, 4355, 4527, 4690,
+            4841, 4978, 5101, 5207, 5255, 5343, 5440, 5542, 5647, 5751, 5851, 5950, 6052, 6151, 6242, 6322, 6395, 6461, 6520, 6575, 6627, 6687, 6739};
+        constexpr int16_t kThrowHeight[kThrowTo - kThrowFrom + 1] = {
+            -725, -777, -833, -865, -721, -683, -671, -667, -666, -667, -669, -673, -682, -681, -683, -673, -659, -630, -584, -527, -461, -391,
+            -321, -253, -192, -142, -106, -93, -90, -106, -133, -163, -186, -193, -179, -147, -110, -76, -57, -55, -66, -82, -96, -102, -98, -88};
+        struct ThrowState { uint32_t anim = 0; int frame = 0; float sx = 0, sz = 0, th = 0; } g_throw[2];
+        void throwStep(uint8_t *rdram, int k)
+        {
+            const uint32_t o = 0x5E6B40u + k * 0x33C0u;
+            ThrowState &t = g_throw[k];
+            const uint32_t an = rd32(rdram, o + 0x20u);
+            if (an != t.anim) { t.anim = an; t.frame = 0; }
+            else ++t.frame;
+            if (an != 0x96u || !rd32(rdram, 0x6826A8u + k * 4u) || !foraVersus(static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16)))
+                return;
+            const uint32_t idx = rd32(rdram, o + 0x68u) - 1u;
+            if (idx > 1u) return;
+            const uint32_t pt = 0x624290u + idx * 0x420u + 17u * 0x10u;
+            if (t.frame == kThrowFrom)
+            {
+                t.sx = rdf(rdram, pt); t.sz = rdf(rdram, pt + 8u);
+                t.th = rdf(rdram, o + 0x94u) * 6.2831853f / 4096.0f;
+            }
+            if (t.frame < kThrowFrom || t.frame > kThrowTo) return;
+            const float d = kThrowDist[t.frame - kThrowFrom];
+            wrf(rdram, pt, t.sx - std::sin(t.th) * d);
+            wrf(rdram, pt + 4u, rdf(rdram, o + 0x84u) + kThrowHeight[t.frame - kThrowFrom]);
+            wrf(rdram, pt + 8u, t.sz - std::cos(t.th) * d);
+        }
         // Inimigo com o bloco de um jogador (a lista é uma por bloco; os inimigos também passam pelo casador, medido em 02/12):
         // o nó próprio depois do enxerto que casou que o casador teria escolhido no lugar dele: o primeiro com o mesmo botão cujas
         // exigências de segurado no +0x08 (0x100–0x80000, func_16B950: direções, botões de face, R1, R2, L1, L2) batem com os
@@ -2071,6 +2108,17 @@ namespace mksm_rpg
             }
         }
 
+        // Depois da func_2ED5C0 (calcula os pontos de golpe de todos os objetos) o jogo chama a func_3069A0, só dali e uma vez
+        // por quadro, antes da colisão: o ponto da cabeça é reescrito na entrada dela (um gancho depois da 2ED5C0 podia rodar
+        // antes de ela terminar, ARQUITETURA.md §5).
+        PS2Runtime::RecompiledFunction g_origAfterPoints;
+        void hookAfterPoints(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            for (int k = 0; k < 2; ++k)
+                throwStep(rdram, k);
+            g_origAfterPoints(rdram, ctx, runtime);
+        }
+
         void replace(PS2Runtime &runtime, uint32_t address, PS2Runtime::RecompiledFunction hook, PS2Runtime::RecompiledFunction &original)
         {
             original = runtime.lookupFunction(address);
@@ -2099,6 +2147,7 @@ namespace mksm_rpg
         replace(runtime, 0x1285C8u, hookFatOver, g_origFatOver);
         replace(runtime, 0x284FE0u, hookDamage, g_origDamage);
         replace(runtime, 0x183978u, hookFrame, g_origFrame);
+        replace(runtime, 0x3069A0u, hookAfterPoints, g_origAfterPoints);
         replace(runtime, 0x16C968u, hookMatch, g_origMatch);
         replace(runtime, 0x1CE6E8u, hookLoadChar, g_origLoadChar);
         replace(runtime, 0x3195F8u, hookRequest, g_origRequest);

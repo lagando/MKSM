@@ -6,6 +6,7 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 ## Resumo em 03/12/2026
 
+- **10/12 (força do arremesso):** a cabeça jogada por quem é de fora do Versus agora voa reto e acerta (Jade: Oni 147 → 97, "2 HITS"). A cabeça voando é o ponto 17 da lista de pontos de golpe, que no esqueleto deles fazia um laço; o `throwStep` reescreve o ponto com o voo medido no Liu Kang (`PLANO_PERSONAGENS.md`, "Força do arremesso"). Falta o usuário jogar.
 - **10/12 (desempenho, VU1):** luta do Sub-Zero ~46 → ~59 quadros/s no Linux, primeira luta 59,9: o JIT da VU1 repete os laços de vértice dentro do próprio bloco e não chama mais o interpretador para o DIV, a sincronização de Q e o desvio do começo do bloco (`PLANO_CORRECOES.md` §6, `ARQUITETURA.md` §3). Conferido bit a bit contra o interpretador em sete save states.
 - **10/12 (lista de golpes, todos):** conferida pela RAM nos 59 lutadores de fora do Versus (especiais iguais aos R1 de cada um, Fatalities do Kung Lao menos Shao Kahn e Goros) e no Versus; README com os 67 lutadores em 100% (pedido do usuário).
 - **09/12 (lista de golpes):** no Start + R1, quem não é monge vê só Basic Moves, os especiais que tem (o R2 sempre, sem os níveis do monge) e as Fatalities dele (Versus) ou as do Kung Lao (fatality emprestada), todas à mostra; os 4 monges continuam iguais (`PLANO_PERSONAGENS.md`, último capítulo).
