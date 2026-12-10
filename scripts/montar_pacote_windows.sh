@@ -45,7 +45,8 @@ find "$BW/pgo" -maxdepth 1 -name "*.gcda" ! -name "#*" -exec cp {} "$P/vendor/pg
 { echo "LIBRARY vulkan-1.dll"; echo EXPORTS
   grep -rhoE '\bvk[A-Z][A-Za-z0-9]+\(' "$P/vendor/PS2Recomp/ps2xRuntime/src" | tr -d '(' | sort -u; } > "$P/vendor/vulkan-1.def"
 mkdir -p "$P/vendor/modelo_portatil"
-for f in Jogar.bat LEIA-ME.txt; do # medição e roteiro de teste ficam fora do release cp "$RAIZ/portatil/MKSM-windows/$f" "$P/vendor/modelo_portatil/"; done
+# medição e roteiro de teste ficam fora do release
+for f in Jogar.bat LEIA-ME.txt; do cp "$RAIZ/portatil/MKSM-windows/$f" "$P/vendor/modelo_portatil/"; done
 sed -i '/Jogar-medindo/,/amostras_windows/d' "$P/vendor/modelo_portatil/LEIA-ME.txt"
 { echo "# Configuração do jogo: tire o # da frente de uma linha VAR=valor para usar."
   sed -n '3,/^set -euo/{/^#/p}' scripts/jogar.sh; } | sed 's/$/\r/' > "$P/vendor/modelo_portatil/mksm.ini"
@@ -59,8 +60,8 @@ unzip -q "$WINLIBS" -d "$P/ferramentas"
 if find "$P" \( -iname '*.iso' -o -name 'SLUS_*' -o -name '*.gsr' \) | grep -q .; then
     echo "Arquivo do jogo no pacote: abortado" >&2; exit 1
 fi
-mkdir -p dist
-rm -f dist/ShaolinMonksRPG-Windows.zip
+mkdir -p "$RAIZ/dist"
+rm -f "$RAIZ/dist/ShaolinMonksRPG-Windows.zip"
 (cd "$OBRA" && zip -qr -9 "$RAIZ/dist/ShaolinMonksRPG-Windows.zip" ShaolinMonksRPG)
 rm -rf "$OBRA"
 ls -la "$RAIZ/dist/ShaolinMonksRPG-Windows.zip"

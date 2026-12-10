@@ -36,8 +36,8 @@ done
 if find "$P" \( -iname '*.iso' -o -name 'SLUS_*' -o -iname '*.elf' -o -name '*.gsr' \) | grep -q .; then
     echo "Arquivo do jogo no pacote: abortado" >&2; exit 1
 fi
-mkdir -p dist
-rm -f dist/ShaolinMonksRPG-Linux.zip
+mkdir -p "$RAIZ/dist"
+rm -f "$RAIZ/dist/ShaolinMonksRPG-Linux.zip"
 (cd "$OBRA" && zip -qr -9 "$RAIZ/dist/ShaolinMonksRPG-Linux.zip" ShaolinMonksRPG)
 rm -rf "$OBRA"
 ls -la "$RAIZ/dist/ShaolinMonksRPG-Linux.zip"
