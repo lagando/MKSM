@@ -984,7 +984,7 @@ namespace mksm_rpg
         // conta os itens ao entrar no nó (0x5D26A8), então o filtro fica aplicado durante a sala. A árvore de um monge que joga
         // não é tocada (no co-op monge + outro, o outro continua vendo a lista inteira se abrir a árvore desse monge).
         struct MenuNode { uint32_t node = 0, n = 0, kids[12] = {}, fn = 0, fkids[12] = {}; };
-        MenuNode g_menuNodes[8]; // raiz e Specials de cada uma das 4 árvores
+        MenuNode g_menuNodes[4]; // raiz de cada uma das 4 árvores
         uint32_t g_menuFile = 0;
         bool menuChildren(const uint8_t *rdram, uint32_t node, uint32_t &n, uint32_t kids[12])
         {
@@ -1018,12 +1018,34 @@ namespace mksm_rpg
             for (uint32_t i = 0; i < m.n; ++i) wr32(rdram, node + 0x30u + 4u * i, wk[i]);
             wr32(rdram, node + 0xCu, wn);
         }
+        // Nós próprios do menu, um bloco de 0x400 por árvore em 0xE8000 (RAM livre, ARQUITETURA.md §1): +0x000 Specials
+        // (só os especiais que o lutador tem, cada um uma folha sem os níveis da loja do monge), +0x080 as folhas, +0x200
+        // Fatalities do lutador do Versus e +0x280 as folhas dela. O pai de cada um é a raiz da árvore, para o "voltar".
+        constexpr uint32_t kMenuArea = 0xE8000u;
+        uint32_t menuCopy(uint8_t *rdram, uint32_t dst, uint32_t tpl, uint32_t parent, uint32_t txt, uint32_t desc)
+        {
+            std::memmove(rdram + dst, rdram + (tpl & PS2_RAM_MASK), 0x30);
+            wr32(rdram, dst + 0x10u, parent), wr32(rdram, dst + 0x18u, txt), wr32(rdram, dst + 0x1Cu, desc);
+            return dst;
+        }
+        uint32_t menuList(uint8_t *rdram, uint32_t dst, uint32_t tpl, uint32_t parent, const uint32_t *kids, uint32_t n)
+        {
+            std::memmove(rdram + dst, rdram + (tpl & PS2_RAM_MASK), 0x30);
+            wr32(rdram, dst + 0xCu, n), wr32(rdram, dst + 0x10u, parent), wr32(rdram, dst + 0x14u, dst + 0x30u);
+            for (uint32_t i = 0; i < n; ++i) wr32(rdram, dst + 0x30u + 4u * i, kids[i]), wr32(rdram, kids[i] + 0x10u, dst);
+            return dst;
+        }
         void filterMovesMenu(uint8_t *rdram, uint32_t save, bool kungLaoJoga)
         {
             const uint32_t file = rd32(rdram, 0x5D2670u);
             if (!file || (file & 3u) || rd32(rdram, file) != 0x4450264Du || rd32(rdram, file + 0xCu) != 4u) return;
             static const int monkRoot[4] = {0, 1, 88, 82}; // ordem das árvores no arquivo
+            // Fatalities dos lutadores do Versus no arquivo de textos: nome em base + i, comando em base + 0x78 + i; só as que têm
+            // nome (as outras são "(PH) ...", nunca feitas)
+            struct FatVs { int f; uint32_t base, n; };
+            static const FatVs fatVs[4] = {{83, 0x462u, 2u}, {84, 0x46Eu, 3u}, {89, 0x486u, 2u}, {90, 0x492u, 3u}};
             bool monkUses[4] = {}, outro = false, fatKL = false;
+            const FatVs *vs = nullptr;
             uint32_t especiais = 0; // bits: 1 quadrado, 2 triângulo, 4 bola
             for (int j = 0; j < 2; ++j)
             {
@@ -1032,8 +1054,10 @@ namespace mksm_rpg
                 const int r = static_cast<int>(std::find(monkRoot, monkRoot + 4, f) - monkRoot);
                 if (r < 4) { monkUses[r] = true; continue; }
                 outro = true;
-                // a fatality emprestada é a do Kung Lao (as do Versus não estão no arquivo); o L1 dos Goros 47 e 57 e do Shao Kahn 64
-                // não chega ao FINISH HIM (PLANO_AJUSTES.md A6)
+                for (const FatVs &v : fatVs)
+                    if (v.f == f && !vs) vs = &v;
+                // a fatality emprestada é a do Kung Lao; o L1 dos Goros 47 e 57 e do Shao Kahn 64 não chega ao FINISH HIM
+                // (PLANO_AJUSTES.md A6)
                 fatKL |= foraVersus(f) && !kungLaoJoga && f != 47 && f != 57 && f != 64;
                 const int32_t block = static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16);
                 if (block < 0 || block >= 256) continue;
@@ -1042,31 +1066,59 @@ namespace mksm_rpg
                         especiais |= rd32(rdram, n + 0x14u) == 0x80u ? 1u : rd32(rdram, n + 0x14u) == 0x10u ? 2u : rd32(rdram, n + 0x14u) == 0x20u ? 4u : 0u;
             }
             if (file != g_menuFile) g_menuFile = file, std::fill(std::begin(g_menuNodes), std::end(g_menuNodes), MenuNode{});
+            const auto childWith = [&](uint32_t node, uint32_t txt) -> uint32_t {
+                for (uint32_t c = 0; node && !(node & 3u) && c < rd32(rdram, node + 0xCu) && c < 12u; ++c)
+                    if (const uint32_t kid = rd32(rdram, node + 0x30u + 4u * c); kid && !(kid & 3u) && rd32(rdram, kid + 0x18u) == txt) return kid;
+                return 0u; };
+            const uint32_t klFat = fatKL ? childWith(rd32(rdram, file + 0x24u), 0x190u) : 0u; // Fatalities da árvore do Kung Lao
             for (uint32_t i = 0; i < 4; ++i)
             {
                 const uint32_t root = rd32(rdram, file + 0x20u + 4u * i);
                 if (!root || (root & 3u) || root - file > 0x10000u) continue;
                 const bool restore = !outro || monkUses[i];
-                // Basic Moves, Specials e, para quem pega a fatality do Kung Lao, as Fatalities da árvore dele
-                const uint32_t klRoot = rd32(rdram, file + 0x24u);
-                uint32_t klFat = 0;
-                for (uint32_t c = 0; fatKL && klRoot && !(klRoot & 3u) && c < rd32(rdram, klRoot + 0xCu) && c < 12u; ++c)
-                    if (const uint32_t kid = rd32(rdram, klRoot + 0x30u + 4u * c); rd32(rdram, kid + 0x18u) == 0x190u) klFat = kid;
-                menuApply(rdram, g_menuNodes[2 * i], root, restore, [&](uint32_t kid) -> uint32_t {
-                    const uint32_t t = rd32(rdram, kid + 0x18u);
-                    return t == 0x192u || t == 0x1CDu ? kid : t == 0x190u ? klFat : 0u; });
-                const MenuNode &rm = g_menuNodes[2 * i];
-                for (uint32_t c = 0; rm.node == root && c < rm.n; ++c)
+                MenuNode &rm = g_menuNodes[i];
+                uint32_t mySpec = 0, myFat = 0;
+                if (!restore && rm.node == root) // nós próprios, a partir dos originais desta árvore
                 {
-                    const uint32_t kid = rm.kids[c];
-                    if (kid && !(kid & 3u) && kid - file < 0x10000u && rd32(rdram, kid + 0x18u) == 0x1CDu)
+                    const uint32_t area = kMenuArea + i * 0x400u;
+                    uint32_t spec = 0, fat = 0, plat = 0;
+                    for (uint32_t c = 0; c < rm.n; ++c)
                     {
-                        menuApply(rdram, g_menuNodes[2 * i + 1], kid, restore, [&](uint32_t k) -> uint32_t {
-                            const uint32_t t = rd32(rdram, k + 0x18u);
-                            return t == 0x1D5u || (t == 0x1D2u && (especiais & 1u)) || (t == 0x1D3u && (especiais & 2u)) || (t == 0x1D4u && (especiais & 4u)) ? k : 0u; });
-                        break;
+                        const uint32_t t = rd32(rdram, rm.kids[c] + 0x18u);
+                        spec = t == 0x1CDu ? rm.kids[c] : spec, fat = t == 0x190u ? rm.kids[c] : fat, plat = t == 0x1CEu ? rm.kids[c] : plat;
+                    }
+                    const uint32_t leafTpl = plat && rd32(rdram, plat + 0xCu) ? rd32(rdram, plat + 0x30u) : 0u; // folha sem compra (Wall Climb)
+                    if (spec && leafTpl)
+                    {
+                        uint32_t kids[4], n = 0;
+                        for (uint32_t c = 0; c < rd32(rdram, spec + 0xCu) && c < 4u; ++c)
+                        {
+                            const uint32_t sp = rd32(rdram, spec + 0x30u + 4u * c), t = rd32(rdram, sp + 0x18u);
+                            if (t == 0x1D5u || (t == 0x1D2u && (especiais & 1u)) || (t == 0x1D3u && (especiais & 2u)) || (t == 0x1D4u && (especiais & 4u)))
+                            {
+                                kids[n] = menuCopy(rdram, area + 0x80u + n * 0x30u, leafTpl, 0, t, rd32(rdram, sp + 0x1Cu));
+                                wr32(rdram, kids[n] + 0x24u, 0xFFFFFFFFu), wr32(rdram, kids[n] + 0x2Cu, 1u); // sem a imagem do monge; à mostra
+                                ++n;
+                            }
+                        }
+                        mySpec = menuList(rdram, area, spec, root, kids, n);
+                    }
+                    if (vs && fat && rd32(rdram, fat + 0xCu))
+                    {
+                        uint32_t kids[3];
+                        for (uint32_t k = 0; k < vs->n; ++k)
+                        {
+                            kids[k] = menuCopy(rdram, area + 0x280u + k * 0x30u, rd32(rdram, fat + 0x30u), 0, vs->base + k, vs->base + 0x78u + k);
+                            wr32(rdram, kids[k] + 0x24u, 0xFFFFFFFFu), wr32(rdram, kids[k] + 0x2Cu, 1u); // sem imagem do monge; à mostra
+                            wr32(rdram, kids[k], 0x4D4B0000u + vs->base + k); // identificador próprio (com o do modelo, só a 1ª aparecia)
+                        }
+                        myFat = menuList(rdram, area + 0x200u, fat, root, kids, vs->n);
                     }
                 }
+                // Basic Moves, os Specials próprios e as Fatalities do Versus ou as do Kung Lao (fatality emprestada)
+                menuApply(rdram, rm, root, restore, [&](uint32_t kid) -> uint32_t {
+                    const uint32_t t = rd32(rdram, kid + 0x18u);
+                    return t == 0x192u ? kid : t == 0x1CDu ? mySpec : t == 0x190u ? (myFat ? myFat : klFat) : 0u; });
             }
         }
         void hookFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
