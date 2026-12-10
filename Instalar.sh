@@ -54,6 +54,10 @@ scripts/instalar.sh ${iso:+"$iso"}
 echo "== Montando a pasta do jogo"
 scripts/empacotar_linux.sh
 
+# Atalho na pasta principal, para não precisar entrar em portatil/MKSM-linux.
+printf '#!/usr/bin/env bash\nexec "$(dirname "$0")/portatil/MKSM-linux/jogar.sh" "$@"\n' > Jogar.sh
+chmod +x Jogar.sh
+
 echo
-echo "Pronto! Para jogar: dois cliques em portatil/MKSM-linux/jogar.sh (ou rode ./jogar.sh dentro dela)."
+echo "Pronto! Para jogar: dois cliques em Jogar.sh, nesta pasta (ou ./Jogar.sh num terminal)."
 echo "A pasta portatil/MKSM-linux leva o seu jogo: copie-a para onde quiser, mas não a publique."

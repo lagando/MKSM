@@ -4,7 +4,8 @@
 # uso: scripts/montar_pacote_linux.sh   (precisa de um build já configurado em PS2Recomp/out/build, para as fontes)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-RAIZ=$PWD
+# MKSM_RAIZ: repositório com os builds (PS2Recomp/out), quando este script roda de outra árvore (worktree).
+RAIZ=${MKSM_RAIZ:-$PWD}
 DEPS=$RAIZ/PS2Recomp/out/build/_deps
 [ -d "$DEPS" ] || { echo "Falta $DEPS (configure o build uma vez)" >&2; exit 1; }
 OBRA=$(mktemp -d)
@@ -12,6 +13,8 @@ P=$OBRA/ShaolinMonksRPG
 
 echo "== Repositório (só o que está no git)"
 git archive --format=tar --prefix=ShaolinMonksRPG/ HEAD | tar -x -C "$OBRA"
+# Só o instalador deste sistema, para quem baixa não se perder.
+rm -f "$P/Instalar.bat" "$P/jogar_corrigido.sh" "$P"/scripts/*.ps1
 
 echo "== PS2Recomp no commit fixado, com os patches"
 git clone -q "$RAIZ/PS2Recomp" "$OBRA/ps2recomp"
@@ -34,4 +37,4 @@ mkdir -p dist
 rm -f dist/ShaolinMonksRPG-Linux.zip
 (cd "$OBRA" && zip -qr -9 "$RAIZ/dist/ShaolinMonksRPG-Linux.zip" ShaolinMonksRPG)
 rm -rf "$OBRA"
-ls -la dist/ShaolinMonksRPG-Linux.zip
+ls -la "$RAIZ/dist/ShaolinMonksRPG-Linux.zip"

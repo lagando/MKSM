@@ -25,7 +25,7 @@
 
 🌐 Project page (Portuguese): **[lagando.com.br/shaolinmonks](https://lagando.com.br/shaolinmonks/)**
 
-**Unpack → put your game's ISO in `coloque_o_jogo_aqui` → double-click `Instalar.bat` (Windows) or `Instalar.sh` (Linux).** The first run builds for a few hours; after that just open `portatil/…/Jogar.bat` or `jogar.sh`. Details in [Build and run](#build-and-run); every version is on the [Releases page](https://github.com/lagando/MKSM/releases).
+**Unpack → put your game's ISO in `coloque_o_jogo_aqui` → double-click `Instalar.bat` (Windows) or `Instalar.sh` (Linux).** The first run builds for a few hours; after that just open the `Jogar.bat` or `Jogar.sh` that appears in the main folder. Details in [Build and run](#build-and-run); every version is on the [Releases page](https://github.com/lagando/MKSM/releases).
 
 > The zip contains neither the game nor a prebuilt executable: it builds the game on your PC from your own ISO.
 
@@ -222,7 +222,7 @@ Which fighters can finish the story start to finish. The goal is to get all of t
 3. Double-click the installer:
    - **Linux:** `Instalar.sh`. It installs what is missing (asks for your password once), builds and assembles `portatil/MKSM-linux`.
    - **Windows:** `Instalar.bat`. It builds on Windows itself with the kit shipped in the Windows zip (GCC, CMake and Ninja, in the `ferramentas` folder), **without installing anything, without admin and without internet**, assembles `portatil\MKSM-windows` and, at the end, deletes the kit and the intermediate files.
-4. Play: double-click `jogar.sh` (Linux) or `Jogar.bat` (Windows) inside the `portatil` folder.
+4. Play: double-click `Jogar.sh` (Linux) or `Jogar.bat` (Windows), which the installer creates in the main folder (a shortcut to the `portatil` folder). Each zip ships only its own system's installer.
 
 The first build takes a few hours. If it stops halfway, run the installer again: finished steps are skipped. The `portatil` folder contains your game: it is for you only.
 

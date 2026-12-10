@@ -25,7 +25,7 @@
 
 🌐 Página do projeto: **[lagando.com.br/shaolinmonks](https://lagando.com.br/shaolinmonks/)**
 
-**Descompacte → ponha a ISO do seu jogo em `coloque_o_jogo_aqui` → dois cliques em `Instalar.bat` (Windows) ou `Instalar.sh` (Linux).** A primeira vez compila por algumas horas; depois é só abrir `portatil/…/Jogar.bat` ou `jogar.sh`. Detalhes em [Compilar e rodar](#compilar-e-rodar); todas as versões na [página de Releases](https://github.com/lagando/MKSM/releases).
+**Descompacte → ponha a ISO do seu jogo em `coloque_o_jogo_aqui` → dois cliques em `Instalar.bat` (Windows) ou `Instalar.sh` (Linux).** A primeira vez compila por algumas horas; depois é só abrir o `Jogar.bat` ou `Jogar.sh` que aparece na pasta principal. Detalhes em [Compilar e rodar](#compilar-e-rodar); todas as versões na [página de Releases](https://github.com/lagando/MKSM/releases).
 
 > O zip não traz o jogo nem um executável pronto: ele compila o jogo no seu PC a partir da sua própria ISO.
 
@@ -224,7 +224,7 @@ Quais lutadores conseguem zerar a história do início ao fim. A meta é deixar 
 3. Dê dois cliques no instalador:
    - **Linux:** `Instalar.sh`. Ele instala o que faltar (pede a senha uma vez), compila e monta `portatil/MKSM-linux`.
    - **Windows:** `Instalar.bat`. Compila no próprio Windows com o kit que vem no zip do Windows (GCC, CMake e Ninja, na pasta `ferramentas`), **sem instalar nada, sem administrador e sem internet**, monta `portatil\MKSM-windows` e, no fim, apaga o kit e os arquivos intermediários.
-4. Jogue: dois cliques em `jogar.sh` (Linux) ou `Jogar.bat` (Windows) dentro da pasta `portatil`.
+4. Jogue: dois cliques em `Jogar.sh` (Linux) ou `Jogar.bat` (Windows), que o instalador cria na pasta principal (atalho para a pasta `portatil`). Cada zip traz só o instalador do seu sistema.
 
 A primeira compilação leva algumas horas. Se parar no meio, rode o instalador de novo: as etapas prontas são puladas. A pasta `portatil` leva o seu jogo: é só para você.
 

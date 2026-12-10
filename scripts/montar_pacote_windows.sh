@@ -6,7 +6,8 @@
 #   Precisa do build do Linux (fontes das bibliotecas) e do build do Windows (shaders, zip do FFmpeg) já feitos.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-RAIZ=$PWD
+# MKSM_RAIZ: repositório com os builds (PS2Recomp/out), quando este script roda de outra árvore (worktree).
+RAIZ=${MKSM_RAIZ:-$PWD}
 WINLIBS=$(realpath "$1")
 DEPS=$RAIZ/PS2Recomp/out/build/_deps BW=$RAIZ/PS2Recomp/out/build-win
 for f in "$DEPS" "$BW/ps2xRuntime/gs_shaders" "$WINLIBS"; do [ -e "$f" ] || { echo "Falta $f" >&2; exit 1; }; done
@@ -17,6 +18,8 @@ P=$OBRA/ShaolinMonksRPG
 
 echo "== Repositório (só o que está no git)"
 git archive --format=tar --prefix=ShaolinMonksRPG/ HEAD | tar -x -C "$OBRA"
+# Só o instalador deste sistema, para quem baixa não se perder.
+rm -f "$P/Instalar.sh" "$P/jogar_corrigido.sh" "$P"/scripts/*.sh
 
 echo "== PS2Recomp no commit fixado, com os patches"
 git clone -q "$RAIZ/PS2Recomp" "$OBRA/ps2recomp"
@@ -56,4 +59,4 @@ mkdir -p dist
 rm -f dist/ShaolinMonksRPG-Windows.zip
 (cd "$OBRA" && zip -qr -9 "$RAIZ/dist/ShaolinMonksRPG-Windows.zip" ShaolinMonksRPG)
 rm -rf "$OBRA"
-ls -la dist/ShaolinMonksRPG-Windows.zip
+ls -la "$RAIZ/dist/ShaolinMonksRPG-Windows.zip"

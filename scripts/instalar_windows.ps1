@@ -81,6 +81,9 @@ foreach ($item in Get-ChildItem extraido_full) {
     Move-Item $item.FullName "$Out\jogo\" -Force
 }
 
+# Atalho na pasta principal, para não precisar entrar em portatil\MKSM-windows.
+Set-Content -Path 'Jogar.bat' -Encoding ASCII -Value "@echo off`r`ncall `"%~dp0portatil\MKSM-windows\Jogar.bat`""
+
 Passo 'Limpando (apaga o kit e o que foi intermediário; o jogo fica em portatil\MKSM-windows)'
 # O jogo já está pronto: um erro aqui só deixa sobras. Remove-Item -Recurse às vezes falha com "o diretório não está
 # vazio" (antivírus ou indexador segurando um arquivo por um instante; visto também no Wine): tenta de novo e usa o rd.
@@ -92,4 +95,4 @@ foreach ($p in 'ferramentas', 'vendor', 'PS2Recomp', 'output', 'extraido', 'extr
     if (Test-Path $p) { Write-Host "Aviso: não consegui apagar a pasta $p (pode apagar à mão; o jogo já está pronto)." -ForegroundColor Yellow }
 }
 Write-Host ""
-Write-Host "Pronto! Abra a pasta portatil\MKSM-windows e dê dois cliques em Jogar.bat." -ForegroundColor Green
+Write-Host "Pronto! Para jogar, dê dois cliques em Jogar.bat (nesta pasta)." -ForegroundColor Green
