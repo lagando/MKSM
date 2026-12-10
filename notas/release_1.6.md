@@ -12,16 +12,6 @@
 - **Camera after a statue fight:** the fight camera stayed stuck close to the player after winning. It now goes back to the room's camera.
 - Up to six enemies per statue.
 
-## Save state
-
-- **F5 saves and F6 loads in every build.** Before, it needed `MKSM_SAVESTATE=1` in `mksm.ini`, and a folder built from scratch did not have that line, so save state did nothing. `MKSM_SAVESTATE=0` turns it off. A save state only loads in the same build that made it.
-
-## Performance
-
-- **Windows:** gameplay at 59–60 frames/s on the test PC (i7-7700HQ + GTX 1050), up from ~51: the profile-guided build now really applies when compiled on Windows, GPU memory is reused instead of allocated every frame, and faster locks. The IOP processor's recompiler runs faster on Windows (it no longer saves 10 registers on every block, and compares code without a C runtime call): +1.3 frames/s in the first fight under Wine. Fights are still behind Linux (under Wine, ~46 against ~58 frames/s in the first fight, ~28 against ~42 against Sub-Zero); the plan is in `PLANO_WINDOWS.md`.
-- The GS worker thread is now pinned to its own core like the other heavy threads (Linux: the GS ~1 ms lighter per frame; Windows under Wine: +1.7 frames/s in the first fight).
-- `Jogar-medindo.bat` also writes `amostras_windows.txt` (where each thread spends its time); send it along with `medida.txt` if the game stutters.
-
 ## Project
 
 - New project logo, made by Lagando, in the README and on the page **[lagando.com.br/shaolinmonks](https://lagando.com.br/shaolinmonks/)**.
