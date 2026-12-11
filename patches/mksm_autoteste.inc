@@ -50,6 +50,12 @@
         boss.chefes = 0b101;
         if (pontosTotais(c, boss) != 2 * c.pontosPorChefe) // nível 1: só os dois chefes
             return false;
+        Efeitos fur; // Fúria Sem Fim +2% por acerto até +40%; combo do 5º acerto; Adrenalina 3 s; Caçador; especial
+        fur.v[EfFuriaSemFim] = 1.0, fur.v[EfDanoCombo] = 0.06, fur.v[EfAdrenalina] = 0.2, fur.v[EfCacador] = 0.25, fur.v[EfDanoEspecial] = 0.06;
+        if (std::fabs(bonusCombate(fur, 1, ~0u, false, false) - 1.0) > 1e-9 || std::fabs(bonusCombate(fur, 4, ~0u, false, false) - 1.06) > 1e-9 ||
+            std::fabs(bonusCombate(fur, 5, ~0u, false, false) - 1.08 * 1.06) > 1e-9 || std::fabs(bonusCombate(fur, 99, ~0u, false, false) - 1.4 * 1.06) > 1e-9 ||
+            std::fabs(bonusCombate(fur, 1, 100u, true, true) - 1.2 * 1.25 * 1.06) > 1e-9 || std::fabs(bonusCombate(fur, 1, 180u, false, false) - 1.0) > 1e-9)
+            return false;
         Efeitos sus, fin; // Último Suspiro: 60% mais abaixo de 25% de vida, 20% menos acima de 75%; Golpe Final: inimigo abaixo de 20%
         sus.v[EfUltimoSuspiro] = 1.0, fin.v[EfGolpeFinal] = 0.5;
         if (std::fabs(bonusSituacao(sus, 20, 100, 50, 100) - 1.6) > 1e-9 || std::fabs(bonusSituacao(sus, 90, 100, 50, 100) - 0.8) > 1e-9 ||

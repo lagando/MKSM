@@ -158,7 +158,8 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 ### [ ] T6 Dificuldade por fase e por moedas
 - Como em 06/12 (§6): mapa dos bits das moedas (save antes e depois de pegar cada uma), tabela sala → fase, chaves no `mksm.ini`, linha na aba RPG.
 
-### [ ] T7 Chaves e notáveis médios
+### [x] T7 Chaves e notáveis médios
+- **Feito (11/12):** Muralha (dano de chefe −50%, pelo bloco do atacante em `kChefes`), Caçador de Demônios (+25% em Onis 15/33/36/37, Tarkatas 14/28 e demônios 10–13), Adrenalina (+20% por 3 s depois de apanhar), Fúria Sem Fim (+2% por acerto do combo até +40%, com o contador próprio por jogador que zera ao apanhar ou 2 s sem acertar), dano de combo (do 5º acerto), dano de especial (a animação atual está num nó com R1 da lista em pé, `animEspecial`), Carniceiro (ganho da barra 2× no gancho da `func_17BB50`, mudando o `$f12` antes da original; a fatality, golpe que tira a vida inteira, cura 30%). Bônus de combate numa função pura com autoteste (`bonusCombate`). Medido: Johnny com o caminho até o Caçador, jab no Oni com ×1,25 a mais.
 - Imortal, Fúria Sem Fim, Carniceiro, Sede, Muralha, Caçador de Demônios, Adrenalina, e os pequenos de combo, especial e barra de fatality. Um de cada vez, cada um testado num save com inimigo (`MKSM_SALA=0x61`).
 
 ### [ ] T8 Balanceamento com o usuário

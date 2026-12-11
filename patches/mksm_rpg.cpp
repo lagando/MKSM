@@ -115,6 +115,23 @@ namespace mksm_rpg
             Efeitos() { for (int i = 0; i < EfCount; ++i) v[i] = i >= EfDanoMais && i <= EfRouboMais ? 1.0 : 0.0; }
         };
         double rouboFrac(const Efeitos &e) { return e.v[EfRoubo] * e.v[EfRouboMais]; }
+        // Dano a mais no combate: Fúria Sem Fim (+2% por acerto do combo, até +40%), dano de combo (do 5º acerto), Adrenalina
+        // (3 s depois de apanhar), Caçador de Demônios (Onis, Tarkatas, demônios) e dano de especial (R1 + botão).
+        double bonusCombate(const Efeitos &e, int combo, uint32_t desdeGolpe, bool demonio, bool especial)
+        {
+            double x = 1.0;
+            if (e.v[EfFuriaSemFim] > 0)
+                x *= 1.0 + std::min(0.4, 0.02 * std::max(0, combo - 1));
+            if (combo >= 5)
+                x *= 1.0 + e.v[EfDanoCombo];
+            if (desdeGolpe < 180u)
+                x *= 1.0 + e.v[EfAdrenalina];
+            if (demonio)
+                x *= 1.0 + e.v[EfCacador];
+            if (especial)
+                x *= 1.0 + e.v[EfDanoEspecial];
+            return x;
+        }
         // Dano a mais pela situação: Último Suspiro (vida de quem bate) e Golpe Final (inimigo com menos de 20% de vida).
         double bonusSituacao(const Efeitos &e, int32_t hp, int32_t max, int32_t alvoHp, int32_t alvoMax)
         {
@@ -155,8 +172,10 @@ namespace mksm_rpg
             bool refazerFinal = false; // o refazer da sala final já foi dado
             uint32_t chefes = 0; // chefes da história derrotados, um bit cada (+1 ponto cada)
             bool aviso = false; // os pontos voltaram livres (save antigo com atributos, ou nós soltos)
-            uint32_t ultimoGolpe = 0; // vsync (0x67B79C) do último golpe recebido: Pele Fechada
+            uint32_t ultimoGolpe = 0; // vsync (0x67B79C) do último golpe recebido: Pele Fechada, Adrenalina
             bool imortalUsado = false; // a chave Imortal já salvou nesta sala
+            uint32_t ultimoAcerto = 0; // vsync do último acerto dado
+            int combo = 0;             // acertos seguidos (zera ao apanhar ou 2 s sem acertar): Fúria Sem Fim, dano de combo
         };
         struct State
         {
@@ -614,6 +633,34 @@ namespace mksm_rpg
         // tira nível; fora dele é o jogo voltando ao checkpoint (morreu e continuou: medido, o saldo volta ao do checkpoint).
         // Aí o RPG perde o mesmo XP (com a Sabedoria), sem cair abaixo do começo do nível atual: o XP desde o checkpoint
         // não conta duas vezes e os pontos já gastos continuam valendo.
+        // Inimigo (objeto de luta 0x5E3780 + k×0x33C0, k ≥ 3) dono de uma estrutura de vida (obj+0x210); 0 se não achar.
+        uint32_t inimigoDaVida(const uint8_t *rdram, uint32_t vida)
+        {
+            for (uint32_t k = 3; k < 16; ++k)
+                if (const uint32_t o = 0x5E3780u + k * 0x33C0u; vida && rd32(rdram, o + 0x210u) == vida)
+                    return o;
+            return 0;
+        }
+        int blocoDe(const uint8_t *rdram, uint32_t o) { return o ? static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16) : -1; }
+        bool demonio(int b) { for (int d : {15, 33, 36, 37, 14, 28, 10, 11, 12, 13}) if (d == b) return true; return false; } // Onis, Tarkatas, demônios
+        // A animação está num nó com R1 (botão 0x8 ou condição 0x10000) da lista em pé do lutador: é um especial.
+        bool animEspecial(const uint8_t *rdram, int bloco, uint32_t anim)
+        {
+            if (bloco < 0 || bloco >= 256)
+                return false;
+            uint32_t stack[16], sp = 0, visits = 0;
+            stack[sp++] = rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(bloco) * 0x6Cu);
+            while (sp && visits < 2000)
+                for (uint32_t n = stack[--sp]; n && n < PS2_RAM_SIZE && visits < 2000; n = rd32(rdram, n + 0x24u), ++visits)
+                {
+                    if ((rd32(rdram, n) & 0xFFFFu) == anim && ((rd32(rdram, n + 0x14u) & 0x8u) || (rd32(rdram, n + 0x8u) & 0x10000u)))
+                        return true;
+                    if (const uint32_t sub = rd32(rdram, n + 0x20u); sub && sp < 16)
+                        stack[sp++] = sub;
+                }
+            return false;
+        }
+
         void creditXpLocked(const uint8_t *rdram, uint32_t save, int players)
         {
             for (int j = 0; j < players; ++j)
@@ -689,17 +736,25 @@ namespace mksm_rpg
                         Player &p = g_state.players[target == objs[0] ? 0 : 1];
                         const Efeitos e = efeitosDe(c, p);
                         scaled = takenDamage(c, damage, e, levelLocked(p));
-                        p.ultimoGolpe = rd32(rdram, 0x67B79Cu);
+                        if (e.v[EfMuralha] > 0 && chefeBit(blocoDe(rdram, inimigoDaVida(rdram, attacker))) >= 0) // Muralha: chefes batem menos
+                            scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(scaled * (1.0 - e.v[EfMuralha]))));
+                        p.ultimoGolpe = rd32(rdram, 0x67B79Cu), p.combo = 0;
                         if (e.v[EfImortal] > 0 && !p.imortalUsado && targetHp > 1 && scaled >= targetHp) // um golpe por sala não mata
                             scaled = targetHp - 1, p.imortalUsado = true;
                     }
                     else if (attacker != 0 && (attacker == objs[0] || attacker == objs[1]))
                     {
                         const int who = attacker == objs[0] ? 0 : 1;
-                        const Player &p = g_state.players[who];
+                        Player &p = g_state.players[who];
                         const Efeitos e = efeitosDe(c, p);
                         const int32_t hp = static_cast<int32_t>(rd32(rdram, objs[who] + 0x398u)), max = static_cast<int32_t>(rd32(rdram, objs[who] + 0x3A0u));
-                        const double extra = bonusSituacao(e, hp, max, targetHp, targetMax);
+                        const uint32_t agora = rd32(rdram, 0x67B79Cu), eu = 0x5E6B40u + static_cast<uint32_t>(who) * 0x33C0u;
+                        if (agora - p.ultimoAcerto > 120u) // 2 s sem acertar: o combo acabou
+                            p.combo = 0;
+                        ++p.combo, p.ultimoAcerto = agora;
+                        const double extra = bonusSituacao(e, hp, max, targetHp, targetMax) *
+                            bonusCombate(e, p.combo, p.ultimoGolpe ? agora - p.ultimoGolpe : ~0u, demonio(blocoDe(rdram, inimigoDaVida(rdram, target))),
+                                         e.v[EfDanoEspecial] > 0 && animEspecial(rdram, blocoDe(rdram, eu), rd32(rdram, eu + 0x20u)));
                         scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(dealtDamage(c, damage, e, levelLocked(p)) * extra)));
                         double h = scaled * rouboFrac(e) + g_state.healCarry;
                         if (e.v[EfSede] > 0 && targetHp > 0 && scaled >= targetHp) // Sede: matar cura
@@ -762,17 +817,17 @@ namespace mksm_rpg
                             scaled = static_cast<int32_t>(std::lround(scaled * dealt));
                     }
                 }
+                // Carniceiro: a fatality (golpe que tira a vida inteira) cura 30% da vida de quem a fez.
+                if (g_state.active && story && damage > 0 && targetMax > 0 && damage >= targetMax && attacker &&
+                    (attacker == objs[0] || (objs[1] && attacker == objs[1])))
+                    if (const int who = attacker == objs[0] ? 0 : 1; efeitosDe(cfg(), g_state.players[who]).v[EfCarniceiro] > 0)
+                        heal += static_cast<int32_t>(rd32(rdram, objs[who] + 0x3A0u)) * 3 / 10, healed = objs[who];
                 // Chefe derrotado (o golpe zera a vida de um inimigo da lista): +1 ponto para cada jogador, uma vez por chefe.
                 if (g_state.active && story && damage > 0 && target != objs[0] && target != objs[1])
                     if (const int32_t hp = static_cast<int32_t>(rd32(rdram, target + 0x398u)); hp > 0 && scaled >= hp)
-                        for (uint32_t k = 3; k < 16; ++k)
-                            if (const uint32_t o = 0x5E3780u + k * 0x33C0u; rd32(rdram, o + 0x210u) == target)
-                            {
-                                if (const int bit = chefeBit(static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16)); bit >= 0)
-                                    for (Player &p : g_state.players)
-                                        p.chefes |= 1u << bit;
-                                break;
-                            }
+                        if (const int bit = chefeBit(blocoDe(rdram, inimigoDaVida(rdram, target))); bit >= 0)
+                            for (Player &p : g_state.players)
+                                p.chefes |= 1u << bit;
                 // O Shokan (31, inimigo da estátua do Goro) bate sempre 2× no jogador, com ou sem RPG (pedido do usuário, 06/12):
                 // a luta fica mais difícil. O atacante é a estrutura de vida (obj+0x210) do objeto.
                 if (normalHit && attacker && (target == objs[0] || (objs[1] && target == objs[1])))
@@ -2266,6 +2321,21 @@ namespace mksm_rpg
             }
         }
 
+        // Ganho da barra de fatality (func_17BB50(objeto, ganho em $f12), chamada pela func_1757D0 a cada acerto): o Carniceiro
+        // dobra o ganho de quem o tem. Muda o argumento antes da original (ARQUITETURA.md §5: nada depois dela).
+        PS2Runtime::RecompiledFunction g_origBarGain;
+        void hookBarGain(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            {
+                std::lock_guard<std::mutex> lock(g_mutex);
+                const uint32_t o = getRegU32(ctx, 4);
+                for (int j = 0; j < 2; ++j)
+                    if (g_state.active && o == 0x5E6B40u + static_cast<uint32_t>(j) * 0x33C0u && efeitosDe(cfg(), g_state.players[j]).v[EfCarniceiro] > 0)
+                        ctx->f[12] *= 2.0f;
+            }
+            g_origBarGain(rdram, ctx, runtime);
+        }
+
         // Depois da func_2ED5C0 (calcula os pontos de golpe de todos os objetos) o jogo chama a func_3069A0, só dali e uma vez
         // por quadro, antes da colisão: o ponto da cabeça é reescrito na entrada dela (um gancho depois da 2ED5C0 podia rodar
         // antes de ela terminar, ARQUITETURA.md §5).
@@ -2306,6 +2376,7 @@ namespace mksm_rpg
         replace(runtime, 0x284FE0u, hookDamage, g_origDamage);
         replace(runtime, 0x183978u, hookFrame, g_origFrame);
         replace(runtime, 0x3069A0u, hookAfterPoints, g_origAfterPoints);
+        replace(runtime, 0x17BB50u, hookBarGain, g_origBarGain);
         replace(runtime, 0x16C968u, hookMatch, g_origMatch);
         replace(runtime, 0x1CE6E8u, hookLoadChar, g_origLoadChar);
         replace(runtime, 0x3195F8u, hookRequest, g_origRequest);
