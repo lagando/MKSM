@@ -186,7 +186,7 @@ O usuário escolhe, para a história (Single Player ou Ko-op), um dos lutadores 
 
 ## Shao Kahn na história (18/11)
 
-- **Dano:** na história, o Shao Kahn (64) causa 2,5× e leva 0,7× (`hookDamage`, com ou sem RPG): os golpes dele foram feitos para bater no jogador.
+- **Dano:** na história, os chefes jogáveis causam 1,5× e levam dano normal (`hookDamage`, tabela `kBossTuning`, com ou sem RPG): Shao Kahn (64), Goro (47 e 57) e Kintaro (81 e 58). Os golpes deles foram feitos para bater no jogador. Era 2,5×/0,7× só no Shao Kahn até 26/11 (`83ef1c5`).
 - **Defesa:** ele defende de verdade; a defesa por software do L2 saiu.
 - **Barra de fatality:** float em `save+0x4BB8` (+0x60 por jogador). O HUD a copia em `0x5cffe8`. Com o Liu Kang, sobe 20 a 30 por soco e para em 130 (nível 1, `save+0x4BE0`). Os golpes do Shao Kahn não a enchem. **Armadilha:** encher a barra do Shao Kahn por fora (testado, +25 por acerto) trava a sala da fatality: os inimigos só se mexem quando ele anda. O jogo deve procurar a fatality dele, que não existe. Se um save gravar a barra acima de zero, ele fica travado também. **Portão resolvido (18/11, testado pelo usuário):** os comandos de roteiro `isfatalityfull` (`0x128678`), `fatality` (`0x128630`) e `fatalityover` (`0x1285C8`) respondem 1 quando nenhum jogador ativo é monge nem do Versus (`semFatality` em `mksm_rpg.cpp`); a barra fica intocada.
 - **Lag:** mesmo sem a barra, a sala da fatality fica lenta só com ele. Ainda não investigado.
