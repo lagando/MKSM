@@ -572,6 +572,22 @@ namespace mksm_rpg
             }
         }
 
+        // Barra de vida do HUD (func_183978): o rastro amarelo (float em 0x4BBB5C) só desce depois de 60 quadros seguidos com a
+        // vida igual à do quadro anterior (float em 0x4C0F30; no Ko-op, a soma dos dois jogadores). Cura por fora do jogo
+        // (regeneração, roubo de vida) mudava a vida e zerava essa contagem: o rastro ficava preso e, golpe após golpe, cobria
+        // toda a vida que falta (PLANO_ARVORE.md T0). Somar a cura também à vida do quadro anterior esconde a cura do contador.
+        void hudHealed(uint8_t *rdram, int32_t delta)
+        {
+            if (delta <= 0)
+                return;
+            uint32_t u = rd32(rdram, 0x4C0F30u);
+            float prev;
+            std::memcpy(&prev, &u, 4);
+            prev += static_cast<float>(delta);
+            std::memcpy(&u, &prev, 4);
+            wr32(rdram, 0x4C0F30u, u);
+        }
+
         // Dano: Defesa e Desafio no que cada jogador recebe; Força, Desafio e Roubo de vida no que causam.
         // Chamada por func_1CBF48 (o golpe: dano base menos a armadura da vítima, vezes a força do atacante) com
         // o objeto do atacante em a2: no co-op, a Força e o Roubo de vida são de quem bateu.
@@ -674,7 +690,11 @@ namespace mksm_rpg
             {
                 const int32_t hp = static_cast<int32_t>(rd32(rdram, healed + 0x398u)), max = static_cast<int32_t>(rd32(rdram, healed + 0x3A0u));
                 if (hp > 0 && hp < max)
-                    wr32(rdram, healed + 0x398u, static_cast<uint32_t>(std::min(max, hp + heal)));
+                {
+                    const int32_t now = std::min(max, hp + heal);
+                    wr32(rdram, healed + 0x398u, static_cast<uint32_t>(now));
+                    hudHealed(rdram, now - hp);
+                }
             }
         }
 
@@ -1805,7 +1825,9 @@ namespace mksm_rpg
                             const double r = max * effect(c, Regen, p.points[Regen]) / 60.0 + p.regenCarry; // 60 quadros/s
                             const int32_t add = static_cast<int32_t>(r);
                             p.regenCarry = r - add;
+                            const int32_t before = hp;
                             hp = std::min(max, hp + add);
+                            hudHealed(rdram, hp - before);
                         }
                         if (hp > 0)
                             wr32(rdram, obj + 0x398u, static_cast<uint32_t>(hp));

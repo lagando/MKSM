@@ -42,7 +42,7 @@ Formato dos outros planos: tarefas na ordem, cada uma com o que fazer, como veri
   - **notável** (fim de um grupo de 3–5 pequenos): mais forte, às vezes com efeito novo;
   - **chave** (uma ou duas por região, nas pontas): muda o jeito de jogar e quase sempre tem um custo.
 - **Controle:** direcional pula para o nó vizinho mais próximo na direção; X pega; Quadrado mostra a descrição; L1/R1 zoom; analógico arrasta. Mouse: clique pega, roda dá zoom, arrastar move.
-- **Refazer:** devolver um nó (só se nenhum outro ficar solto) custa 1 **Incenso do Templo**, ganho a cada 5 níveis; refazer tudo é de graça uma vez por save. (`RPG_REFAZER_LIVRE=1` deixa tudo livre, como os atributos de hoje.)
+- **Refazer (usuário, 11/12):** refazer a árvore inteira (todos os pontos voltam livres) **só 1 vez por save**, e ganha **mais 1 ao abrir a sala final**. Fora disso, nó pego fica pego. (`RPG_REFAZER_LIVRE=1` no `mksm.ini` deixa livre, para testes.)
 
 ## 4. A conta dos efeitos
 
@@ -111,7 +111,7 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
   - uma seção de entradas: `entrada sangue s1` e lutadores: `lutador 90 furia` (bloco do Johnny Cage);
   - validação ao carregar (fronteira de confiança): ids únicos, ligações nos dois sentidos, tudo alcançável das entradas, efeitos conhecidos; erro no log e volta à árvore padrão embutida. Nunca trava o jogo.
 - **Efeitos** viram uma tabela `efeito → valor` (aumentado somado, mais/menos multiplicado), refeita só quando a árvore muda; o `effect()`, o `dealtDamage` e o `takenDamage` de hoje passam a ler dela.
-- **Save:** o `rpg_mc0_slot<n>.ini` ganha `ARVORE=s1,s4,s12,…`, `ARVORE_J2=…`, `INCENSO=` e `CHEFES=` (bits dos chefes que já deram ponto). Save antigo, com atributos: os pontos voltam livres e um aviso diz para montar a árvore.
+- **Save:** o `rpg_mc0_slot<n>.ini` ganha `ARVORE=s1,s4,s12,…`, `ARVORE_J2=…`, `REFAZER=` (quantos restam; o da sala final é dado uma vez, marcado em `REFAZER_FINAL=1`) e `CHEFES=` (bits dos chefes que já deram ponto). Save antigo, com atributos: os pontos voltam livres e um aviso diz para montar a árvore.
 - **Tela:** ImGui com `ImDrawList`, desenhada só com a janela aberta (custo zero no jogo). Visual no espírito do pedido de 06/12, com arte nossa:
   - fundo escuro com textura sutil e vinheta; cada região no seu tom;
   - nó apagado em cinza; **nó pego acende** com brilho em camadas e pulso leve;
@@ -124,7 +124,8 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 
 ## 8. Tarefas, na ordem
 
-### [ ] T0 Barra amarela da regeneração (defeito de hoje)
+### [x] T0 Barra amarela da regeneração (defeito de hoje)
+- **Feito (11/12):** o rastro amarelo do HUD (float em `0x4BBB5C`) só desce depois de 60 quadros seguidos com a vida igual à do quadro anterior (float em `0x4C0F30`, gravado no fim da `func_183978`; no Ko-op, a soma dos dois); a regeneração e o roubo de vida mudavam a vida e zeravam a contagem (`0x4C0EC4`). Agora a cura somada também vai para a vida do quadro anterior (`hudHealed`). Medido com Regeneração 10 na sala `0x61`: antes, toda a vida que falta amarela; depois, rastro curto que vira vermelho, como sem regeneração.
 - **Sintoma (usuário, 06/12):** com 3 ou mais pontos de Regeneração, toda a vida que falta fica amarela na barra.
 - **Fazer:** num save com o jogador ferido, comparar a estrutura da vida (`obj+0x210`, vida em `+0x398`) antes e depois de pegar uma cura do jogo; achar o campo da parte amarela. Ou a regeneração passa pela cura do jogo em passos pequenos, ou o campo amarelo acompanha a vida a cada passo.
 - **Verificar:** com regeneração alta, só a vida sobe, sem faixa amarela; a cura do jogo continua mostrando o amarelo.
@@ -138,7 +139,7 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 - **Verificar:** autoteste: nó solto recusado, nó sem ligação recusado, devolver nó que deixaria outro solto recusado, arquivo quebrado volta ao padrão; save grava e lê.
 
 ### [ ] T3 Tela da árvore
-- **Fazer:** aba Árvore com mapa, zoom, arrasto, navegação por controle e mouse, descrição, pontos livres, Incenso e refazer, com o visual do §7.
+- **Fazer:** aba Árvore com mapa, zoom, arrasto, navegação por controle e mouse, descrição, pontos livres e refazer (com o contador de refazer restante), com o visual do §7.
 - **Verificar:** pegar 5 nós só com o controle, salvar, carregar; quadros por segundo iguais com a janela fechada (`PS2X_PERF=1`).
 - **Pronto quando:** o usuário aprova o visual (capturas antes, para opinar) e monta uma build sem ajuda.
 
@@ -170,3 +171,9 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 5. **Dificuldade (§6):** a partir de qual fase sobe, quanto cada moeda soma e qual o máximo?
 
 Respondido (11/12): o save do Johnny Cage zerado no modo RPG é o mais avançado do usuário; a conta do §2 vale.
+
+**Respostas do usuário (11/12, "pode fazer tudo"):**
+1. **Pontos:** 1 por nível + 1 por chefe derrotado, como proposto.
+2. **Início:** cada lutador na região dele; só as 4 regiões.
+3. **Refazer:** só 1 vez, e ganha mais 1 ao abrir a sala final (no lugar do Incenso a cada 5 níveis).
+4. **Habilidades:** as do §5 e mais, se der. Pedido especial: a pose do Goro de abrir os braços para se exibir (sem dano), como habilidade engraçada; se der muito trabalho, fica para o fim.
