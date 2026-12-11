@@ -150,7 +150,8 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 - **Feito (11/12):** Pacto de Sangue, Pele de Pedra e Monge Iluminado pela própria conta (mais/menos); Sábio em `pontosTotais`; Ladrão de Almas (+15% de XP); Último Suspiro e Golpe Final em `bonusSituacao` (autoteste); Pele Fechada (o notável regenera 0,3%/s e +200% depois de 5 s sem apanhar, pelo vsync `0x67B79C`); Elo de Irmãos (metade da cura vai para o parceiro, no roubo de vida e na regeneração). Da T7 já entraram Sede (matar cura) e Imortal (um golpe por sala deixa com 1 de vida; volta no `hookRoom`). Medido com o Jax e o caminho até a Pele de Pedra (`MKSM_RPG_TEST_ARVORE`, sala `0x61`): primeiro golpe do Oni 20 → 10, vida máxima 200 → 230.
 - Pacto de Sangue, Pele de Pedra, Último Suspiro, Monge Iluminado, Elo de Irmãos, Golpe Final, Pele Fechada, Sábio, Ladrão de Almas. Autoteste por efeito.
 
-### [ ] T5 Ponto por chefe derrotado
+### [x] T5 Ponto por chefe derrotado (e refazer da sala final)
+- **Feito (11/12):** lista `kChefes` (Goro 47/57, Kintaro 81/58, Shao Kahn 64, versões Boss do Baraka, Scorpion, Reptile, Kitana, Sub-Zero e Johnny Cage, Shang Tsung 62, Mileena 66, Jade 67, Ermac 68, Kano 54, Inferno Scorpion 55, Orochi Hellbeast 30); no `hookDamage`, o golpe que zera a vida de um inimigo da lista marca o bit em `CHEFES` dos dois jogadores (+1 ponto cada, uma vez por chefe). Entrar na sala final (`0x49`, tabela `{nome, sala}` do `MODDING.md`) dá +1 refazer uma vez (`REFAZER_FINAL`). Medido: jogo novo RPG com `MKSM_SALA=0x49`, refazer 1 → 2 nos dois jogadores. Não testado em jogo: derrotar um chefe (só o autoteste do bit e da conta de pontos).
 - **Fazer:** lista dos chefes da história (bloco do inimigo e sala), detectar a morte no `hookDamage` (vida chega a 0 com o bloco na lista), marcar o bit em `CHEFES=` e dar o ponto uma vez por save.
 - **Verificar:** num save antes do Goro, vencer o Goro dá 1 ponto; recarregar e vencer de novo não dá outro.
 

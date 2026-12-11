@@ -176,6 +176,18 @@ namespace mksm_rpg
 
 #include "mksm_arvore.inc"
 
+        // Chefes da história (blocos do inimigo): derrotar cada um dá +1 ponto da árvore, uma vez por save (bit em Player::chefes).
+        // Goro e Kintaro têm duas versões; as versões "Boss" do Versus são as lutas da história.
+        constexpr int kChefes[] = {47, 57, 81, 58, 64, 56, 52, 59, 65, 69, 71, 62, 66, 67, 68, 54, 55, 30};
+        int chefeBit(int bloco)
+        {
+            for (int k = 0; k < static_cast<int>(std::size(kChefes)); ++k)
+                if (kChefes[k] == bloco)
+                    return k;
+            return -1;
+        }
+        constexpr uint32_t kSalaFinal = 0x49; // MODDING.md: tabela {nome, sala} em 0x4B0DD0, "Final"
+
         // Pontos: 1 por nível, 1 por chefe derrotado e, com o Sábio, mais 1 a cada 10 níveis.
         int pontosTotais(const Config &c, const Player &p)
         {
@@ -750,6 +762,17 @@ namespace mksm_rpg
                             scaled = static_cast<int32_t>(std::lround(scaled * dealt));
                     }
                 }
+                // Chefe derrotado (o golpe zera a vida de um inimigo da lista): +1 ponto para cada jogador, uma vez por chefe.
+                if (g_state.active && story && damage > 0 && target != objs[0] && target != objs[1])
+                    if (const int32_t hp = static_cast<int32_t>(rd32(rdram, target + 0x398u)); hp > 0 && scaled >= hp)
+                        for (uint32_t k = 3; k < 16; ++k)
+                            if (const uint32_t o = 0x5E3780u + k * 0x33C0u; rd32(rdram, o + 0x210u) == target)
+                            {
+                                if (const int bit = chefeBit(static_cast<int16_t>(rd32(rdram, o + 0x1E0Cu) >> 16)); bit >= 0)
+                                    for (Player &p : g_state.players)
+                                        p.chefes |= 1u << bit;
+                                break;
+                            }
                 // O Shokan (31, inimigo da estátua do Goro) bate sempre 2× no jogador, com ou sem RPG (pedido do usuário, 06/12):
                 // a luta fica mais difícil. O atacante é a estrutura de vida (obj+0x210) do objeto.
                 if (normalHit && attacker && (target == objs[0] || (objs[1] && target == objs[1])))
@@ -1870,6 +1893,10 @@ namespace mksm_rpg
                     }
                 }
                 g_state.coop = mode == 1u;
+                if (g_state.active && save && mode <= 1u && rd32(rdram, 0x6427B0u) == kSalaFinal) // abriu a sala final: +1 refazer
+                    for (Player &p : g_state.players)
+                        if (!p.refazerFinal)
+                            p.refazerFinal = true, ++p.refazer;
                 if (g_state.active && save && mode <= 1u) // região da árvore pelo lutador; nós soltos (outra árvore) voltam
                     for (int j = 0; j < 2; ++j)
                         if (const int reg = objs[j] ? regiaoDoLutador(fighterId(rdram, save, j)) : -1; reg != g_state.regiao[j])

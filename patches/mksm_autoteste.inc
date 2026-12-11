@@ -44,6 +44,12 @@
         Player k; // chave Pele de Pedra: 40% menos dano recebido e 25% menos dano causado (multiplicam)
         marca(k, noDe(g, "peak"), true);
         const Efeitos ek = efeitosDe(c, k);
+        if (chefeBit(47) != 0 || chefeBit(64) < 0 || chefeBit(15) >= 0 || std::size(kChefes) > 32) // Goro é chefe; Oni não; cabe no bitset
+            return false;
+        Player boss; // um chefe derrotado dá um ponto a mais, sem nível
+        boss.chefes = 0b101;
+        if (pontosTotais(c, boss) != 2 * c.pontosPorChefe) // nível 1: só os dois chefes
+            return false;
         Efeitos sus, fin; // Último Suspiro: 60% mais abaixo de 25% de vida, 20% menos acima de 75%; Golpe Final: inimigo abaixo de 20%
         sus.v[EfUltimoSuspiro] = 1.0, fin.v[EfGolpeFinal] = 0.5;
         if (std::fabs(bonusSituacao(sus, 20, 100, 50, 100) - 1.6) > 1e-9 || std::fabs(bonusSituacao(sus, 90, 100, 50, 100) - 0.8) > 1e-9 ||
