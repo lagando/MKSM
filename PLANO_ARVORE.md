@@ -146,7 +146,8 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 - **Verificar:** pegar 5 nós só com o controle, salvar, carregar; quadros por segundo iguais com a janela fechada (`PS2X_PERF=1`).
 - **Pronto quando:** o usuário aprova o visual (capturas antes, para opinar) e monta uma build sem ajuda.
 
-### [ ] T4 Chaves e notáveis fáceis
+### [x] T4 Chaves e notáveis fáceis
+- **Feito (11/12):** Pacto de Sangue, Pele de Pedra e Monge Iluminado pela própria conta (mais/menos); Sábio em `pontosTotais`; Ladrão de Almas (+15% de XP); Último Suspiro e Golpe Final em `bonusSituacao` (autoteste); Pele Fechada (o notável regenera 0,3%/s e +200% depois de 5 s sem apanhar, pelo vsync `0x67B79C`); Elo de Irmãos (metade da cura vai para o parceiro, no roubo de vida e na regeneração). Da T7 já entraram Sede (matar cura) e Imortal (um golpe por sala deixa com 1 de vida; volta no `hookRoom`). Medido com o Jax e o caminho até a Pele de Pedra (`MKSM_RPG_TEST_ARVORE`, sala `0x61`): primeiro golpe do Oni 20 → 10, vida máxima 200 → 230.
 - Pacto de Sangue, Pele de Pedra, Último Suspiro, Monge Iluminado, Elo de Irmãos, Golpe Final, Pele Fechada, Sábio, Ladrão de Almas. Autoteste por efeito.
 
 ### [ ] T5 Ponto por chefe derrotado

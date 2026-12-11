@@ -64,7 +64,7 @@ no pea1 192 526 pequeno pedra defesa=3 | Couraça
 no pea2 226 620 pequeno pedra defesa=3 | Couraça
 no pea3 260 714 pequeno pedra defesa=3 | Couraça
 no pea4 294 808 pequeno pedra defesa=3 | Couraça
-no pean 328 902 notavel pedra pele_fechada=200 | Pele Fechada | Regeneração +200% depois de 5 s sem apanhar
+no pean 328 902 notavel pedra regen=0.3,pele_fechada=200 | Pele Fechada | Regenera 0,3% da vida por segundo; +200% depois de 5 s sem apanhar
 no pea5 414 976 pequeno pedra defesa=3 | Couraça
 no pea6 453 1068 pequeno pedra defesa=3 | Couraça
 no peak 565 1159 chave pedra recebido_mais=-40,dano_mais=-25 | Pele de Pedra | 40% menos dano recebido; 25% menos dano causado

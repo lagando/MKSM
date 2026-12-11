@@ -115,6 +115,16 @@ namespace mksm_rpg
             Efeitos() { for (int i = 0; i < EfCount; ++i) v[i] = i >= EfDanoMais && i <= EfRouboMais ? 1.0 : 0.0; }
         };
         double rouboFrac(const Efeitos &e) { return e.v[EfRoubo] * e.v[EfRouboMais]; }
+        // Dano a mais pela situação: Último Suspiro (vida de quem bate) e Golpe Final (inimigo com menos de 20% de vida).
+        double bonusSituacao(const Efeitos &e, int32_t hp, int32_t max, int32_t alvoHp, int32_t alvoMax)
+        {
+            double x = 1.0;
+            if (e.v[EfUltimoSuspiro] > 0 && max > 0)
+                x *= hp * 4 < max ? 1.6 : hp * 4 > max * 3 ? 0.8 : 1.0;
+            if (alvoMax > 0 && alvoHp * 5 < alvoMax)
+                x *= 1.0 + e.v[EfGolpeFinal];
+            return x;
+        }
         double danoMult(const Efeitos &e) { return (1.0 + e.v[EfDano]) * e.v[EfDanoMais]; }
         double recebidoMult(const Efeitos &e) { return std::max(0.1, (1.0 - std::min(e.v[EfDefesa], 0.9)) * e.v[EfRecebidoMais]); }
         double vidaMult(const Efeitos &e) { return (1.0 + e.v[EfVida]) * e.v[EfVidaMais]; }
@@ -145,6 +155,8 @@ namespace mksm_rpg
             bool refazerFinal = false; // o refazer da sala final já foi dado
             uint32_t chefes = 0; // chefes da história derrotados, um bit cada (+1 ponto cada)
             bool aviso = false; // os pontos voltaram livres (save antigo com atributos, ou nós soltos)
+            uint32_t ultimoGolpe = 0; // vsync (0x67B79C) do último golpe recebido: Pele Fechada
+            bool imortalUsado = false; // a chave Imortal já salvou nesta sala
         };
         struct State
         {
@@ -558,6 +570,11 @@ namespace mksm_rpg
                         g_fighterPending = false;
                     }
             }
+            {
+                std::lock_guard<std::mutex> lock(g_mutex);
+                for (Player &p : g_state.players)
+                    p.imortalUsado = false; // a chave Imortal volta a cada sala
+            }
             g_origRoom(rdram, ctx, runtime);
         }
 
@@ -640,8 +657,8 @@ namespace mksm_rpg
         {
             const uint32_t target = getRegU32(ctx, 4), attacker = getRegU32(ctx, 6);
             const int32_t damage = static_cast<int32_t>(getRegU32(ctx, 5));
-            int32_t heal = 0;
-            uint32_t healed = 0;
+            int32_t heal = 0, healPartner = 0;
+            uint32_t healed = 0, partner = 0;
             {
                 std::lock_guard<std::mutex> lock(g_mutex);
                 const int32_t targetMax = static_cast<int32_t>(rd32(rdram, target + 0x3A0u));
@@ -654,21 +671,32 @@ namespace mksm_rpg
                 if (g_state.active && normalHit)
                 {
                     const Config &c = cfg();
+                    const int32_t targetHp = static_cast<int32_t>(rd32(rdram, target + 0x398u));
                     if (target == objs[0] || (target == objs[1] && objs[1]))
                     {
-                        const Player &p = g_state.players[target == objs[0] ? 0 : 1];
-                        scaled = takenDamage(c, damage, efeitosDe(c, p), levelLocked(p));
+                        Player &p = g_state.players[target == objs[0] ? 0 : 1];
+                        const Efeitos e = efeitosDe(c, p);
+                        scaled = takenDamage(c, damage, e, levelLocked(p));
+                        p.ultimoGolpe = rd32(rdram, 0x67B79Cu);
+                        if (e.v[EfImortal] > 0 && !p.imortalUsado && targetHp > 1 && scaled >= targetHp) // um golpe por sala não mata
+                            scaled = targetHp - 1, p.imortalUsado = true;
                     }
                     else if (attacker != 0 && (attacker == objs[0] || attacker == objs[1]))
                     {
                         const int who = attacker == objs[0] ? 0 : 1;
                         const Player &p = g_state.players[who];
                         const Efeitos e = efeitosDe(c, p);
-                        scaled = dealtDamage(c, damage, e, levelLocked(p));
-                        const double h = scaled * rouboFrac(e) + g_state.healCarry;
+                        const int32_t hp = static_cast<int32_t>(rd32(rdram, objs[who] + 0x398u)), max = static_cast<int32_t>(rd32(rdram, objs[who] + 0x3A0u));
+                        const double extra = bonusSituacao(e, hp, max, targetHp, targetMax);
+                        scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(dealtDamage(c, damage, e, levelLocked(p)) * extra)));
+                        double h = scaled * rouboFrac(e) + g_state.healCarry;
+                        if (e.v[EfSede] > 0 && targetHp > 0 && scaled >= targetHp) // Sede: matar cura
+                            h += max * e.v[EfSede];
                         heal = static_cast<int32_t>(h);
                         g_state.healCarry = h - heal;
                         healed = objs[who];
+                        if (e.v[EfEloIrmaos] > 0 && g_state.coop && objs[1 - who]) // Elo de Irmãos: metade vai para o parceiro
+                            healPartner = heal / 2, heal -= healPartner, partner = objs[1 - who];
                     }
                     else // atacante que não é o objeto de um jogador (projétil, armadilha): Força do jogador 1, média no co-op
                     {
@@ -681,7 +709,7 @@ namespace mksm_rpg
                             e.v[EfDano] = (e.v[EfDano] + e2.v[EfDano]) / 2.0, e.v[EfDanoMais] = (e.v[EfDanoMais] + e2.v[EfDanoMais]) / 2.0;
                         }
                         const int level = two ? (levelLocked(p1) + levelLocked(p2) + 1) / 2 : levelLocked(p1);
-                        scaled = dealtDamage(c, damage, e, level);
+                        scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(dealtDamage(c, damage, e, level) * bonusSituacao(efeitosDe(c, p1), 0, 0, targetHp, targetMax))));
                     }
                 }
 
@@ -737,16 +765,17 @@ namespace mksm_rpg
             }
 
             g_origDamage(rdram, ctx, runtime);
-            if (heal > 0 && healed)
-            {
-                const int32_t hp = static_cast<int32_t>(rd32(rdram, healed + 0x398u)), max = static_cast<int32_t>(rd32(rdram, healed + 0x3A0u));
-                if (hp > 0 && hp < max)
+            for (const auto [obj, amount] : {std::pair{healed, heal}, std::pair{partner, healPartner}})
+                if (amount > 0 && obj)
                 {
-                    const int32_t now = std::min(max, hp + heal);
-                    wr32(rdram, healed + 0x398u, static_cast<uint32_t>(now));
-                    hudHealed(rdram, now - hp);
+                    const int32_t hp = static_cast<int32_t>(rd32(rdram, obj + 0x398u)), max = static_cast<int32_t>(rd32(rdram, obj + 0x3A0u));
+                    if (hp > 0 && hp < max)
+                    {
+                        const int32_t now = std::min(max, hp + amount);
+                        wr32(rdram, obj + 0x398u, static_cast<uint32_t>(now));
+                        hudHealed(rdram, now - hp);
+                    }
                 }
-            }
         }
 
         // Protótipo da função multalityLocked para ser chamada no hookFrame
@@ -1882,9 +1911,19 @@ namespace mksm_rpg
                         }
                         if (hp > 0 && hp < max && regen)
                         {
-                            const double r = max * regenPorSegundo(efeitosDe(c, p)) / 60.0 + p.regenCarry; // 60 quadros/s
-                            const int32_t add = static_cast<int32_t>(r);
+                            const Efeitos e = efeitosDe(c, p);
+                            double rate = regenPorSegundo(e);
+                            if (e.v[EfPeleFechada] > 0 && rd32(rdram, 0x67B79Cu) - p.ultimoGolpe > 300u) // 5 s sem apanhar
+                                rate *= 1.0 + e.v[EfPeleFechada];
+                            const double r = max * rate / 60.0 + p.regenCarry; // 60 quadros/s
+                            int32_t add = static_cast<int32_t>(r);
                             p.regenCarry = r - add;
+                            if (const uint32_t other = objs[1 - j]; add > 0 && e.v[EfEloIrmaos] > 0 && mode == 1u && other) // Elo de Irmãos
+                            {
+                                const int32_t half = add / 2, ohp = static_cast<int32_t>(rd32(rdram, other + 0x398u));
+                                if (half > 0 && ohp > 0 && ohp < static_cast<int32_t>(rd32(rdram, other + 0x3A0u)))
+                                    wr32(rdram, other + 0x398u, static_cast<uint32_t>(ohp + half)), hudHealed(rdram, half), add -= half;
+                            }
                             const int32_t before = hp;
                             hp = std::min(max, hp + add);
                             hudHealed(rdram, hp - before);
@@ -1988,6 +2027,16 @@ namespace mksm_rpg
                     if (const char *xp = std::getenv("MKSM_RPG_TEST_XP"); rpg && xp) // roteiro de teste: começa com XP
                         for (Player &p : g_state.players)
                             p.xpGained = std::max(0LL, std::atoll(xp)), p.shownLevel = levelLocked(p);
+                    if (const char *ids = std::getenv("MKSM_RPG_TEST_ARVORE"); rpg && ids) // roteiro de teste: começa com estes nós
+                    {
+                        std::istringstream in(ids);
+                        const Arvore &a = arvore();
+                        for (std::string id; std::getline(in, id, ',');)
+                            for (size_t n = 0; n < a.nos.size(); ++n)
+                                if (a.nos[n].id == id)
+                                    for (Player &p : g_state.players)
+                                        marca(p, static_cast<int>(n), true);
+                    }
                     if (rpg)
                         std::fprintf(stderr, "[rpg] jogo novo no modo RPG\n");
                 }

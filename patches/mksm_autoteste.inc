@@ -44,6 +44,12 @@
         Player k; // chave Pele de Pedra: 40% menos dano recebido e 25% menos dano causado (multiplicam)
         marca(k, noDe(g, "peak"), true);
         const Efeitos ek = efeitosDe(c, k);
+        Efeitos sus, fin; // Último Suspiro: 60% mais abaixo de 25% de vida, 20% menos acima de 75%; Golpe Final: inimigo abaixo de 20%
+        sus.v[EfUltimoSuspiro] = 1.0, fin.v[EfGolpeFinal] = 0.5;
+        if (std::fabs(bonusSituacao(sus, 20, 100, 50, 100) - 1.6) > 1e-9 || std::fabs(bonusSituacao(sus, 90, 100, 50, 100) - 0.8) > 1e-9 ||
+            std::fabs(bonusSituacao(sus, 50, 100, 50, 100) - 1.0) > 1e-9 || std::fabs(bonusSituacao(fin, 50, 100, 19, 100) - 1.5) > 1e-9 ||
+            std::fabs(bonusSituacao(fin, 50, 100, 20, 100) - 1.0) > 1e-9)
+            return false;
         return std::fabs(recebidoMult(ek) - 0.6) < 1e-9 && std::fabs(danoMult(ek) - 0.75) < 1e-9;
     }
     bool selfTest()
