@@ -31,6 +31,8 @@ Com ida e volta de 60 ms o lockstep sobe para 3 quadros (50 ms) e o Parsec para 
 
 Se o determinismo não der certo, o plano B (§7) é a transmissão de vídeo, e aí a recomendação honesta é continuar no Parsec.
 
+**Por que não mandar só posições, golpes e inimigos** (ideia do usuário, 11/12): parece mais leve, mas é o contrário. Os botões são o mínimo possível (2–3 bytes por quadro por jogador); posição, animação e vida de cada lutador e inimigo dão dezenas de bytes por objeto. E o estado do jogo não é só isso: IA, temporizadores, projéteis, itens, gatilhos da sala, câmera, sorteios, aparecimento de inimigos e troca de sala. Corrigir só uma parte deixa o resto divergir (inimigo fantasma, porta que abre num PC e não no outro), e cada tipo de objeto teria de ser mapeado no jogo, um trabalho de engenharia reversa enorme. Além disso, se o anfitrião é quem decide, o golpe do convidado tem de ir e voltar antes de aparecer: o atraso do Parsec de novo. A ideia entra de outro jeito, na correção de dessincronia (§5): em vez do estado inteiro, só as páginas da RAM que diferirem.
+
 ## 2. Como fica para o usuário
 
 1. Os dois instalam o mesmo zip e põem o próprio ISO.
@@ -76,7 +78,7 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 - **Espera:** ao chegar na leitura k, o EE só segue com os botões dos dois jogadores para k. Faltando o do outro, a GameThread espera (não muda o estado do jogo). D escolhido pela medida de ida e volta: `D = teto((ida_e_volta/2 + variação) / 16,7 ms)`, mínimo 1, máximo 6.
 - **Ritmo:** quem está à frente desacelera um pouco (pula a espera do vblank por 1 ms a menos/mais), para os dois ficarem lado a lado e a espera não dar trancos.
 - **Início:** o anfitrião salva o estado (o save state de depuração, ~80 MB) e manda comprimido (DEFLATE, que a raylib já tem: `CompressData`); os dois carregam o mesmo estado e zeram o estado em C++ (§3, item 6).
-- **Dessincronia:** a cada 60 quadros os dois trocam um hash da RAM do EE (sem as áreas do §3 que forem só imagem). Se diferir, o anfitrião manda o estado de novo (pausa de alguns segundos) e o log grava o primeiro endereço diferente, para corrigir a causa.
+- **Dessincronia:** a cada 60 quadros os dois trocam um hash da RAM do EE (sem as áreas do §3 que forem só imagem). Se diferir, os dois comparam hashes por página de 4 KB (8 mil páginas, ~64 KB) e o anfitrião manda só as páginas diferentes, comprimidas (normalmente poucos KB, sem pausa perceptível). Se ainda divergir, manda o estado inteiro (pausa de alguns segundos). O log grava as páginas que diferiram, para corrigir a causa.
 - **Queda:** sem pacote do outro por 3 s, o jogo pausa e mostra "Reconectando"; 30 s depois, encerra a sessão e o anfitrião continua sozinho.
 
 ## 6. Tarefas, na ordem
@@ -93,12 +95,12 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 
 ### [ ] O3 Lockstep na mesma máquina e na rede de casa
 - **Fazer:** módulo `online/` com UDP simples (sem NAT ainda), fila de botões, atraso fixo, envio do estado inicial e hash a cada 60 quadros. Abrir por linha de comando: `--hospedar` / `--entrar 192.168.x.x`.
-- **Verificar:** dois processos no mesmo PC por 30 min sem dessincronia; depois com perda e atraso artificiais (`tc netem`: 60 ms, 5% de perda) sem travar; depois dois PCs na rede de casa.
+- **Verificar:** dois processos no mesmo PC por 30 min sem dessincronia; depois um no Linux e o outro no `.exe` pelo Wine (simula o amigo no Windows); depois com perda e atraso artificiais (`tc netem`: 60 ms, 5% de perda) sem travar. Dois PCs de verdade só quando o usuário tiver.
 - **Pronto quando:** o usuário joga uma fase inteira no Ko-op com outro PC da casa, sem dessincronia.
 
 ### [ ] O4 Internet sem roteador
 - **Fazer:** `libjuice` (ICE, STUN público, IPv6), códigos de convite e resposta, criptografia, relé TURN configurável (`ONLINE_RELE=` no `mksm.ini`, com um gratuito de padrão).
-- **Verificar:** usuário e um amigo em casas diferentes; um teste com o convidado no 4G do celular (CGNAT), que tem de cair no relé e funcionar.
+- **Verificar:** sem segundo PC, num só: os dois processos em "namespaces" de rede do Linux, cada um atrás de um NAT próprio (`ip netns` + `iptables MASQUERADE`), incluindo um NAT simétrico, que tem de cair no relé. Depois, quando houver: usuário e um amigo em casas diferentes, e o convidado no 4G do celular (CGNAT).
 - **Pronto quando:** conecta pelo código em menos de 10 s em rede doméstica comum, sem mexer no roteador.
 
 ### [ ] O5 Atraso automático e ritmo
@@ -116,8 +118,8 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 
 Só se o O2 falhar. É o caminho do plano de 04/12 (codificador de hardware via FFmpeg, som em Opus, controle do convidado na porta 2, a mesma rede do §4). Funciona sem determinismo e o convidado não precisa do jogo, mas o atraso do convidado fica no nível do Parsec (~45–75 ms); dá para ganhar alguns milissegundos (capturar direto da GPU antes da janela, mostrar sem vsync no convidado), não para ficar claramente mais rápido. Nesse caso a recomendação é continuar no Parsec e não gastar semanas aqui.
 
-## 8. Para o usuário decidir
+## 8. Decisões do usuário (11/12)
 
-1. **Os dois terem o jogo e a mesma versão** é aceitável? (É o que permite ser mais rápido que o Parsec.)
-2. **Linux com Windows** (você no Linux, amigo no Windows) é obrigatório desde o começo, ou dá para provar primeiro com os dois no mesmo sistema?
-3. Tem **um amigo e um segundo PC** para os testes de O3 e O4 (rede de casa e casas diferentes)?
+1. **Os dois terem o jogo e a mesma versão:** aceito.
+2. **Linux com Windows é obrigatório** (o usuário usa Linux; os amigos, Windows). O O2 só fica pronto com o hash igual entre o Linux e o `.exe` (Wine). A base ajuda: os dois instaladores já compilam sem `-march=native` (`PS2X_NATIVE_ARCH=OFF`), então não há FMA; falta `-ffp-contract=off` no runtime inteiro (hoje só no `gs_cpu_backend.cpp`) e a matemática própria do item 5 do §3. Compiladores diferentes (GCC do sistema no Linux, WinLibs no Windows) dão o mesmo resultado em float sem `-ffast-math` e sem contração.
+3. **Segundo PC: só no futuro.** O1 a O3 se fazem num PC só (Linux + Wine); o O4 se testa com NATs simulados no Linux; o teste em casas diferentes fica para quando houver.
