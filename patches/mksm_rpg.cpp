@@ -115,15 +115,29 @@ namespace mksm_rpg
             return e;
         }
         double enemyScale(const Config &c, double base, int level) { return 1.0 + (base + c.enemyPerLevel * (level - 1)) / 100.0; }
-        // Dano que o jogador causa e recebe, já com o Desafio RPG (3.11).
-        int32_t dealtDamage(const Config &c, int32_t base, int forca, int level)
+
+        // Efeitos de um jogador (PLANO_ARVORE.md §4): os "aumentado" somam (fração, 0,15 = 15%); os "mais/menos" multiplicam
+        // (1,4 = 40% mais). Os tetos de 3.3 valem no fim: dano recebido nunca abaixo de 10%, regeneração até 10%/s.
+        enum Ef { EfDano, EfDefesa, EfVida, EfRoubo, EfRegen, EfXp, EfDanoMais, EfRecebidoMais, EfVidaMais, EfRegenMais, EfXpMais, EfCount };
+        struct Efeitos
         {
-            const double d = base * (1.0 + effect(c, Forca, forca)) / enemyScale(c, c.enemyHealth, level);
+            double v[EfCount];
+            Efeitos() { for (int i = 0; i < EfCount; ++i) v[i] = i >= EfDanoMais ? 1.0 : 0.0; }
+        };
+        double danoMult(const Efeitos &e) { return (1.0 + e.v[EfDano]) * e.v[EfDanoMais]; }
+        double recebidoMult(const Efeitos &e) { return std::max(0.1, (1.0 - std::min(e.v[EfDefesa], 0.9)) * e.v[EfRecebidoMais]); }
+        double vidaMult(const Efeitos &e) { return (1.0 + e.v[EfVida]) * e.v[EfVidaMais]; }
+        double regenPorSegundo(const Efeitos &e) { return std::min(e.v[EfRegen], 0.1) * e.v[EfRegenMais]; }
+        double xpMult(const Efeitos &e) { return (1.0 + e.v[EfXp]) * e.v[EfXpMais]; }
+        // Dano que o jogador causa e recebe, já com o Desafio RPG (3.11).
+        int32_t dealtDamage(const Config &c, int32_t base, const Efeitos &e, int level)
+        {
+            const double d = base * danoMult(e) / enemyScale(c, c.enemyHealth, level);
             return std::max<int32_t>(1, static_cast<int32_t>(std::lround(d)));
         }
-        int32_t takenDamage(const Config &c, int32_t base, int defesa, int level)
+        int32_t takenDamage(const Config &c, int32_t base, const Efeitos &e, int level)
         {
-            const double d = base * enemyScale(c, c.enemyDamage, level) * (1.0 - effect(c, Defesa, defesa));
+            const double d = base * enemyScale(c, c.enemyDamage, level) * recebidoMult(e);
             return std::max<int32_t>(1, static_cast<int32_t>(std::lround(d)));
         }
 
@@ -149,6 +163,14 @@ namespace mksm_rpg
         bool g_fighterPending = false; // jogo novo começou: gravar na primeira sala montada
 
         int spentLocked(const Player &p) { int n = 0; for (int v : p.points) n += v; return n; }
+        Efeitos efeitosDe(const Config &c, const Player &p)
+        {
+            Efeitos e;
+            const int from[] = {EfDano, EfDefesa, EfVida, EfRoubo, EfRegen, EfXp}; // na ordem de Attr
+            for (int a = 0; a < AttrCount; ++a)
+                e.v[from[a]] = effect(c, a, p.points[a]);
+            return e;
+        }
         int levelLocked(const Player &p) { return levelFor(cfg(), p.xpGained); }
         int freeLocked(const Player &p) { return (levelLocked(p) - 1) * cfg().pointsPerLevel - spentLocked(p); }
         Player *playerLocked(int i) { return i >= 0 && i < 2 ? &g_state.players[i] : nullptr; }
@@ -555,14 +577,14 @@ namespace mksm_rpg
                     const bool menu = rd32(rdram, 0x6BEE2Cu) == 1u || rd32(rdram, 0x4C49E8u) == 1u;
                     if (!menu && cfg().loseXpOnDeath)
                     {
-                        const double scale = 1.0 + effect(cfg(), Sabedoria, p.points[Sabedoria]);
+                        const double scale = xpMult(efeitosDe(cfg(), p));
                         const int64_t lost = std::llround(static_cast<double>(before - now) * scale);
                         p.xpGained = std::max(levelStartXp(cfg(), levelLocked(p)), p.xpGained - lost);
                         p.xpCarry = 0.0;
                     }
                     continue;
                 }
-                const double gain = (now - before) * (1.0 + effect(cfg(), Sabedoria, p.points[Sabedoria])) + p.xpCarry;
+                const double gain = (now - before) * xpMult(efeitosDe(cfg(), p)) + p.xpCarry;
                 const int64_t whole = static_cast<int64_t>(gain);
                 p.xpCarry = gain - whole;
                 p.xpGained += whole;
@@ -612,14 +634,15 @@ namespace mksm_rpg
                     if (target == objs[0] || (target == objs[1] && objs[1]))
                     {
                         const Player &p = g_state.players[target == objs[0] ? 0 : 1];
-                        scaled = takenDamage(c, damage, p.points[Defesa], levelLocked(p));
+                        scaled = takenDamage(c, damage, efeitosDe(c, p), levelLocked(p));
                     }
                     else if (attacker != 0 && (attacker == objs[0] || attacker == objs[1]))
                     {
                         const int who = attacker == objs[0] ? 0 : 1;
                         const Player &p = g_state.players[who];
-                        scaled = dealtDamage(c, damage, p.points[Forca], levelLocked(p));
-                        const double h = scaled * effect(c, Roubo, p.points[Roubo]) + g_state.healCarry;
+                        const Efeitos e = efeitosDe(c, p);
+                        scaled = dealtDamage(c, damage, e, levelLocked(p));
+                        const double h = scaled * e.v[EfRoubo] + g_state.healCarry;
                         heal = static_cast<int32_t>(h);
                         g_state.healCarry = h - heal;
                         healed = objs[who];
@@ -628,9 +651,14 @@ namespace mksm_rpg
                     {
                         const Player &p1 = g_state.players[0], &p2 = g_state.players[1];
                         const bool two = g_state.coop && objs[1];
-                        const int forca = two ? (p1.points[Forca] + p2.points[Forca] + 1) / 2 : p1.points[Forca];
+                        Efeitos e = efeitosDe(c, p1);
+                        if (two) // a média do dano dos dois
+                        {
+                            const Efeitos e2 = efeitosDe(c, p2);
+                            e.v[EfDano] = (e.v[EfDano] + e2.v[EfDano]) / 2.0, e.v[EfDanoMais] = (e.v[EfDanoMais] + e2.v[EfDanoMais]) / 2.0;
+                        }
                         const int level = two ? (levelLocked(p1) + levelLocked(p2) + 1) / 2 : levelLocked(p1);
-                        scaled = dealtDamage(c, damage, forca, level);
+                        scaled = dealtDamage(c, damage, e, level);
                     }
                 }
 
@@ -1801,7 +1829,7 @@ namespace mksm_rpg
                     const int32_t units = static_cast<int32_t>(rd32(rdram, save + 0x90u));
                     int32_t want[2];
                     for (int j = 0; j < 2; ++j)
-                        want[j] = static_cast<int32_t>(std::lround(base * (1.0 + effect(c, Vida, g_state.players[j].points[Vida]))));
+                        want[j] = static_cast<int32_t>(std::lround(base * vidaMult(efeitosDe(c, g_state.players[j]))));
                     const int32_t saveWant = mode == 1u ? (want[0] + want[1]) / 2 : want[0];
                     if (base > 0 && units > 0 && saveWant != static_cast<int32_t>(rd32(rdram, save + 0x94u)))
                         wr32(rdram, save + 0x94u, static_cast<uint32_t>(saveWant));
@@ -1822,7 +1850,7 @@ namespace mksm_rpg
                         }
                         if (hp > 0 && hp < max && regen)
                         {
-                            const double r = max * effect(c, Regen, p.points[Regen]) / 60.0 + p.regenCarry; // 60 quadros/s
+                            const double r = max * regenPorSegundo(efeitosDe(c, p)) / 60.0 + p.regenCarry; // 60 quadros/s
                             const int32_t add = static_cast<int32_t>(r);
                             p.regenCarry = r - add;
                             const int32_t before = hp;

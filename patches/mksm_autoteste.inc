@@ -1,4 +1,10 @@
 // Autoteste do RPG e dos enxertos: incluído no fim do namespace mksm_rpg de mksm_rpg.cpp.
+    Efeitos comPontos(const Config &c, int attr, int n) // efeitos de um jogador com n pontos num atributo
+    {
+        Player p;
+        p.points[attr] = n;
+        return efeitosDe(c, p);
+    }
     bool selfTest()
     {
         Config c; // os padrões do plano, independentes do mksm.ini
@@ -180,6 +186,7 @@
             return false;
         const auto near = [](double a, double b) { return std::fabs(a - b) < 1e-9; };
         return near(effect(c, Forca, 20), 1.0) && near(effect(c, Defesa, 20), 0.6) && near(effect(c, Defesa, 40), 0.9) &&
-        near(effect(c, Regen, 200), 0.1) && near(effect(c, Sabedoria, 1), 0.03) && dealtDamage(c, 100, 4, 1) == 92 &&
-        dealtDamage(c, 100, 0, 1) == 77 && takenDamage(c, 100, 0, 1) == 130 && takenDamage(c, 1, 20, 1) == 1;
+        near(effect(c, Regen, 200), 0.1) && near(effect(c, Sabedoria, 1), 0.03) && dealtDamage(c, 100, comPontos(c, Forca, 4), 1) == 92 &&
+        dealtDamage(c, 100, Efeitos{}, 1) == 77 && takenDamage(c, 100, Efeitos{}, 1) == 130 && takenDamage(c, 1, comPontos(c, Defesa, 20), 1) == 1 &&
+        near(regenPorSegundo(comPontos(c, Regen, 200)), 0.1) && near(xpMult(comPontos(c, Sabedoria, 5)), 1.15);
     }

@@ -130,7 +130,8 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 - **Fazer:** num save com o jogador ferido, comparar a estrutura da vida (`obj+0x210`, vida em `+0x398`) antes e depois de pegar uma cura do jogo; achar o campo da parte amarela. Ou a regeneração passa pela cura do jogo em passos pequenos, ou o campo amarelo acompanha a vida a cada passo.
 - **Verificar:** com regeneração alta, só a vida sobe, sem faixa amarela; a cura do jogo continua mostrando o amarelo.
 
-### [ ] T1 Efeitos em tabela (nada muda para o jogador)
+### [x] T1 Efeitos em tabela (nada muda para o jogador)
+- **Feito (11/12):** `enum Ef` e `struct Efeitos` no `mksm_rpg.cpp` (aumentado soma, mais/menos multiplica; `danoMult`, `recebidoMult`, `vidaMult`, `regenPorSegundo`, `xpMult`); por enquanto montados dos 6 atributos (`efeitosDe`). Autoteste com os números de antes e os novos (regeneração no teto, Sabedoria +15%). Única diferença: no Ko-op, o dano de projétil usa a média dos efeitos dos dois (antes, a média arredondada dos pontos).
 - **Fazer:** os 6 atributos de hoje viram efeitos numa tabela (aumentado/mais); `effect()`/`dealtDamage`/`takenDamage` leem dela.
 - **Verificar:** autoteste do RPG com os mesmos números de antes; o mesmo save RPG dá o mesmo dano antes e depois.
 
