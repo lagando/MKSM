@@ -20,6 +20,9 @@
 #include <string>
 #include <iterator>
 #include <cstdint>
+#include <bit>
+#include <map>
+#include <sstream>
 #include "mksm_itens.inc"
 #include <cstdlib>
 #include <cstring>
@@ -51,14 +54,11 @@ namespace mksm_rpg
             double xpFirst = envNumber("RPG_XP_PRIMEIRO", 300), xpStep = envNumber("RPG_XP_AUMENTO", 100), xpAccel = envNumber("RPG_XP_ACELERA", 50);
             int maxLevel = std::clamp(static_cast<int>(envNumber("RPG_NIVEL_MAX", 100)), 2, 1000);
             int pointsPerLevel = std::clamp(static_cast<int>(envNumber("RPG_PONTOS_POR_NIVEL", 1)), 1, 100);
-            int cap = std::max(0, static_cast<int>(envNumber("RPG_TETO_ATRIBUTO", 20))); // 0 = sem teto
-            int capWisdom = std::max(0, static_cast<int>(envNumber("RPG_TETO_SABEDORIA", 5))); // a Sabedoria acelera os níveis: teto próprio
+            int pontosPorChefe = std::clamp(static_cast<int>(envNumber("RPG_PONTOS_POR_CHEFE", 1)), 0, 10); // chefe da história derrotado
+            bool refazerLivre = envNumber("RPG_REFAZER_LIVRE", 0) != 0; // refazer a árvore sem gastar (testes)
             bool loseXpOnDeath = envNumber("RPG_PERDE_XP_AO_MORRER", 1) != 0; // morreu e continuou: perde o XP desde o checkpoint
             // Acréscimo por degrau (usuário, 17/11): +100 até o nível 10, +200 do 10 ao 29, +300 do 30 em diante.
             double xpExtra[3] = {envNumber("RPG_XP_EXTRA_1", 100), envNumber("RPG_XP_EXTRA_2", 200), envNumber("RPG_XP_EXTRA_3", 300)};
-            double perPoint[AttrCount] = {envNumber("RPG_FORCA_POR_PONTO", 5),  envNumber("RPG_DEFESA_POR_PONTO", 3),
-                envNumber("RPG_VIDA_POR_PONTO", 5),   envNumber("RPG_ROUBO_POR_PONTO", 1),
-                envNumber("RPG_REGEN_POR_PONTO", 0.1), envNumber("RPG_SABEDORIA_POR_PONTO", 3)};
                 double enemyDamage = envNumber("RPG_INIMIGO_DANO", 30), enemyHealth = envNumber("RPG_INIMIGO_VIDA", 30);
                 double enemyPerLevel = envNumber("RPG_INIMIGO_POR_NIVEL", 0);
         };
@@ -83,13 +83,6 @@ namespace mksm_rpg
                 base += stepCost(c, k);
             return base;
         }
-        // Teto de pontos de um atributo (0 = sem teto).
-        int capFor(const Config &c, int attr)
-        {
-            if (attr != Sabedoria || c.capWisdom == 0)
-                return c.cap;
-            return c.cap ? std::min(c.cap, c.capWisdom) : c.capWisdom;
-        }
         // Nível do XP ganho, com o XP dentro do nível e o custo do degrau (0 no máximo).
         int levelFor(const Config &c, int64_t xp, int64_t *inLevel = nullptr, int64_t *step = nullptr)
         {
@@ -104,26 +97,24 @@ namespace mksm_rpg
             return level;
         }
 
-        // Fração do efeito de um atributo com n pontos (0,15 = 15%), com os limites de 3.3.
-        double effect(const Config &c, int attr, int n)
-        {
-            const double e = c.perPoint[attr] * n / 100.0;
-            if (attr == Defesa)
-                return std::min(e, 0.9);
-            if (attr == Regen)
-                return std::min(e, 0.1);
-            return e;
-        }
         double enemyScale(const Config &c, double base, int level) { return 1.0 + (base + c.enemyPerLevel * (level - 1)) / 100.0; }
 
         // Efeitos de um jogador (PLANO_ARVORE.md §4): os "aumentado" somam (fração, 0,15 = 15%); os "mais/menos" multiplicam
         // (1,4 = 40% mais). Os tetos de 3.3 valem no fim: dano recebido nunca abaixo de 10%, regeneração até 10%/s.
-        enum Ef { EfDano, EfDefesa, EfVida, EfRoubo, EfRegen, EfXp, EfDanoMais, EfRecebidoMais, EfVidaMais, EfRegenMais, EfXpMais, EfCount };
+        enum Ef
+        {
+            EfDano, EfDefesa, EfVida, EfRoubo, EfRegen, EfXp,                                   // aumentado
+            EfDanoMais, EfRecebidoMais, EfVidaMais, EfRegenMais, EfXpMais, EfRouboMais,         // mais/menos
+            EfDanoCombo, EfDanoEspecial, EfGolpeFinal, EfSede, EfPeleFechada, EfMuralha, EfAdrenalina, EfCacador, // especiais
+            EfUltimoSuspiro, EfImortal, EfSabio, EfEloIrmaos, EfFuriaSemFim, EfCarniceiro,     // chaves (1 = pega)
+            EfCount
+        };
         struct Efeitos
         {
             double v[EfCount];
-            Efeitos() { for (int i = 0; i < EfCount; ++i) v[i] = i >= EfDanoMais ? 1.0 : 0.0; }
+            Efeitos() { for (int i = 0; i < EfCount; ++i) v[i] = i >= EfDanoMais && i <= EfRouboMais ? 1.0 : 0.0; }
         };
+        double rouboFrac(const Efeitos &e) { return e.v[EfRoubo] * e.v[EfRouboMais]; }
         double danoMult(const Efeitos &e) { return (1.0 + e.v[EfDano]) * e.v[EfDanoMais]; }
         double recebidoMult(const Efeitos &e) { return std::max(0.1, (1.0 - std::min(e.v[EfDefesa], 0.9)) * e.v[EfRecebidoMais]); }
         double vidaMult(const Efeitos &e) { return (1.0 + e.v[EfVida]) * e.v[EfVidaMais]; }
@@ -141,20 +132,26 @@ namespace mksm_rpg
             return std::max<int32_t>(1, static_cast<int32_t>(std::lround(d)));
         }
 
-        // Um perfil por jogador: no co-op cada um tem XP, nível e pontos próprios.
+        // Um perfil por jogador: no co-op cada um tem XP, nível e árvore próprios. POD: vai inteiro no save state.
+        constexpr int kMaxNos = 256;
         struct Player
         {
             int64_t xpGained = 0;
-            int points[AttrCount] = {};
+            uint8_t nos[kMaxNos / 8] = {}; // nós pegos da árvore, um bit por nó na ordem do arquivo (a entrada é de graça)
             double xpCarry = 0.0, regenCarry = 0.0;
             int shownLevel = 1, levelUps = 0;
             int64_t lastXp = -1; // saldo de XP do jogo visto no último quadro (-1: ainda não visto)
+            int refazer = 1; // refazer a árvore inteira: 1 por save e mais 1 ao abrir a sala final (usuário, 11/12)
+            bool refazerFinal = false; // o refazer da sala final já foi dado
+            uint32_t chefes = 0; // chefes da história derrotados, um bit cada (+1 ponto cada)
+            bool aviso = false; // os pontos voltaram livres (save antigo com atributos, ou nós soltos)
         };
         struct State
         {
             bool active = false, armed = false, coop = false;
             Player players[2];
             double healCarry = 0.0;
+            int regiao[2] = {-1, -1}; // região da árvore de cada jogador (pelo lutador)
         };
         std::mutex g_mutex;
         State g_state;
@@ -162,18 +159,21 @@ namespace mksm_rpg
         int g_fighter[2] = {-1, -1}; // escolhido na tela de dificuldade (fica para o próximo jogo novo)
         bool g_fighterPending = false; // jogo novo começou: gravar na primeira sala montada
 
-        int spentLocked(const Player &p) { int n = 0; for (int v : p.points) n += v; return n; }
-        Efeitos efeitosDe(const Config &c, const Player &p)
-        {
-            Efeitos e;
-            const int from[] = {EfDano, EfDefesa, EfVida, EfRoubo, EfRegen, EfXp}; // na ordem de Attr
-            for (int a = 0; a < AttrCount; ++a)
-                e.v[from[a]] = effect(c, a, p.points[a]);
-            return e;
-        }
         int levelLocked(const Player &p) { return levelFor(cfg(), p.xpGained); }
-        int freeLocked(const Player &p) { return (levelLocked(p) - 1) * cfg().pointsPerLevel - spentLocked(p); }
         Player *playerLocked(int i) { return i >= 0 && i < 2 ? &g_state.players[i] : nullptr; }
+
+#include "mksm_arvore.inc"
+
+        // Pontos: 1 por nível, 1 por chefe derrotado e, com o Sábio, mais 1 a cada 10 níveis.
+        int pontosTotais(const Config &c, const Player &p)
+        {
+            const int lv = levelFor(c, p.xpGained);
+            int t = (lv - 1) * c.pointsPerLevel + std::popcount(p.chefes) * c.pontosPorChefe;
+            if (efeitosDe(c, p).v[EfSabio] > 0)
+                t += lv / 10;
+            return t;
+        }
+        int freeLocked(const Player &p) { return pontosTotais(cfg(), p) - gastos(p); }
 
         std::filesystem::path cardFile(int port, int slot)
         {
@@ -194,7 +194,7 @@ namespace mksm_rpg
             std::ifstream in(path, std::ios::binary);
             return std::vector<uint8_t>(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
         }
-        const char *kKeys[AttrCount] = {"FORCA", "DEFESA", "VIDA", "ROUBO", "REGENERACAO", "SABEDORIA"};
+        const char *kAtributosAntigos[] = {"FORCA", "DEFESA", "VIDA", "ROUBO", "REGENERACAO", "SABEDORIA"}; // antes da árvore
         const char *kSuffix[2] = {"", "_J2"}; // as chaves do jogador 2 terminam em _J2
 
         // Lê o perfil de um cartão. Fronteira de confiança: o arquivo pode ter sido editado à mão.
@@ -215,17 +215,35 @@ namespace mksm_rpg
                 const long long value = std::atoll(line.c_str() + eq + 1);
                 for (int j = 0; j < 2; ++j)
                 {
-                    if (key == std::string("XP_GANHO") + kSuffix[j])
-                        s.players[j].xpGained = std::clamp<long long>(value, 0, 1000000000000LL);
-                    for (int a = 0; a < AttrCount; ++a)
-                        if (key == std::string(kKeys[a]) + kSuffix[j])
-                            s.players[j].points[a] = static_cast<int>(std::clamp<long long>(value, 0, capFor(c, a) ? capFor(c, a) : 100000));
+                    Player &p = s.players[j];
+                    const std::string suf = kSuffix[j];
+                    if (key == "XP_GANHO" + suf)
+                        p.xpGained = std::clamp<long long>(value, 0, 1000000000000LL);
+                    else if (key == "ARVORE" + suf) // ids separados por vírgula; id que não existe mais é ignorado
+                    {
+                        std::istringstream ids(line.substr(eq + 1));
+                        const Arvore &a = arvore();
+                        for (std::string id; std::getline(ids, id, ',');)
+                            for (size_t n = 0; n < a.nos.size(); ++n)
+                                if (a.nos[n].id == id && a.nos[n].tipo != NoEntrada)
+                                    marca(p, static_cast<int>(n), true);
+                    }
+                    else if (key == "REFAZER" + suf)
+                        p.refazer = static_cast<int>(std::clamp<long long>(value, 0, 9));
+                    else if (key == "REFAZER_FINAL" + suf)
+                        p.refazerFinal = value != 0;
+                    else if (key == "CHEFES" + suf)
+                        p.chefes = static_cast<uint32_t>(value);
+                    else
+                        for (const char *k : kAtributosAntigos)
+                            if (key == k + suf && value > 0)
+                                p.aviso = true; // save de antes da árvore: os pontos voltam livres
                 }
             }
             for (Player &p : s.players)
             {
-                if (spentLocked(p) > (levelFor(c, p.xpGained) - 1) * c.pointsPerLevel)
-                    std::fill(std::begin(p.points), std::end(p.points), 0);
+                if (gastos(p) > pontosTotais(c, p)) // mais nós que pontos (arquivo editado): tudo volta
+                    std::fill(std::begin(p.nos), std::end(p.nos), uint8_t(0)), p.aviso = true;
                 p.shownLevel = levelFor(c, p.xpGained);
             }
             out = s;
@@ -248,8 +266,13 @@ namespace mksm_rpg
             {
                 const Player &p = g_state.players[j];
                 out << "XP_GANHO" << kSuffix[j] << '=' << p.xpGained << '\n';
-                for (int a = 0; a < AttrCount; ++a)
-                    out << kKeys[a] << kSuffix[j] << '=' << p.points[a] << '\n';
+                out << "ARVORE" << kSuffix[j] << '=';
+                const Arvore &a = arvore();
+                for (size_t n = 0, k = 0; n < a.nos.size(); ++n)
+                    if (pego(p, static_cast<int>(n)))
+                        out << (k++ ? "," : "") << a.nos[n].id;
+                out << '\n' << "REFAZER" << kSuffix[j] << '=' << p.refazer << '\n' << "REFAZER_FINAL" << kSuffix[j] << '=' << p.refazerFinal << '\n';
+                out << "CHEFES" << kSuffix[j] << '=' << p.chefes << '\n';
             }
         }
 
@@ -642,7 +665,7 @@ namespace mksm_rpg
                         const Player &p = g_state.players[who];
                         const Efeitos e = efeitosDe(c, p);
                         scaled = dealtDamage(c, damage, e, levelLocked(p));
-                        const double h = scaled * e.v[EfRoubo] + g_state.healCarry;
+                        const double h = scaled * rouboFrac(e) + g_state.healCarry;
                         heal = static_cast<int32_t>(h);
                         g_state.healCarry = h - heal;
                         healed = objs[who];
@@ -1818,6 +1841,15 @@ namespace mksm_rpg
                     }
                 }
                 g_state.coop = mode == 1u;
+                if (g_state.active && save && mode <= 1u) // região da árvore pelo lutador; nós soltos (outra árvore) voltam
+                    for (int j = 0; j < 2; ++j)
+                        if (const int reg = objs[j] ? regiaoDoLutador(fighterId(rdram, save, j)) : -1; reg != g_state.regiao[j])
+                        {
+                            g_state.regiao[j] = reg;
+                            Player &p = g_state.players[j];
+                            if (!conectada(p, reg))
+                                std::fill(std::begin(p.nos), std::end(p.nos), uint8_t(0)), p.aviso = true;
+                        }
                 const int32_t share = mode == 1u ? 2 : 1;
                 if (g_state.active && save && mode <= 1u)
                     creditXpLocked(rdram, save, mode == 1u ? 2 : 1);
@@ -2210,59 +2242,88 @@ namespace mksm_rpg
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         Snapshot s;
-        const Player &p = g_state.players[std::clamp(player, 0, 1)];
+        const int j = std::clamp(player, 0, 1);
+        const Player &p = g_state.players[j];
         s.active = g_state.active && g_inStory.load(std::memory_order_relaxed);
         s.coop = g_state.coop;
         s.maxLevel = cfg().maxLevel;
-        s.cap = cfg().cap;
-        for (int a = 0; a < AttrCount; ++a)
-            s.caps[a] = capFor(cfg(), a);
         s.pointsPerLevel = cfg().pointsPerLevel;
         s.xpGained = p.xpGained;
         s.level = levelFor(cfg(), p.xpGained, &s.xpInLevel, &s.xpStep);
         s.freePoints = freeLocked(p);
-        std::copy(std::begin(p.points), std::end(p.points), s.points);
+        s.spentPoints = gastos(p);
+        s.bossPoints = std::popcount(p.chefes) * cfg().pontosPorChefe;
+        s.respecs = p.refazer;
+        s.respecFree = cfg().refazerLivre;
+        s.notice = p.aviso;
+        s.region = g_state.regiao[j];
         return s;
     }
 
-    bool addPoint(int player, int attr)
+    std::vector<TreeNode> treeView(int player, int &region)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        Player *p = playerLocked(player);
-        if (!g_state.active || !p || attr < 0 || attr >= AttrCount || freeLocked(*p) <= 0 || (capFor(cfg(), attr) && p->points[attr] >= capFor(cfg(), attr)))
+        const int j = std::clamp(player, 0, 1);
+        const Player &p = g_state.players[j];
+        const Arvore &a = arvore();
+        region = g_state.regiao[j];
+        const bool livre = freeLocked(p) > 0;
+        std::vector<TreeNode> out(a.nos.size());
+        for (size_t n = 0; n < a.nos.size(); ++n)
+        {
+            const No &no = a.nos[n];
+            TreeNode &t = out[n];
+            t.x = no.x, t.y = no.y, t.type = no.tipo, t.region = no.regiao;
+            t.name = no.nome, t.text = no.texto, t.links = no.viz;
+            t.taken = pegoOuEntrada(p, region, static_cast<int>(n));
+            t.available = livre && alcancavel(p, region, static_cast<int>(n));
+        }
+        return out;
+    }
+
+    bool takeNode(int player, int node)
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const int j = std::clamp(player, 0, 1);
+        Player &p = g_state.players[j];
+        if (!g_state.active || freeLocked(p) <= 0 || !alcancavel(p, g_state.regiao[j], node))
             return false;
-        ++p->points[attr];
+        marca(p, node, true);
+        p.aviso = false;
         return true;
     }
 
-    void resetPoints(int player)
+    bool respec(int player)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        if (Player *p = playerLocked(player))
-            std::fill(std::begin(p->points), std::end(p->points), 0);
+        Player &p = g_state.players[std::clamp(player, 0, 1)];
+        if (!g_state.active || gastos(p) == 0 || (p.refazer <= 0 && !cfg().refazerLivre))
+            return false;
+        std::fill(std::begin(p.nos), std::end(p.nos), uint8_t(0));
+        if (!cfg().refazerLivre)
+            --p.refazer;
+        return true;
     }
 
-    const char *attrName(int attr)
+    std::vector<std::string> effectSummary(int player)
     {
-        static const char *names[AttrCount] = {"Força", "Defesa", "Vida", "Roubo de vida", "Regeneração", "Sabedoria"};
-        return attr >= 0 && attr < AttrCount ? names[attr] : "?";
-    }
-
-    std::string attrEffect(int attr, int points)
-    {
-        const double pct = effect(cfg(), attr, points) * 100.0;
-        char text[64];
-        switch (attr)
-        {
-            case Forca: std::snprintf(text, sizeof(text), "+%.0f%% de dano causado", pct); break;
-            case Defesa: std::snprintf(text, sizeof(text), "-%.0f%% de dano recebido", pct); break;
-            case Vida: std::snprintf(text, sizeof(text), "+%.0f%% de vida máxima", pct); break;
-            case Roubo: std::snprintf(text, sizeof(text), "cura %.0f%% do dano causado", pct); break;
-            case Regen: std::snprintf(text, sizeof(text), "%.1f%% da vida por segundo", pct); break;
-            case Sabedoria: std::snprintf(text, sizeof(text), "+%.0f%% de XP para o nível", pct); break;
-            default: text[0] = '\0';
-        }
-        return text;
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const Player &p = g_state.players[std::clamp(player, 0, 1)];
+        const Efeitos e = efeitosDe(cfg(), p);
+        std::vector<std::string> out;
+        char buf[96];
+        const auto pct = [](double f) { return static_cast<int>(std::lround(f * 100.0)); };
+        if (const int d = pct(danoMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, "Dano causado %+d%%", d), out.push_back(buf);
+        if (const int d = pct(recebidoMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, "Dano recebido %+d%%", d), out.push_back(buf);
+        if (const int d = pct(vidaMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, "Vida máxima %+d%%", d), out.push_back(buf);
+        if (const double r = rouboFrac(e); r > 0) std::snprintf(buf, sizeof buf, "Roubo de vida %.1f%% do dano", r * 100.0), out.push_back(buf);
+        if (const double r = regenPorSegundo(e); r > 0) std::snprintf(buf, sizeof buf, "Regeneração %.1f%% da vida por segundo", r * 100.0), out.push_back(buf);
+        if (const int d = pct(xpMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, "XP para o nível %+d%%", d), out.push_back(buf);
+        const Arvore &a = arvore();
+        for (size_t n = 0; n < a.nos.size(); ++n) // notáveis e chaves pegos, pelo nome
+            if (pego(p, static_cast<int>(n)) && a.nos[n].tipo != NoPequeno)
+                out.push_back(a.nos[n].nome);
+        return out;
     }
 
     int takeLevelUps(int player, int &newLevel)

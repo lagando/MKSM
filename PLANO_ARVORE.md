@@ -135,11 +135,13 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 - **Fazer:** os 6 atributos de hoje viram efeitos numa tabela (aumentado/mais); `effect()`/`dealtDamage`/`takenDamage` leem dela.
 - **Verificar:** autoteste do RPG com os mesmos números de antes; o mesmo save RPG dá o mesmo dano antes e depois.
 
-### [ ] T2 Árvore em arquivo, validação e save
+### [x] T2 Árvore em arquivo, validação e save
+- **Feito (11/12):** `mksm_arvore.inc` (árvore padrão embutida de 84 nós: 4 entradas, 4 caminhos do centro, por região tronco de 3 e dois ramos de 4 pequenos, notável, 2 pequenos e chave; leitor do `arvore_rpg.txt`, validação, regra de alcance, conexão com a entrada, efeitos somados). A padrão é gravada em `arvore_rpg_padrao.txt` ao lado do `mksm.ini` como modelo. Save: `ARVORE=`, `REFAZER=`, `REFAZER_FINAL=`, `CHEFES=` (por jogador, `_J2`); save com os atributos antigos devolve os pontos e mostra um aviso. Autoteste: árvore padrão válida, quatro arquivos quebrados recusados, alcance, nó solto derruba, efeitos somados e multiplicados.
 - **Fazer:** leitor do `arvore_rpg.txt`, árvore padrão embutida (~90 nós, só efeitos fáceis, entradas por região, tabela lutador → região), regra de ligação, devolver nó, `ARVORE=` no save, conversão do save antigo.
 - **Verificar:** autoteste: nó solto recusado, nó sem ligação recusado, devolver nó que deixaria outro solto recusado, arquivo quebrado volta ao padrão; save grava e lê.
 
 ### [ ] T3 Tela da árvore
+- **Feito no código (11/12), falta o usuário aprovar o visual:** aba **Árvore** na janela (F1/R3), aberta direto quando há pontos livres; mapa com zoom (L2/R2, roda), arrasto com o mouse, direcional pula para o nó mais próximo na direção, X ou clique de novo pega; nós e ligações acendem na cor da região, estouro de luz ao pegar, notáveis com moldura, chaves com anel ornamentado. A aba **RPG** mostra nível, XP, pontos gastos e de chefes, o resumo dos efeitos e "Refazer a árvore". Testado por roteiro (`MKSM_GFX_SCRIPT`): abre no início da Fúria, pega "Força" e "Caminho", o resumo mostra +4% de dano e +3% de vida.
 - **Fazer:** aba Árvore com mapa, zoom, arrasto, navegação por controle e mouse, descrição, pontos livres e refazer (com o contador de refazer restante), com o visual do §7.
 - **Verificar:** pegar 5 nós só com o controle, salvar, carregar; quadros por segundo iguais com a janela fechada (`PS2X_PERF=1`).
 - **Pronto quando:** o usuário aprova o visual (capturas antes, para opinar) e monta uma build sem ajuda.

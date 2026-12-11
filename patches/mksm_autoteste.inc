@@ -1,18 +1,56 @@
 // Autoteste do RPG e dos enxertos: incluído no fim do namespace mksm_rpg de mksm_rpg.cpp.
-    Efeitos comPontos(const Config &c, int attr, int n) // efeitos de um jogador com n pontos num atributo
+    int noDe(const Arvore &a, const char *id) // índice de um nó pelo id (-1 se não existe)
     {
+        for (size_t n = 0; n < a.nos.size(); ++n)
+            if (a.nos[n].id == id)
+                return static_cast<int>(n);
+        return -1;
+    }
+    bool selfTestArvore(const Config &c)
+    {
+        Arvore a;
+        std::string erro;
+        if (!parseArvore(kArvorePadrao, a, erro) || a.nos.size() != 84 || a.regiaoDe[90] != RegFuria || a.regiaoDe[47] != RegPedra)
+            return false;
+        // arquivos quebrados: recusados com motivo
+        const char *ruins[] = {
+            "no a 0 0 entrada sangue - | A\nno a 1 1 pequeno sangue dano=4 | B\n",                                   // id repetido
+            "no a 0 0 entrada sangue - | A\nno b 1 1 pequeno sangue forca=4 | B\nliga a b\n",                      // efeito desconhecido
+            "no a 0 0 entrada sangue - | A\nno b 1 1 pequeno sangue dano=4 | B\nentrada sangue a\n",               // sem as outras entradas
+            "no s 0 0 entrada sangue - | S\nno p 0 1 entrada pedra - | P\nno e 0 2 entrada espirito - | E\nno f 0 3 entrada furia - | F\n"
+            "no x 9 9 pequeno centro dano=1 | X\nentrada sangue s\nentrada pedra p\nentrada espirito e\nentrada furia f\n", // nó solto
+        };
+        for (const char *r : ruins)
+            if (Arvore x; parseArvore(r, x, erro))
+                return false;
+        // pegar: só vizinho da entrada (de graça) ou de um nó pego; nó solto derruba a árvore
+        const Arvore &g = arvore();
+        if (g.nos.size() != a.nos.size()) // arvore_rpg.txt do usuário: os testes de nó abaixo valem só para a padrão
+            return true;
         Player p;
-        p.points[attr] = n;
-        return efeitosDe(c, p);
+        const int t1 = noDe(g, "fut1"), t2 = noDe(g, "fut2"), t3 = noDe(g, "fut3"), longe = noDe(g, "fuak");
+        if (t1 < 0 || !alcancavel(p, RegFuria, t1) || alcancavel(p, RegFuria, t2) || alcancavel(p, RegFuria, longe) || alcancavel(p, RegSangue, t1))
+            return false;
+        marca(p, t1, true), marca(p, t2, true), marca(p, t3, true);
+        if (gastos(p) != 3 || !conectada(p, RegFuria) || conectada(p, RegSangue))
+            return false;
+        marca(p, t2, false);
+        if (conectada(p, RegFuria)) // t3 ficou solto
+            return false;
+        marca(p, t2, true);
+        const Efeitos e = efeitosDe(c, p); // três nós de +4% de dano
+        if (std::fabs(e.v[EfDano] - 0.12) > 1e-9 || std::fabs(danoMult(e) - 1.12) > 1e-9)
+            return false;
+        Player k; // chave Pele de Pedra: 40% menos dano recebido e 25% menos dano causado (multiplicam)
+        marca(k, noDe(g, "peak"), true);
+        const Efeitos ek = efeitosDe(c, k);
+        return std::fabs(recebidoMult(ek) - 0.6) < 1e-9 && std::fabs(danoMult(ek) - 0.75) < 1e-9;
     }
     bool selfTest()
     {
         Config c; // os padrões do plano, independentes do mksm.ini
-        c.xpFirst = 300, c.xpStep = 100, c.xpAccel = 50, c.maxLevel = 100, c.cap = 20, c.enemyDamage = c.enemyHealth = 30, c.enemyPerLevel = 0;
-        c.capWisdom = 5;
+        c.xpFirst = 300, c.xpStep = 100, c.xpAccel = 50, c.maxLevel = 100, c.enemyDamage = c.enemyHealth = 30, c.enemyPerLevel = 0;
         c.xpExtra[0] = c.xpExtra[1] = c.xpExtra[2] = 0; // a tabela abaixo é a curva base; os acréscimos são conferidos depois
-        const double per[AttrCount] = {5, 3, 5, 1, 0.1, 3};
-        std::copy(std::begin(per), std::end(per), c.perPoint);
         const int64_t xps[] = {0, 299, 300, 699, 700, 1250, 2000, 10500, 71250, 8357249, 8357250, 999999999};
         const int levels[] = {1, 1, 2, 2, 3, 4, 5, 10, 20, 99, 100, 100};
         for (size_t i = 0; i < std::size(xps); ++i)
@@ -25,8 +63,6 @@
         e.xpExtra[0] = 100, e.xpExtra[1] = 200, e.xpExtra[2] = 300;
         if (stepCost(e, 1) != 400 || stepCost(e, 4) != 850 || stepCost(e, 9) != 2600 || stepCost(e, 10) != 3200 ||
             stepCost(e, 29) != 22200 || stepCost(e, 30) != 23800 || levelFor(e, 399) != 1 || levelFor(e, 400) != 2)
-            return false;
-        if (capFor(c, Sabedoria) != 5 || capFor(c, Forca) != 20)
             return false;
         { // guarda de laço das listas de golpes: lista que termina → 0; ciclo → o nó que o fecha
             std::vector<uint8_t> ram(0x400, 0);
@@ -185,8 +221,8 @@
         if (levelStartXp(c, 1) != 0 || levelStartXp(c, 3) != 700 || levelStartXp(e, 3) != 900)
             return false;
         const auto near = [](double a, double b) { return std::fabs(a - b) < 1e-9; };
-        return near(effect(c, Forca, 20), 1.0) && near(effect(c, Defesa, 20), 0.6) && near(effect(c, Defesa, 40), 0.9) &&
-        near(effect(c, Regen, 200), 0.1) && near(effect(c, Sabedoria, 1), 0.03) && dealtDamage(c, 100, comPontos(c, Forca, 4), 1) == 92 &&
-        dealtDamage(c, 100, Efeitos{}, 1) == 77 && takenDamage(c, 100, Efeitos{}, 1) == 130 && takenDamage(c, 1, comPontos(c, Defesa, 20), 1) == 1 &&
-        near(regenPorSegundo(comPontos(c, Regen, 200)), 0.1) && near(xpMult(comPontos(c, Sabedoria, 5)), 1.15);
+        Efeitos forte, duro, regen;
+        forte.v[EfDano] = 0.2, duro.v[EfDefesa] = 0.95, regen.v[EfRegen] = 0.5;
+        return dealtDamage(c, 100, forte, 1) == 92 && dealtDamage(c, 100, Efeitos{}, 1) == 77 && takenDamage(c, 100, Efeitos{}, 1) == 130 &&
+            takenDamage(c, 1, duro, 1) == 1 && near(recebidoMult(duro), 0.1) && near(regenPorSegundo(regen), 0.1) && selfTestArvore(c);
     }

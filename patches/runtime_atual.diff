@@ -7372,7 +7372,7 @@ index 8590f14..9b3156f 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..b3b8850 100644
+index 45cb9d2..3838794 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7487,7 +7487,7 @@ index 45cb9d2..b3b8850 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +421,989 @@ namespace
+@@ -373,10 +421,1226 @@ namespace
      }
  }
  
@@ -7646,8 +7646,8 @@ index 45cb9d2..b3b8850 100644
 +
 +    enum GfxRow { RowPreset, RowScale, RowWide, RowFxaa, RowFilter, RowBlend, RowVsync, RowEffects, RowBloom, RowRenderer, RowThread, RowReset, RowClose, RowCount };
 +    enum CtlRow { CtlReset = kPadBindingCount, CtlClose, CtlRowCount }; // "Controles" tab: one row per PS2 button, then these
-+    enum RpgRow { RpgReset = mksm_rpg::AttrCount, RpgClose, RpgRowCount }; // "RPG" tab: one row per attribute, then these
-+    enum { TabGfx, TabCtl, TabRpg, TabCount };
++    enum RpgRow { RpgRespec, RpgClose, RpgRowCount }; // "RPG" tab: nível, XP e o resumo da árvore, then these
++    enum { TabGfx, TabCtl, TabRpg, TabTree, TabCount };
 +    // Lutador do jogo novo (tela de dificuldade, L1/R1): o jogo guarda o de cada jogador no save (save+0xCC e
 +    // save+0xD0) e o carrega ao montar a sala (func_1CEE00). Números achados carregando cada um no Goro's Lair.
 +    struct Fighter { int id; const char *name; const char *tag; }; // tag: aviso pequeno embaixo do nome, ou nullptr
@@ -7697,6 +7697,12 @@ index 45cb9d2..b3b8850 100644
 +        int rpgPlayer = 0;    // aba RPG: de qual jogador (o do controle que abriu a janela)
 +        int capture = -1;     // Controles row waiting for a button or key
 +        int pad = 0;          // o controle que abriu a janela: navega nela e é o editado na aba Controles
++        // aba Árvore (PLANO_ARVORE.md): nó escolhido, câmera (coordenadas da árvore) e zoom, com o alvo de cada um
++        int treeSel = -1, flashNode = -1;
++        float camX = 0, camY = 0, goalX = 0, goalY = 0, zoom = 0.0f, zoomGoal = 0.0f, flash = 0.0f;
++        bool dragging = false, follow = true;
++        Vector2 pressAt{}, lastMouse{};
++        float viewCx = 0, viewCy = 0, viewScale = 1; // última transformação desenhada (o mouse usa no quadro seguinte)
 +    } g_gfxMenu;
 +
 +    const char *gamepadButtonName(int button)
@@ -7903,6 +7909,221 @@ index 45cb9d2..b3b8850 100644
 +               (pad == 0 && ((b->key && IsKeyDown(b->key)) || (b->key2 && IsKeyDown(b->key2))));
 +    }
 +
++    // Aba Árvore (PLANO_ARVORE.md §3 e §7): direcional pula para o nó mais próximo na direção, X pega, L2/R2 e a roda do
++    // mouse dão zoom, arrastar move o mapa, clique escolhe (clique de novo no escolhido pega).
++    const Color kRegiaoCor[] = {{205, 45, 40, 255}, {165, 165, 178, 255}, {70, 145, 235, 255}, {235, 180, 55, 255}, {210, 200, 175, 255}};
++    const char *const kRegiaoNomeJanela[] = {"Sangue", "Pedra", "Espírito", "Fúria", "Centro"};
++    float treeNodeRadius(int type) { return type == 2 ? 42.0f : type == 1 ? 28.0f : type == 3 ? 26.0f : 17.0f; }
++    int treeStartNode(const std::vector<mksm_rpg::TreeNode> &nodes, int region)
++    {
++        for (size_t n = 0; n < nodes.size(); ++n)
++            if (nodes[n].type == 3 && nodes[n].region == region)
++                return static_cast<int>(n);
++        return 0;
++    }
++    void updateTreeTab(GfxMenu &m, bool up, bool down, bool left, bool right, bool accept, bool zoomOut, bool zoomIn)
++    {
++        int region = -1;
++        const std::vector<mksm_rpg::TreeNode> nodes = mksm_rpg::treeView(m.rpgPlayer, region);
++        const int count = static_cast<int>(nodes.size());
++        if (count == 0)
++            return;
++        if (m.treeSel < 0 || m.treeSel >= count)
++        {
++            m.treeSel = treeStartNode(nodes, region);
++            m.camX = m.goalX = nodes[m.treeSel].x, m.camY = m.goalY = nodes[m.treeSel].y;
++            if (m.zoom <= 0.0f)
++                m.zoom = m.zoomGoal = 1.0f;
++        }
++        const float dx = (right ? 1.0f : 0.0f) - (left ? 1.0f : 0.0f), dy = (down ? 1.0f : 0.0f) - (up ? 1.0f : 0.0f);
++        if (dx != 0.0f || dy != 0.0f)
++        {
++            const mksm_rpg::TreeNode &s = nodes[m.treeSel];
++            int best = -1;
++            float bestScore = 1e30f;
++            for (int n = 0; n < count; ++n)
++            {
++                const float vx = nodes[n].x - s.x, vy = nodes[n].y - s.y, along = vx * dx + vy * dy;
++                if (n == m.treeSel || along <= 1.0f)
++                    continue;
++                const float score = along + 2.0f * std::fabs(vx * dy - vy * dx); // de lado custa o dobro
++                if (score < bestScore)
++                    bestScore = score, best = n;
++            }
++            if (best >= 0)
++                m.treeSel = best, m.follow = true;
++        }
++        bool take = accept;
++        const Vector2 mouse = GetMousePosition();
++        if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
++            m.pressAt = m.lastMouse = mouse, m.dragging = false;
++        if (IsMouseButtonDown(MOUSE_BUTTON_LEFT))
++        {
++            if (std::hypot(mouse.x - m.pressAt.x, mouse.y - m.pressAt.y) > 6.0f)
++                m.dragging = true;
++            if (m.dragging && m.viewScale > 0.0f)
++            {
++                m.camX -= (mouse.x - m.lastMouse.x) / m.viewScale, m.camY -= (mouse.y - m.lastMouse.y) / m.viewScale;
++                m.goalX = m.camX, m.goalY = m.camY, m.follow = false;
++            }
++            m.lastMouse = mouse;
++        }
++        if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT) && !m.dragging && m.viewScale > 0.0f)
++        {
++            const float tx = (mouse.x - m.viewCx) / m.viewScale + m.camX, ty = (mouse.y - m.viewCy) / m.viewScale + m.camY;
++            int hit = -1;
++            float bestD = 1e30f;
++            for (int n = 0; n < count; ++n)
++                if (const float d = std::hypot(nodes[n].x - tx, nodes[n].y - ty); d < treeNodeRadius(nodes[n].type) + 10.0f && d < bestD)
++                    bestD = d, hit = n;
++            if (hit >= 0)
++            {
++                take = take || hit == m.treeSel;
++                m.treeSel = hit;
++            }
++        }
++        if (const float wheel = GetMouseWheelMove(); wheel != 0.0f)
++            m.zoomGoal *= std::pow(1.15f, wheel);
++        if (zoomIn || IsKeyPressed(KEY_PAGE_UP))
++            m.zoomGoal *= 1.25f;
++        if (zoomOut || IsKeyPressed(KEY_PAGE_DOWN))
++            m.zoomGoal /= 1.25f;
++        m.zoomGoal = std::clamp(m.zoomGoal, 0.4f, 3.0f);
++        if (take && mksm_rpg::takeNode(m.rpgPlayer, m.treeSel))
++            m.flashNode = m.treeSel, m.flash = 1.0f;
++        if (m.follow)
++            m.goalX = nodes[m.treeSel].x, m.goalY = nodes[m.treeSel].y;
++    }
++
++    void drawTreeTab(GfxMenu &m, const Rectangle &panel, float top, int font, int small)
++    {
++        int region = -1;
++        const std::vector<mksm_rpg::TreeNode> nodes = mksm_rpg::treeView(m.rpgPlayer, region);
++        const mksm_rpg::Snapshot rpg = mksm_rpg::snapshot(m.rpgPlayer);
++        const int count = static_cast<int>(nodes.size());
++        if (count == 0)
++            return;
++        if (m.treeSel < 0 || m.treeSel >= count)
++            m.treeSel = treeStartNode(nodes, region), m.camX = m.goalX = nodes[m.treeSel].x, m.camY = m.goalY = nodes[m.treeSel].y;
++        if (m.zoom <= 0.0f)
++            m.zoom = m.zoomGoal = 1.0f;
++        const float dt = std::min(GetFrameTime(), 0.1f), ease = 1.0f - std::pow(0.0005f, dt); // ~ 0,2 s para chegar
++        m.camX += (m.goalX - m.camX) * ease, m.camY += (m.goalY - m.camY) * ease, m.zoom += (m.zoomGoal - m.zoom) * ease;
++        m.flash = std::max(0.0f, m.flash - dt * 1.4f);
++        const float time = static_cast<float>(GetTime());
++        const Rectangle view{panel.x + 4.0f, top, panel.width - 8.0f, panel.y + panel.height - top - font * 4.6f};
++        m.viewCx = view.x + view.width * 0.5f, m.viewCy = view.y + view.height * 0.5f;
++        m.viewScale = view.height / 2900.0f * m.zoom * 2.2f;
++        const auto toScreen = [&](float x, float y) { return Vector2{m.viewCx + (x - m.camX) * m.viewScale, m.viewCy + (y - m.camY) * m.viewScale}; };
++        const auto alpha = [](Color c, float a) { c.a = static_cast<unsigned char>(std::clamp(a, 0.0f, 1.0f) * 255.0f); return c; };
++        BeginScissorMode(static_cast<int>(view.x), static_cast<int>(view.y), static_cast<int>(view.width), static_cast<int>(view.height));
++        DrawRectangleGradientV(static_cast<int>(view.x), static_cast<int>(view.y), static_cast<int>(view.width), static_cast<int>(view.height), Color{14, 12, 16, 255}, Color{6, 5, 8, 255});
++        for (int r = 0; r < 4; ++r) // um brilho da cor de cada região, longe do centro
++        {
++            const float ang = (r == 0 ? 180.0f : r == 1 ? 90.0f : r == 2 ? -90.0f : 0.0f) * DEG2RAD;
++            const Vector2 c = toScreen(std::cos(ang) * 850.0f, std::sin(ang) * 850.0f);
++            DrawCircleGradient(static_cast<int>(c.x), static_cast<int>(c.y), 900.0f * m.viewScale, alpha(kRegiaoCor[r], 0.13f), Color{0, 0, 0, 0});
++        }
++        const Vector2 center = toScreen(0.0f, 0.0f);
++        DrawRing(center, 120.0f * m.viewScale, 128.0f * m.viewScale, 0, 360, 64, Color{60, 52, 40, 255});
++        for (int n = 0; n < count; ++n) // ligações: acesas entre nós pegos, meio acesas até um nó alcançável
++            for (int l : nodes[n].links)
++            {
++                if (l < n)
++                    continue;
++                const mksm_rpg::TreeNode &a = nodes[n], &b = nodes[l];
++                const Vector2 pa = toScreen(a.x, a.y), pb = toScreen(b.x, b.y);
++                const Color cor = kRegiaoCor[std::clamp(a.region == 4 ? b.region : a.region, 0, 4)];
++                const float w = std::max(2.0f, 10.0f * m.viewScale);
++                if (a.taken && b.taken)
++                {
++                    DrawLineEx(pa, pb, w * 3.0f, alpha(cor, 0.18f));
++                    DrawLineEx(pa, pb, w * 1.4f, alpha(cor, 0.9f));
++                    DrawLineEx(pa, pb, std::max(1.0f, w * 0.5f), Color{255, 245, 220, 230});
++                }
++                else if ((a.taken && b.available) || (b.taken && a.available))
++                    DrawLineEx(pa, pb, w, alpha(cor, 0.45f + 0.15f * std::sin(time * 3.0f)));
++                else
++                    DrawLineEx(pa, pb, w * 0.8f, Color{62, 58, 52, 255});
++            }
++        for (int n = 0; n < count; ++n)
++        {
++            const mksm_rpg::TreeNode &t = nodes[n];
++            const Vector2 p = toScreen(t.x, t.y);
++            const float r = std::max(3.0f, treeNodeRadius(t.type) * m.viewScale);
++            const Color cor = kRegiaoCor[std::clamp(t.region, 0, 4)];
++            const float pulse = 0.85f + 0.15f * std::sin(time * 3.0f + n);
++            if (t.taken)
++            {
++                for (int g = 3; g >= 1; --g) // brilho em camadas
++                    DrawCircleV(p, r * (1.0f + 0.55f * g), alpha(cor, 0.10f * pulse));
++                DrawCircleV(p, r, cor);
++                DrawCircleV(p, r * 0.55f, alpha(Color{255, 250, 235, 255}, 0.75f * pulse));
++            }
++            else
++            {
++                DrawCircleV(p, r, t.available ? Color{40, 34, 28, 255} : Color{26, 24, 22, 255});
++                DrawRing(p, r * 0.82f, r, 0, 360, 32, t.available ? alpha(cor, 0.55f + 0.4f * std::sin(time * 4.0f)) : Color{88, 82, 74, 255});
++            }
++            if (t.type == 1) // notável: moldura
++                DrawRing(p, r * 1.18f, r * 1.32f, 0, 360, 40, t.taken ? alpha(Color{240, 210, 140, 255}, 0.9f) : Color{110, 98, 80, 255});
++            if (t.type == 2) // chave: anel ornamentado
++            {
++                const Color orn = t.taken ? Color{250, 215, 120, 255} : Color{120, 104, 78, 255};
++                DrawRing(p, r * 1.15f, r * 1.28f, 0, 360, 48, orn);
++                for (int k = 0; k < 8; ++k)
++                {
++                    const float a = (k * 45.0f + 22.5f) * DEG2RAD;
++                    DrawCircleV(Vector2{p.x + std::cos(a) * r * 1.5f, p.y + std::sin(a) * r * 1.5f}, std::max(1.5f, r * 0.12f), orn);
++                }
++            }
++            if (n == m.treeSel) // escolhido: brilho e anel tracejado girando
++            {
++                const float rs = std::max(r * 1.7f, r + 8.0f);
++                DrawCircleV(p, rs * 1.25f, Color{255, 215, 110, 40});
++                for (int k = 0; k < 12; k += 2)
++                {
++                    const float a0 = time * 60.0f + k * 30.0f;
++                    DrawRing(p, rs, rs + std::max(2.5f, r * 0.22f), a0, a0 + 22.0f, 6, Color{255, 220, 120, 255});
++                }
++            }
++        }
++        if (m.flash > 0.0f && m.flashNode >= 0 && m.flashNode < count) // estouro de luz ao pegar
++        {
++            const mksm_rpg::TreeNode &t = nodes[m.flashNode];
++            const Vector2 p = toScreen(t.x, t.y);
++            const float r = treeNodeRadius(t.type) * m.viewScale * (1.0f + (1.0f - m.flash) * 4.0f);
++            DrawRing(p, r, r * 1.15f + 2.0f, 0, 360, 48, alpha(kRegiaoCor[std::clamp(t.region, 0, 4)], m.flash));
++            DrawCircleV(p, r * 0.6f, alpha(Color{255, 250, 230, 255}, m.flash * 0.5f));
++        }
++        EndScissorMode();
++        DrawRectangle(static_cast<int>(panel.x + 2), static_cast<int>(view.y + view.height), static_cast<int>(panel.width - 4),
++                      static_cast<int>(panel.y + panel.height - view.y - view.height - 2), Color{10, 12, 16, 255}); // sem o jogo atrás do texto
++        DrawLine(static_cast<int>(view.x), static_cast<int>(view.y + view.height), static_cast<int>(view.x + view.width), static_cast<int>(view.y + view.height), Color{214, 170, 84, 120});
++        // cabeçalho por cima do mapa
++        char header[128];
++        std::snprintf(header, sizeof header, "Nível %d   ·   %d ponto%s livre%s   ·   Região: %s", rpg.level, rpg.freePoints,
++                      rpg.freePoints == 1 ? "" : "s", rpg.freePoints == 1 ? "" : "s", region >= 0 && region < 4 ? kRegiaoNomeJanela[region] : "-");
++        DrawText(header, static_cast<int>(view.x + font * 0.6f), static_cast<int>(view.y + font * 0.4f), font, Color{214, 170, 84, 255});
++        // descrição do nó escolhido
++        const mksm_rpg::TreeNode &t = nodes[m.treeSel];
++        int y = static_cast<int>(view.y + view.height + font * 0.4f);
++        const int x = static_cast<int>(panel.x + font);
++        const Color nameColor = t.type == 2 ? Color{245, 140, 70, 255} : t.type == 1 ? Color{235, 200, 120, 255} : t.type == 3 ? kRegiaoCor[std::clamp(t.region, 0, 4)] : Color{230, 225, 210, 255};
++        const char *kind = t.type == 2 ? "Chave" : t.type == 1 ? "Notável" : t.type == 3 ? "Entrada" : "";
++        DrawText(t.name.c_str(), x, y, font, nameColor);
++        if (*kind)
++            DrawText(kind, x + MeasureText(t.name.c_str(), font) + font, y + (font - small) / 2, small, Color{150, 145, 135, 255});
++        y += static_cast<int>(font * 1.25f);
++        DrawText(t.text.empty() ? (t.type == 3 ? "Começo dos lutadores desta região." : "") : t.text.c_str(), x, y, small, Color{230, 225, 210, 255});
++        y += static_cast<int>(small * 1.5f);
++        const char *status = t.taken ? "Pego" : t.available ? "X ou clique de novo: pegar (1 ponto)"
++                           : rpg.freePoints <= 0 ? "Sem pontos livres: suba de nível ou derrote um chefe" : "Fora de alcance: pegue antes um nó ligado a este";
++        DrawText(status, x, y, small, t.available ? Color{214, 170, 84, 255} : Color{150, 145, 135, 255});
++        y += static_cast<int>(small * 1.5f);
++        DrawText("Direcional: escolher   X: pegar   L2/R2 ou roda: zoom   Arrastar: mover   L1/R1: aba   O ou R3: fechar", x, y, small, Color{150, 145, 135, 255});
++    }
++
 +    void updateGfxMenu(bool allowR3)
 +    {
 +        GfxMenu &m = g_gfxMenu;
@@ -7932,8 +8153,9 @@ index 45cb9d2..b3b8850 100644
 +                m.open = true, m.row = 0, m.confirmReset = false;
 +                m.rpgPlayer = m.pad; // cada jogador vê só o próprio RPG: o do controle que abriu a janela
 +                const mksm_rpg::Snapshot me = mksm_rpg::snapshot(m.rpgPlayer);
-+                if (me.active && me.freePoints > 0) // subiu de nível: pausa, R3, distribui
-+                    m.tab = TabRpg;
++                if (me.active && me.freePoints > 0) // subiu de nível: pausa, R3, e já abre na árvore
++                    m.tab = TabTree;
++                m.treeSel = -1, m.follow = true;
 +            }
 +        }
 +        else if (m.capture >= 0)
@@ -7950,9 +8172,10 @@ index 45cb9d2..b3b8850 100644
 +                m.tab = (m.tab + 1) % tabs, m.row = 0, m.confirmReset = false;
 +            const int rows = m.tab == TabGfx ? static_cast<int>(RowCount) : m.tab == TabCtl ? static_cast<int>(CtlRowCount) : static_cast<int>(RpgRowCount);
 +            const int oldRow = m.row;
-+            if (pressed(GAMEPAD_BUTTON_LEFT_FACE_UP))
++            const bool up = pressed(GAMEPAD_BUTTON_LEFT_FACE_UP), down = pressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN);
++            if (up && m.tab != TabTree)
 +                m.row = (m.row + rows - 1) % rows;
-+            if (pressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN))
++            if (down && m.tab != TabTree)
 +                m.row = (m.row + 1) % rows;
 +            if (m.tab == TabRpg && !rpg.active) // save normal: só a mensagem e "Fechar"
 +                m.row = RpgClose;
@@ -7964,20 +8187,20 @@ index 45cb9d2..b3b8850 100644
 +            const bool back = pressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT) || pressed(GAMEPAD_BUTTON_RIGHT_THUMB) ||
 +                              IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_F1);
 +            const int closeRow = m.tab == TabGfx ? static_cast<int>(RowClose) : m.tab == TabCtl ? static_cast<int>(CtlClose) : static_cast<int>(RpgClose);
-+            if (back || (accept && m.row == closeRow))
++            if (back || (accept && m.tab != TabTree && m.row == closeRow))
 +                m.open = false;
 +
 +            else if (m.tab == TabRpg)
 +            {
-+                if (accept && m.row < mksm_rpg::AttrCount)
-+                    mksm_rpg::addPoint(m.rpgPlayer, m.row);
-+                else if (accept && m.row == RpgReset) // X duas vezes: devolve todos os pontos
++                if (accept && m.row == RpgRespec) // X duas vezes: a árvore inteira volta para os pontos (gasta um refazer)
 +                {
 +                    if (m.confirmReset)
-+                        mksm_rpg::resetPoints(m.rpgPlayer);
++                        mksm_rpg::respec(m.rpgPlayer);
 +                    m.confirmReset = !m.confirmReset;
 +                }
 +            }
++            else if (m.tab == TabTree)
++                updateTreeTab(m, up, down, left, right, accept, pressed(GAMEPAD_BUTTON_LEFT_TRIGGER_2), pressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_2));
 +            else if (m.tab == 0 && (left || right || accept) && (m.row != RowReset || accept))
 +                changeGfxRow(m.row, left ? -1 : 1);
 +            else if (m.tab == TabCtl && accept && m.row == CtlReset)
@@ -8102,7 +8325,7 @@ index 45cb9d2..b3b8850 100644
 +    void drawGfxMenu(const Rectangle &area, bool hint)
 +    {
 +        const GfxSettings &g = gfx();
-+        const GfxMenu &m = g_gfxMenu;
++        GfxMenu &m = g_gfxMenu;
 +        const int font = static_cast<int>(std::max(12.0f, area.height / 30.0f));
 +        const Color gold{214, 170, 84, 255}, text{230, 225, 210, 255}, dim{150, 145, 135, 255};
 +        const mksm_rpg::Snapshot rpg = mksm_rpg::snapshot(m.rpgPlayer);
@@ -8123,7 +8346,12 @@ index 45cb9d2..b3b8850 100644
 +        const int rowCount = m.tab == TabGfx ? static_cast<int>(RowCount) : m.tab == TabCtl ? static_cast<int>(CtlRowCount) : static_cast<int>(RpgRowCount);
 +        const int rowFont = m.tab != TabCtl ? font : static_cast<int>(std::max(11.0f, area.height / 42.0f));
 +        const float line = rowFont * 1.55f;
-+        const float width = std::min(area.width * 0.92f, font * 32.0f), height = line * (rowCount + (m.tab == TabRpg ? 2.5f : 0.0f)) + font * (m.tab == TabCtl ? 7.5f : 6.5f);
++        const std::vector<std::string> summary = m.tab == TabRpg && rpg.active ? mksm_rpg::effectSummary(m.rpgPlayer) : std::vector<std::string>{};
++        float width = std::min(area.width * 0.92f, font * 32.0f), height = line * (rowCount + (m.tab == TabRpg ? 4.0f : 0.0f)) + font * (m.tab == TabCtl ? 7.5f : 6.5f);
++        if (m.tab == TabRpg) // o resumo da árvore tem tamanho variável
++            height += static_cast<float>(summary.size() + 1) * line * 0.8f;
++        if (m.tab == TabTree) // a árvore ocupa quase toda a imagem
++            width = area.width * 0.96f, height = area.height * 0.94f;
 +        const Rectangle panel{area.x + (area.width - width) * 0.5f, area.y + (area.height - height) * 0.5f, width, height};
 +        DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{0, 0, 0, 120});
 +        DrawRectangleRec(panel, Color{10, 12, 16, 235});
@@ -8131,7 +8359,7 @@ index 45cb9d2..b3b8850 100644
 +        const int left = static_cast<int>(panel.x + font), right = static_cast<int>(panel.x + panel.width - font);
 +        const int small = std::max(10, font * 3 / 4);
 +        int y = static_cast<int>(panel.y + font * 0.8f);
-+        const char *tabs[TabCount] = {"Gráfico", "Controles", "RPG"};
++        const char *tabs[TabCount] = {"Gráfico", "Controles", "RPG", "Árvore"};
 +        for (int t = 0, x = left; t < (rpg.active ? static_cast<int>(TabCount) : static_cast<int>(TabRpg)); ++t)
 +        {
 +            DrawText(tabs[t], x, y, font + font / 4, t == m.tab ? gold : dim);
@@ -8139,6 +8367,11 @@ index 45cb9d2..b3b8850 100644
 +        }
 +        DrawText("L1/R1: aba", right - MeasureText("L1/R1: aba", small), y + font / 2, small, dim);
 +        y += static_cast<int>(font * 2.1f);
++        if (m.tab == TabTree)
++        {
++            drawTreeTab(m, panel, static_cast<float>(y), font, small);
++            return;
++        }
 +        const auto drawRow = [&](int row, const char *label, const std::string &value, bool enabled = true)
 +        {
 +            const bool selected = row == m.row;
@@ -8159,7 +8392,6 @@ index 45cb9d2..b3b8850 100644
 +                y += static_cast<int>(line);
 +                DrawText("Para jogar nele, comece um jogo novo e aperte L3 (F2) no Hard.", left, y, small, dim);
 +                y += static_cast<int>(line * 1.5f);
-+                y += static_cast<int>(line * mksm_rpg::AttrCount + line);
 +                drawRow(RpgClose, "Fechar", "");
 +            }
 +            else
@@ -8180,17 +8412,27 @@ index 45cb9d2..b3b8850 100644
 +                    DrawRectangle(barX, y + small / 6, barW, small * 2 / 3, Color{40, 36, 30, 255});
 +                    DrawRectangle(barX, y + small / 6, static_cast<int>(barW * std::clamp(fill, 0.0f, 1.0f)), small * 2 / 3, gold);
 +                }
-+                y += static_cast<int>(line * 1.5f);
-+                for (int a = 0; a < mksm_rpg::AttrCount; ++a)
++                y += static_cast<int>(line * 1.3f);
++                char points[128];
++                std::snprintf(points, sizeof points, "Pontos: %d gastos na árvore · %d de chefes derrotados", rpg.spentPoints, rpg.bossPoints);
++                DrawText(points, left, y, small, dim);
++                y += static_cast<int>(line);
++                if (rpg.notice)
 +                {
-+                    const bool canSpend = rpg.freePoints > 0 && (rpg.caps[a] == 0 || rpg.points[a] < rpg.caps[a]);
-+                    const int rowY = y;
-+                    drawRow(a, mksm_rpg::attrName(a), mksm_rpg::attrEffect(a, rpg.points[a]), canSpend || rpg.points[a] > 0);
-+                    const std::string count = std::to_string(rpg.points[a]); // coluna fixa: a fonte é proporcional
-+                    DrawText(count.c_str(), left + rowFont * 9 - MeasureText(count.c_str(), rowFont), rowY, rowFont,
-+                             a == m.row ? gold : (canSpend || rpg.points[a] > 0) ? text : dim);
++                    DrawText("Os pontos voltaram livres: monte a árvore na aba Árvore (R1).", left, y, small, gold);
++                    y += static_cast<int>(line);
 +                }
-+                drawRow(RpgReset, m.confirmReset ? "Redistribuir pontos: X de novo para confirmar" : "Redistribuir pontos", "");
++                if (summary.empty())
++                    DrawText("Nenhum nó pego ainda: veja a aba Árvore (R1).", left, y, small, text), y += static_cast<int>(line * 0.8f);
++                for (const std::string &l : summary)
++                    DrawText(l.c_str(), left + font / 2, y, small, text), y += static_cast<int>(line * 0.8f);
++                y += static_cast<int>(line * 0.5f);
++                char respecLabel[96];
++                if (rpg.respecFree)
++                    std::snprintf(respecLabel, sizeof respecLabel, "Refazer a árvore (livre)");
++                else
++                    std::snprintf(respecLabel, sizeof respecLabel, "Refazer a árvore (resta%s %d)", rpg.respecs == 1 ? "" : "m", rpg.respecs);
++                drawRow(RpgRespec, m.confirmReset ? "Refazer a árvore: X de novo para confirmar" : respecLabel, "", rpg.respecFree || (rpg.respecs > 0 && rpg.spentPoints > 0));
 +                drawRow(RpgClose, "Fechar", "");
 +            }
 +        }
@@ -8235,15 +8477,10 @@ index 45cb9d2..b3b8850 100644
 +        y += static_cast<int>(line * 0.3f);
 +        if (m.tab == TabRpg)
 +        {
-+            char capLine[96];
-+            if (rpg.cap)
-+                std::snprintf(capLine, sizeof(capLine), "Cada nível dá pontos. Teto: %d por atributo, %d na Sabedoria", rpg.cap, rpg.caps[mksm_rpg::Sabedoria]);
-+            else
-+                std::snprintf(capLine, sizeof(capLine), "Cada nível dá pontos.");
-+            DrawText(capLine, left, y, small, dim);
++            DrawText("1 ponto por nível e por chefe derrotado   ·   refazer: 1 por save, +1 na sala final", left, y, small, dim);
 +            y += static_cast<int>(small * 1.5f);
-+            DrawText(rpg.coop ? "Cima/Baixo: escolher   X: gastar ponto   O ou R3: fechar   (o outro jogador: R3 no controle dele)"
-+                              : "Cima/Baixo: escolher   X: gastar ponto   O ou R3: fechar", left, y, small, dim);
++            DrawText(rpg.coop ? "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar   (o outro jogador: R3 no controle dele)"
++                              : "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar", left, y, small, dim);
 +            return;
 +        }
 +        if (m.tab == TabGfx)
@@ -8479,7 +8716,7 @@ index 45cb9d2..b3b8850 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1414,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +1651,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -8504,7 +8741,7 @@ index 45cb9d2..b3b8850 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1430,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +1667,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -8532,7 +8769,7 @@ index 45cb9d2..b3b8850 100644
          return;
      }
  
-@@ -450,13 +1471,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +1708,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -8569,7 +8806,7 @@ index 45cb9d2..b3b8850 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +1509,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +1746,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -8605,7 +8842,7 @@ index 45cb9d2..b3b8850 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +1548,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +1785,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -8614,7 +8851,7 @@ index 45cb9d2..b3b8850 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +1570,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +1807,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -8625,7 +8862,7 @@ index 45cb9d2..b3b8850 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +1596,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +1833,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -8635,7 +8872,7 @@ index 45cb9d2..b3b8850 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +1736,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +1973,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -8731,7 +8968,7 @@ index 45cb9d2..b3b8850 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +1821,75 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2058,75 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -8809,7 +9046,7 @@ index 45cb9d2..b3b8850 100644
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2125,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2362,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -8820,7 +9057,7 @@ index 45cb9d2..b3b8850 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3367,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +3604,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -8832,7 +9069,7 @@ index 45cb9d2..b3b8850 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +3518,16 @@ void PS2Runtime::run()
+@@ -2360,13 +3755,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -8849,7 +9086,7 @@ index 45cb9d2..b3b8850 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +3549,63 @@ void PS2Runtime::run()
+@@ -2388,9 +3786,63 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -8914,7 +9151,7 @@ index 45cb9d2..b3b8850 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +3616,248 @@ void PS2Runtime::run()
+@@ -2401,25 +3853,248 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9177,7 +9414,7 @@ index 45cb9d2..b3b8850 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +3868,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4105,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -9386,7 +9623,7 @@ index 45cb9d2..b3b8850 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4086,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4323,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

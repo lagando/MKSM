@@ -1,30 +1,40 @@
 #pragma once
-// Modo RPG do Shaolin Monks (PLANO_RPG.md): o XP ganho dá níveis, cada nível um ponto para os atributos.
+// Modo RPG do Shaolin Monks (PLANO_RPG.md): o XP ganho dá níveis, cada nível um ponto para a árvore de passivas (PLANO_ARVORE.md).
 // Só os .cpp que usam incluem este header (nunca o ps2_runtime.h: recompilaria o código gerado).
 #include <cstdint>
 #include <string>
+#include <vector>
 
 class PS2Runtime;
 
 namespace mksm_rpg
 {
-    enum Attr { Forca, Defesa, Vida, Roubo, Regen, Sabedoria, AttrCount };
-
     struct Snapshot
     {
         bool active = false, coop = false; // o jogo carregado é RPG; no co-op cada jogador tem perfil
-        int level = 1, maxLevel = 100, freePoints = 0, cap = 0, pointsPerLevel = 1;
+        int level = 1, maxLevel = 100, freePoints = 0, spentPoints = 0, bossPoints = 0, pointsPerLevel = 1;
         int64_t xpGained = 0, xpInLevel = 0, xpStep = 0; // progresso: xpInLevel / xpStep (0 no nível máximo)
-        int points[AttrCount] = {};
-        int caps[AttrCount] = {}; // teto de cada atributo (0 = sem teto; a Sabedoria tem o dela)
+        int respecs = 0;           // quantas vezes ainda pode refazer a árvore
+        bool respecFree = false;   // RPG_REFAZER_LIVRE=1
+        bool notice = false;       // os pontos voltaram livres (save de antes da árvore ou árvore trocada)
+        int region = -1;           // região da árvore do lutador (0 Sangue, 1 Pedra, 2 Espírito, 3 Fúria)
+    };
+    // Um nó da árvore de passivas (PLANO_ARVORE.md), como a janela desenha.
+    struct TreeNode
+    {
+        float x = 0, y = 0;
+        int type = 0, region = 0; // tipo: 0 pequeno, 1 notável, 2 chave, 3 entrada; região: 0..3, 4 = centro
+        bool taken = false, available = false; // pego (ou a entrada do jogador); pode ser pego agora
+        std::string name, text;
+        std::vector<int> links;
     };
 
     void install(PS2Runtime &runtime); // game_overrides_mksm.cpp: troca as funções do jogo
     Snapshot snapshot(int player = 0); // 0 = jogador 1, 1 = jogador 2
-    bool addPoint(int player, int attr); // false: sem ponto livre ou no teto
-    void resetPoints(int player);
-    const char *attrName(int attr);
-    std::string attrEffect(int attr, int points); // "+15% de dano causado"
+    std::vector<TreeNode> treeView(int player, int &region);
+    bool takeNode(int player, int node);  // false: sem ponto livre ou fora de alcance
+    bool respec(int player);              // devolve todos os nós (gasta um refazer)
+    std::vector<std::string> effectSummary(int player); // "Dano causado +12%", notáveis e chaves pegos
     int takeLevelUps(int player, int &newLevel); // níveis ganhos desde a última chamada (aviso na tela)
 
     // Tela de dificuldade de um jogo novo: L3 (F2) arma o RPG; vale se o jogo começar no Hard.
@@ -44,5 +54,5 @@ namespace mksm_rpg
     void noteCardFile(int port, const std::string &path); // MemoryCard.cpp: o jogo leu o save (guarda uma cópia)
     void onCardWrite(int port, const std::string &path);  // MemoryCard.cpp: o jogo gravou o save
 
-    bool selfTest(); // curva e multiplicadores (PLANO_RPG.md, B1)
+    bool selfTest(); // curva, multiplicadores e árvore (PLANO_RPG.md B1, PLANO_ARVORE.md T2)
 }
