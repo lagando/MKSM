@@ -1,106 +1,123 @@
-# Plano: Ko-op online (04/12)
+# Plano: Ko-op online (refeito em 11/12)
 
-Pedido do usuário: jogar o Ko-op pela internet, de preferência P2P e sem lag. Formato dos outros planos: tarefas na ordem, cada uma com o que fazer, como verificar e quando está pronta.
+Pedido do usuário (11/12): dois jogadores pela internet, P2P, **sem mexer em roteador** e **mais rápido que o Parsec**. Formato dos outros planos: tarefas na ordem, cada uma com o que fazer, como verificar e quando está pronta.
 
-## 1. Qual caminho
+## 1. Decisão: os dois PCs rodam o jogo (lockstep), não transmissão de vídeo
 
-Há dois jeitos de dois PCs jogarem a mesma partida:
+O plano de 04/12 começava pela transmissão de vídeo (o anfitrião roda o jogo e manda a imagem, como o Parsec). Com o pedido novo isso não serve: seria, no máximo, um Parsec caseiro. O Parsec já usa codificador de hardware e rede otimizada; não há como ficar claramente mais rápido fazendo a mesma coisa.
 
-| | **A. Anfitrião transmite** (estilo Parsec / Remote Play Together) | **B. Os dois rodam o jogo** (lockstep, estilo emulador de luta) |
+O único jeito de ser mais rápido é **não mandar imagem**: os dois PCs rodam o jogo inteiro e trocam só os botões de cada quadro (lockstep com atraso de entrada, como os emuladores de luta antigos).
+
+**Atraso que cada um sente, além do jogo local** (internet no Brasil, mesma região, ida e volta de 30 ms e variação de 10 ms):
+
+| Etapa | Parsec (convidado) | Lockstep (os dois) |
 |---|---|---|
-| Como funciona | Só o anfitrião roda o jogo. O convidado manda o controle e recebe vídeo e som comprimidos. | Os dois rodam o jogo inteiro e trocam só os botões de cada quadro. |
-| Banda | ~5–15 Mbit/s do anfitrião para o convidado | ~10 kbit/s |
-| Lag do anfitrião | nenhum | o atraso escolhido (2–4 quadros) |
-| Lag do convidado | ida e volta + codificar/decodificar (~30–60 ms em rede boa) | o mesmo atraso do anfitrião |
-| Exige | codificador de vídeo (NVENC/VAAPI/x264), nada no jogo | **determinismo bit a bit**: mesma RAM nos dois PCs a cada quadro |
-| Risco | baixo: não mexe no jogo | alto: o runtime hoje **não é determinístico** (`ARQUITETURA.md`: o boot diverge 1 vez em 4; VU1, GS e IOP em threads; carga de disco com tempo real) |
-| Save, RPG, `mksm.ini` | só os do anfitrião valem | os dois precisam ser idênticos |
+| botão até o outro PC | 15 | — |
+| anfitrião processa o quadro | 0–16 | — |
+| capturar e codificar | 5–10 | — |
+| imagem de volta | 15 | — |
+| decodificar e mostrar (vsync) | 5–20 | — |
+| atraso de entrada combinado | — | 2 quadros = 33 |
+| **total** | **~45–75 ms, só o convidado** | **~33 ms, igual para os dois** |
 
-**Decisão:** fazer o **A primeiro**, porque funciona sem depender de nada que ainda não existe e o jogo é um beat-'em-up cooperativo (30–60 ms no convidado é jogável; não é luta 1×1 de quadro perfeito). O **B fica como fase 2**, só se a fase de determinismo (O6) der certo. Rollback (GGPO) está fora: exigiria salvar e recarregar o estado inteiro (80 MB) várias vezes por quadro.
+Com ida e volta de 60 ms o lockstep sobe para 3 quadros (50 ms) e o Parsec para ~75–105 ms. Além do atraso, o lockstep tem imagem e som perfeitos (cada PC desenha o seu, sem compressão) e usa ~20 kbit/s de rede em vez de 5–15 Mbit/s.
 
-**P2P:** sim, nos dois caminhos. Conexão direta por UDP com perfuração de NAT (STUN); quando o NAT não deixa (CGNAT, NAT simétrico), um relé (TURN) ou VPN de malha (Tailscale/ZeroTier) como plano B. Nada de servidor nosso obrigatório.
+**Rollback (GGPO)** fica fora: precisa salvar e recarregar o estado inteiro (~80 MB, com a VRAM do GS na GPU) e re-simular vários quadros dentro de um quadro, e o jogo mal fecha 60 quadros/s nas lutas pesadas.
 
-## 2. Como fica para o usuário (caminho A)
+**O preço do lockstep** (decisões do usuário, §8):
+- Os dois precisam ter o jogo (o ISO) e **a mesma versão** do ShaolinMonks RPG. O convidado do Parsec não precisava de nada.
+- O mais lento dos dois PCs dita o ritmo: se um cai para 50 quadros/s, os dois caem.
+- Tudo depende de **determinismo**: os dois PCs, com os mesmos botões, têm de chegar exatamente à mesma memória a cada quadro. Hoje o runtime **não é** totalmente determinístico (§3). A fase O1/O2 prova ou derruba isso antes de qualquer código de rede.
 
-1. Anfitrião: menu **Online → Hospedar**. O jogo mostra um **código de sala** (ex.: `MKSM-7F3K-Q2`) que embute IP/porta públicos.
-2. Convidado: abre o mesmo `ps2EntryRunner` com `--convidado` (não precisa do ISO), digita o código.
-3. O convidado vira o **jogador 2**: o controle dele entra na porta 2 do anfitrião (`MKSM_AUTO_PAD`/porta 2 já existem). A tela dele mostra o vídeo do anfitrião.
-4. Medidor no canto (F12): ping, quadros perdidos, banda.
+Se o determinismo não der certo, o plano B (§7) é a transmissão de vídeo, e aí a recomendação honesta é continuar no Parsec.
 
-## 3. Arquitetura (caminho A)
+## 2. Como fica para o usuário
 
-```
-ANFITRIÃO                                         CONVIDADO
-GameThread ─ jogo normal, 2 controles             rede UDP ─▶ decodificador ─▶ janela (Present)
-Present/cópia do quadro ─▶ codificador H.264/HEVC ─▶ │
-SPU2 (som) ─▶ Opus 48 kHz ──────────────────────────▶ │       som ◀─ Opus
-porta 2 ◀── estado do controle (a cada 4 ms + a cada mudança) ◀── teclado/controle
-```
+1. Os dois instalam o mesmo zip e põem o próprio ISO.
+2. Anfitrião: **F1 → Online → Hospedar**. Aparece um **código de convite** (texto curto, botão "copiar"). Manda pelo WhatsApp/Discord.
+3. Convidado: **F1 → Online → Entrar**, cola o convite. Aparece um **código de resposta**, que ele manda de volta.
+4. Anfitrião cola a resposta. Em poucos segundos conecta (sem abrir porta, sem configurar roteador), o anfitrião manda o estado do jogo e os dois começam juntos, no Ko-op, o convidado como jogador 2.
+5. No canto: ping, atraso em quadros, e um aviso se houver dessincronia (o jogo se corrige sozinho, com uma pausa curta).
 
-- **Captura do vídeo:** o renderizador por lotes já faz uma cópia do quadro exibido num anel para a janela (`GSHwBackend::record`/`takeNewest`). O codificador pega dali, na resolução de saída (padrão 2×, ou 1× para economizar banda), sem esperar a GameThread.
-- **Codificador:** FFmpeg (`libavcodec`) com, nesta ordem: NVENC, VAAPI/QSV/AMF, x264 `ultrafast tune=zerolatency`. Sem B-frames, GOP longo com intra-refresh, quadro a quadro (sem fila). Taxa adaptativa (começa em 8 Mbit/s, sobe/desce pela perda).
-- **Som:** o mixer da SPU2 entrega amostras; Opus em pacotes de 10 ms.
-- **Controle:** estado completo (16 botões + 4 eixos = 12 bytes) com número de sequência, mandado repetido (cada pacote leva os 3 últimos estados): perda não trava nada.
-- **Transporte:** UDP próprio, pequeno: pacotes de vídeo fatiados (≤1200 bytes), número do quadro, FEC simples (XOR a cada 8) e pedido de quadro-chave quando faltar pedaço. Criptografia com chave tirada do código de sala (libsodium `crypto_secretbox`).
-- **Conexão:** STUN público para descobrir o endereço, os dois mandam pacotes um ao outro ao mesmo tempo (perfuração). Falhou em 5 s: avisa e sugere Tailscale/ZeroTier (o código aceita IP direto) ou relé TURN configurável em `mksm.ini` (`ONLINE_RELE=`).
-- **Onde mora o código:** `ps2xRuntime/src/lib/online/` (arquivos novos, entram em `patches/arquivos.txt`); nada em `ps2_runtime.h` (não recompilar o código gerado). Dependências novas: FFmpeg e libsodium (Linux: pacotes do sistema; Windows: DLLs no zip).
+A troca de dois códigos existe para **não precisar de servidor nosso**. Se incomodar, a tarefa O7 troca por um código só, com um ponto de encontro gratuito.
 
-### Orçamento de lag (convidado, rede boa)
+## 3. O que hoje impede o determinismo (achado no código em 11/12)
 
-| Etapa | ms |
-|---|---|
-| controle → rede | 1–4 |
-| ida (internet, mesma região) | 10–30 |
-| jogo processa (1 quadro) | 16 |
-| codificar (NVENC) | 3–5 |
-| volta | 10–30 |
-| decodificar + mostrar | 5–10 |
-| **total** | **~45–95** |
+O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP roda na mesma thread em lotes de ciclos, a VU1 e o GS em thread são sincronizados antes de o EE ler qualquer coisa deles, e o JIT da VU1 é idêntico ao interpretador bit a bit. Isso é uma boa base. As fontes de diferença encontradas:
 
-Para cortar: codificar por fatias (manda a 1ª fatia antes de terminar o quadro), mostrar sem vsync no convidado, 1× em vez de 2×.
+| # | Onde | O que varia | Conserto no modo online |
+|---|---|---|---|
+| 1 | `EeScheduler.cpp` (~linha 440, "Frame skip") | Se o EE atrasa mais de 4 ms do tempo real, o relógio do jogo pula até o próximo evento. Depende da velocidade do PC. | Desligado: os eventos só por ciclos (como `PS2X_UNCAPPED`), e o tempo real só segura o EE na espera do vblank (não muda o estado). |
+| 2 | `ps2_pad.cpp` | O controle é lido ao vivo, na hora em que o jogo pede. | Os botões vêm de uma fila por **leitura do pad** (k-ésima leitura = quadro k), como o `MKSM_PAD_CLOCK=reads` já faz para os roteiros. |
+| 3 | `Kernel/Stubs/CD.cpp:553` `sceCdReadClock` | Devolve a hora do PC (o jogo pode usar como semente de sorteio). | Hora fixa, a do anfitrião no começo da sessão, andando com os quadros. |
+| 4 | `mksm_rpg.cpp` (~linha 2278) | O nível do RPG na tela de load é lido do cartão com cache de 1 s de relógio. | Ler na hora do pedido, sem relógio. |
+| 5 | `mksm_rpg.cpp` (`setFacing`, `faceNearestEnemy`, `throwStep`) | `std::sin`/`cos`/`atan2` da biblioteca do sistema: podem diferir na última casa entre Linux e Windows. | Funções próprias (as mesmas nos dois). |
+| 6 | Estado guardado em C++ (`g_aim`, `g_throw`, `g_grabWait`, estátuas...) | Não está na RAM do jogo, não vai no save state. | Zerar tudo ao carregar o estado inicial, nos dois PCs; o que precisar sobreviver vai para a RAM do jogo (como já se faz em `0xDC000`). |
+| 7 | Menu Gráfico (bloom grava `0x4F6E70+0x28`), janela do RPG (R3: distribuir pontos), `mksm.ini` (`RPG_*`, `GOLPE_*`) | Escrevem na RAM do jogo por fora do controle. | Configurações do anfitrião valem para os dois; ações da janela do RPG viram "eventos de entrada" na fila do lockstep; F5/F6 desligados. |
+| 8 | Leituras do GS para a RAM (download de VRAM) | A imagem desenhada pela GPU pode variar entre placas e drivers. | Medir (O1): se só cai em RAM que não é lógica, tirar do hash; se influir, usar o caminho por CPU nesse ponto. |
+| 9 | Vozes do SPU2 misturadas na thread de áudio | Se o driver de som do IOP lê estado das vozes (fim de voz) tocado pela thread de áudio, o IOP vê valores no tempo real. | Medir (O1); se divergir, avançar o estado das vozes pelos ciclos do IOP e deixar a thread de áudio só ler. |
+| 10 | Boot (`ARQUITETURA.md` §5: diverge 1 vez em 4) | Alguma entrada do boot depende do tempo. | Não importa: a sessão começa do save state do anfitrião, carregado nos dois. |
+| 11 | Compilação | `-march=native` e contração de ponto flutuante (FMA) mudam resultados de float entre máquinas. | Online só com o build portátil (sem `-march=native`) e `-ffp-contract=off`; o executável tem de ter o mesmo id nos dois (o save state já confere). |
+| 12 | Cartão de memória | O autosave grava no cartão de cada um. | No convidado, grava numa cópia da sessão; o do anfitrião é o que vale. |
+| 13 | Filmes (Sofdec, FFmpeg do PC) | Os quadros decodificados vão para a RAM. | Medir; se diferirem, tirar o buffer do filme do hash (o vídeo não muda a lógica). |
 
-## 4. Tarefas (caminho A), na ordem
+## 4. Rede sem configurar roteador
 
-### [ ] O1 Controle remoto na porta 2 (sem vídeo)
-- **Fazer:** módulo `online/rede` (UDP, sequência, repetição) e `online/controle`: o anfitrião aplica o estado recebido na porta 2 do pad (o mesmo ponto onde o segundo controle físico entra).
-- **Verificar:** dois processos no mesmo PC (`--hospedar` / `--convidado 127.0.0.1`), o convidado só manda teclado; o jogador 2 anda no Ko-op do anfitrião. Com `tc netem` (100 ms, 5% de perda) ele continua andando sem travar.
-- **Pronto quando:** o usuário controla o jogador 2 de outro PC da casa.
+- **Conexão direta por UDP com perfuração de NAT (ICE):** cada lado descobre o próprio endereço público num servidor STUN público e gratuito (Google, Cloudflare), os dois trocam os endereços pelo código e mandam pacotes um ao outro ao mesmo tempo. Funciona na maioria das redes domésticas sem abrir porta. **IPv6 primeiro:** boa parte das operadoras no Brasil (Vivo, Claro, TIM) já entrega IPv6, que nem tem NAT; quando os dois têm, conecta direto.
+- **Quando a perfuração falha** (CGNAT dos dois lados, rede de celular, NAT simétrico): um relé TURN. Como o lockstep manda só botões (~20 kbit/s), os planos gratuitos de relé bastam com folga (ex.: Open Relay da Metered, 20 GB/mês, uma sessão de 2 h gasta ~20 MB). O relé acrescenta só o desvio da rota.
+- **Biblioteca:** `libjuice` (C, pequena, licença MPL-2.0, compatível com a GPL do projeto): ICE com STUN e TURN, IPv4 e IPv6, Linux e Windows. Criptografia: `monocypher` (um arquivo C, domínio público): chave no código de convite, cada pacote cifrado e autenticado.
+- **Código de convite:** endereços candidatos + chave, compactados e em base32 (~60–100 caracteres). O de resposta, igual.
+- **Onde mora o código:** `ps2xRuntime/src/lib/online/` (arquivos novos em `patches/arquivos.txt`; nada em `ps2_runtime.h`, para não recompilar o código gerado). `libjuice` e `monocypher` como fontes no `vendor/` dos zips (sem internet na instalação, como as outras bibliotecas).
 
-### [ ] O2 Vídeo
-- **Fazer:** codificador no anfitrião lendo o anel de cópias do quadro; decodificador e janela no convidado (o `ps2EntryRunner --convidado` abre só a janela, sem o jogo).
-- **Verificar:** latência medida com um quadrado que pisca ao apertar um botão (anfitrião desenha, convidado cronometra); meta < 60 ms em LAN. Desempenho do anfitrião: perder no máximo 2 quadros/s (medir com `PS2X_PERF=1`).
-- **Pronto quando:** convidado joga em LAN sem notar diferença do local.
+## 5. O lockstep em si
 
-### [ ] O3 Som
-- **Fazer:** Opus da saída da SPU2; buffer adaptativo de 40–80 ms no convidado.
-- **Verificar:** sem estalos em 10 min; sincronia com o vídeo (o som de golpe junto com o acerto).
+- **Quadro = leitura do pad.** O jogo lê o controle uma vez por passo de lógica; a k-ésima leitura é o quadro k nos dois PCs, qualquer que seja a velocidade.
+- **Atraso de entrada D:** o botão apertado no quadro local k é usado no quadro k+D nos dois PCs. Cada pacote leva os botões dos últimos 8 quadros (pacote perdido não trava nada) e o número do último quadro recebido do outro.
+- **Espera:** ao chegar na leitura k, o EE só segue com os botões dos dois jogadores para k. Faltando o do outro, a GameThread espera (não muda o estado do jogo). D escolhido pela medida de ida e volta: `D = teto((ida_e_volta/2 + variação) / 16,7 ms)`, mínimo 1, máximo 6.
+- **Ritmo:** quem está à frente desacelera um pouco (pula a espera do vblank por 1 ms a menos/mais), para os dois ficarem lado a lado e a espera não dar trancos.
+- **Início:** o anfitrião salva o estado (o save state de depuração, ~80 MB) e manda comprimido (DEFLATE, que a raylib já tem: `CompressData`); os dois carregam o mesmo estado e zeram o estado em C++ (§3, item 6).
+- **Dessincronia:** a cada 60 quadros os dois trocam um hash da RAM do EE (sem as áreas do §3 que forem só imagem). Se diferir, o anfitrião manda o estado de novo (pausa de alguns segundos) e o log grava o primeiro endereço diferente, para corrigir a causa.
+- **Queda:** sem pacote do outro por 3 s, o jogo pausa e mostra "Reconectando"; 30 s depois, encerra a sessão e o anfitrião continua sozinho.
 
-### [ ] O4 Internet: código de sala, NAT, criptografia
-- **Fazer:** STUN, perfuração, código de sala, `crypto_secretbox`; plano B por IP direto (Tailscale/ZeroTier) e `ONLINE_RELE`.
-- **Verificar:** dois PCs em casas diferentes (o usuário e um amigo); um teste atrás de 4G (CGNAT) para conferir que o plano B avisa direito.
-- **Pronto quando:** conecta pelo código em < 10 s em rede doméstica comum.
+## 6. Tarefas, na ordem
 
-### [ ] O5 Menu e acabamento
-- **Fazer:** item "Online" no menu do runtime (Hospedar / Entrar / código), medidor no F12, taxa adaptativa, quadro-chave sob pedido, queda e reconexão (o jogador 2 fica parado enquanto cai, como controle desligado).
-- **Verificar:** derrubar a rede do convidado por 10 s e voltar: a partida segue.
-- **Pronto quando:** o usuário fecha uma fase inteira com um amigo online.
+### [ ] O1 Medidor de determinismo (decide o caminho)
+- **Fazer:** modo de diagnóstico que grava o hash da RAM do EE (e, separado, VU0, scratchpad e RAM do IOP) a cada leitura do pad num arquivo, rodando a partir de um save state com um roteiro de botões pelo relógio de leituras (`MKSM_PAD_CLOCK=reads`, `MKSM_AUTO_HOLD`). Um script compara dois arquivos e mostra o primeiro quadro diferente e os endereços que diferem (com os nomes conhecidos do `MODDING.md`).
+- **Verificar:** rodar duas vezes o mesmo roteiro, de 5 min, em três saves (primeira luta, luta do Sub-Zero, Jade com a cabeça) e listar cada divergência com a causa provável (tabela do §3).
+- **Pronto quando:** se sabe quais itens do §3 de fato pesam e onde aparecem. Não precisa rodar o jogo junto com o usuário.
 
-## 5. Fase 2 (opcional): lockstep P2P
+### [ ] O2 Modo determinístico (`MKSM_ONLINE`)
+- **Fazer:** os consertos do §3 que o O1 confirmar, todos atrás do modo online (fora dele o jogo não muda): eventos só por ciclos, pad por fila, relógio do CD fixo, estado do RPG zerado no load, matemática própria, configurações do anfitrião, cartão da sessão, `-ffp-contract=off` no build portátil.
+- **Verificar:** O1 com 10 rodadas iguais em 10, nos três saves, no Linux; depois Linux contra Windows (Wine), mesmo roteiro. Desempenho fora do modo online igual ao de antes (`PS2X_PERF=1`, luta do Sub-Zero e primeira luta).
+- **Pronto quando:** hash idêntico em todas as rodadas. **Se não fechar em tempo razoável, o plano para aqui e vale o plano B (§7).**
 
-Só vale se der para provar determinismo. Ganho: banda mínima e o mesmo atraso para os dois, sem codificador.
+### [ ] O3 Lockstep na mesma máquina e na rede de casa
+- **Fazer:** módulo `online/` com UDP simples (sem NAT ainda), fila de botões, atraso fixo, envio do estado inicial e hash a cada 60 quadros. Abrir por linha de comando: `--hospedar` / `--entrar 192.168.x.x`.
+- **Verificar:** dois processos no mesmo PC por 30 min sem dessincronia; depois com perda e atraso artificiais (`tc netem`: 60 ms, 5% de perda) sem travar; depois dois PCs na rede de casa.
+- **Pronto quando:** o usuário joga uma fase inteira no Ko-op com outro PC da casa, sem dessincronia.
 
-### [ ] O6 Determinismo (pré-requisito)
-- **Fazer:** modo `PS2X_DETERMINISTICO=1`: VU1, GS e IOP em linha (sem threads, como `PS2X_VU1_THREAD=0`/`PS2X_GS_ASYNC=0`), tempo do jogo só pelo contador de quadros (vsync por quadro, não relógio), carga de disco com tempo fixo, RNG do jogo confirmado como dependente só da RAM.
-- **Verificar:** rodar duas vezes o mesmo roteiro de controle (`MKSM_AUTO_HOLD`) por 10 min e comparar o hash da RAM a cada quadro; tem de bater 10 vezes em 10, e entre Linux e Windows.
-- **Pronto quando:** hash idêntico. Se não bater, a fase 2 para aqui e o caminho A fica sendo o online.
+### [ ] O4 Internet sem roteador
+- **Fazer:** `libjuice` (ICE, STUN público, IPv6), códigos de convite e resposta, criptografia, relé TURN configurável (`ONLINE_RELE=` no `mksm.ini`, com um gratuito de padrão).
+- **Verificar:** usuário e um amigo em casas diferentes; um teste com o convidado no 4G do celular (CGNAT), que tem de cair no relé e funcionar.
+- **Pronto quando:** conecta pelo código em menos de 10 s em rede doméstica comum, sem mexer no roteador.
 
-### [ ] O7 Lockstep com atraso
-- **Fazer:** os dois começam do mesmo save state (o anfitrião manda o arquivo), trocam os botões do quadro N+atraso, e só avançam o quadro N com os dois botões em mãos; hash da RAM a cada 60 quadros para detectar dessincronia (se divergir, o anfitrião reenvia o estado).
-- **Verificar:** 30 min sem dessincronia em internet; atraso de 3 quadros (~50 ms) igual para os dois.
+### [ ] O5 Atraso automático e ritmo
+- **Fazer:** medir ida e volta e variação, escolher D, ajustar o ritmo dos dois lados (§5); mudar D no meio da partida só em pausa ou tela de load.
+- **Verificar:** jogar com 30 e com 80 ms de ida e volta: atraso de 2 e 3 quadros, sem trancos (`PS2X_PERF`: "pior intervalo" igual ao do jogo local).
 
-## 6. Riscos e decisões do usuário
+### [ ] O6 Menu e acabamento
+- **Fazer:** aba **Online** na janela do F1 (Hospedar, Entrar, copiar/colar código), indicador de ping/atraso no canto, aviso de dessincronia e reconexão, ações da janela do RPG pela fila do lockstep, F5/F6 desligados durante a sessão.
+- **Pronto quando:** o usuário fecha uma fase inteira com um amigo online e acha mais rápido que o Parsec.
 
-- **Desempenho do anfitrião:** codificar 2× em CPU (x264) pode tirar quadros no notebook; com NVENC é quase de graça. Decisão: transmitir em 1× se não houver codificador de hardware.
-- **Upload do anfitrião:** precisa de ~8 Mbit/s de subida. Abaixo disso, baixar para 720p/4 Mbit/s.
-- **Legal:** o convidado não recebe o ISO nem arquivos do jogo, só vídeo e som da partida do anfitrião.
-- **Para o usuário decidir:** (1) começar pelo A, como proposto? (2) Vale a pena a fase 2 (semanas de trabalho no determinismo)? (3) Tem um amigo e um segundo PC para os testes O1–O4?
+### [ ] O7 (opcional) Um código só
+- **Fazer:** ponto de encontro gratuito (ex.: um Cloudflare Worker na conta do usuário) que troca os endereços pelo código de sala, para não precisar mandar a resposta de volta.
+
+## 7. Plano B: transmissão de vídeo
+
+Só se o O2 falhar. É o caminho do plano de 04/12 (codificador de hardware via FFmpeg, som em Opus, controle do convidado na porta 2, a mesma rede do §4). Funciona sem determinismo e o convidado não precisa do jogo, mas o atraso do convidado fica no nível do Parsec (~45–75 ms); dá para ganhar alguns milissegundos (capturar direto da GPU antes da janela, mostrar sem vsync no convidado), não para ficar claramente mais rápido. Nesse caso a recomendação é continuar no Parsec e não gastar semanas aqui.
+
+## 8. Para o usuário decidir
+
+1. **Os dois terem o jogo e a mesma versão** é aceitável? (É o que permite ser mais rápido que o Parsec.)
+2. **Linux com Windows** (você no Linux, amigo no Windows) é obrigatório desde o começo, ou dá para provar primeiro com os dois no mesmo sistema?
+3. Tem **um amigo e um segundo PC** para os testes de O3 e O4 (rede de casa e casas diferentes)?
