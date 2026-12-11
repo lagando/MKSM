@@ -26,14 +26,14 @@
 #   RPG_XP_PRIMEIRO=300   XP do nível 1 para o 2      RPG_XP_AUMENTO=100   quanto o 2º degrau custa a mais
 #   RPG_XP_ACELERA=50     quanto cada aumento cresce   RPG_NIVEL_MAX=100    nível máximo
 #   RPG_XP_EXTRA_1=100    a mais por degrau até o nível 10   RPG_XP_EXTRA_2=200   do 10 ao 29   RPG_XP_EXTRA_3=300   do 30 em diante
-#   RPG_PONTOS_POR_NIVEL=1   pontos a cada nível       RPG_TETO_ATRIBUTO=20 pontos por atributo (0 = sem teto)
-#   RPG_TETO_SABEDORIA=5     pontos na Sabedoria (0 = usa o teto geral)
+#   RPG_PONTOS_POR_NIVEL=1   pontos da árvore a cada nível   RPG_PONTOS_POR_CHEFE=1   a mais por chefe derrotado
+#   RPG_REFAZER_LIVRE=0      1 = refazer a árvore sem gastar (testes); a árvore em si: arvore_rpg.txt (modelo: arvore_rpg_padrao.txt)
 #   RPG_PERDE_XP_AO_MORRER=1 morreu e continuou: perde o XP desde o checkpoint, sem cair de nível (0 desliga)
-#   RPG_FORCA_POR_PONTO=5    % de dano causado         RPG_DEFESA_POR_PONTO=3   % de dano recebido a menos
-#   RPG_VIDA_POR_PONTO=5     % de vida máxima          RPG_ROUBO_POR_PONTO=1    % do dano causado que vira vida
-#   RPG_REGEN_POR_PONTO=0,1  % da vida por segundo     RPG_SABEDORIA_POR_PONTO=3 % de XP a mais para o nível
 #   RPG_INIMIGO_DANO=30      % de dano a mais dos inimigos   RPG_INIMIGO_VIDA=30   % de vida a mais dos inimigos
 #   RPG_INIMIGO_POR_NIVEL=0  % a mais nos dois por nível do jogador
+#   RPG_INIMIGO_POR_CHEFE=6  % a mais nos dois por chefe derrotado (a partir do 2º: RPG_INIMIGO_DESDE_CHEFE=1)
+#   RPG_INIMIGO_POR_MOEDA=4  % a mais por moeda (Fatality, Multality, Brutality)   RPG_INIMIGO_EXTRA_MAX=100   teto desses extras
+#   RPG_CHEFE_VIDA=50        % de vida a mais dos chefes
 # Cada slot RPG guarda o perfil em rpg_mc0_slot<n>.ini, ao lado deste mksm.ini (copie junto com o save).
 # Golpe de outro lutador em quem é de fora do Versus: GOLPE_<quem>_<botão>=<doador>_<botão>, com os números da
 #   escolha de lutador (README, "Outros lutadores"). Botões Q, T, O; com R1 ou R2 na frente, segurado (R1T = R1 + triângulo).

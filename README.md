@@ -39,7 +39,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 
 ## What ShaolinMonks RPG adds
 
-- **Optional RPG mode:** XP gives levels and each level gives an attribute point (Strength, Defense, Health, Life steal, Regeneration, Wisdom). In Ko-op each player has their own level. The level and an XP bar show on the HUD, in the game's style. [Details](#rpg-mode-optional).
+- **Optional RPG mode:** XP gives levels and each level gives a point for an 84-node **passive skill tree** in four regions (Blood, Stone, Spirit, Fury), with unique abilities at the ends. In Ko-op each player has their own level. The level and an XP bar show on the HUD, in the game's style. [Details](#rpg-mode-optional).
 - **67 fighters in the story and Ko-op:** besides the monks and the Versus roster, Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, the Boss versions of the Versus fighters, story enemies and cut characters. Pick one with L2/R2 on the difficulty screen of a new game. [Details](#other-fighters).
 - **Every fighter outside the Versus roster plays like the Versus ones:** R2 picks up heads, swords and other items and does the grab (standing and running), L1 with a full fatality bar starts a fatality, specials that R2 or L1 used to hide moved to R1+button where the fighter has a free slot (bosses without one keep R2 + button: their grab waits a moment), and Kintaro's block counts as a block (tutorials pass). The grab, the fatalities and the attacks of those without moves of their own borrow Kung Lao, loaded in the background when he is not in the game.
 - **Every Versus fighter unlocked**, and Sub-Zero and Scorpion already in the story select.
@@ -70,7 +70,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Floors, walls and light rays in Goro's Lair | ✅ As in the original (the VIF now runs ahead of VU1: the game sends each batch's colors right after starting it) |
 | Liu Kang spinning while standing (an R5900 MMI instruction read the wrong register) | ✅ Fixed |
 | Heavy cutscene moments (Raiden arriving) | 🟡 Drop to ~35 frames/s for a few seconds, with both renderers (EE/VU1 limit, N20) |
-| RPG mode (levels and attribute points) | 🟡 Implemented, Single Player and Ko-op, with the level and an XP bar on the HUD in the game's style (see [RPG mode](#rpg-mode-optional)); balance still being tested |
+| RPG mode (levels and passive tree) | 🟡 Implemented, Single Player and Ko-op, with the level and an XP bar on the HUD in the game's style (see [RPG mode](#rpg-mode-optional)); balance still being tested |
 | Fighters | ✅ All 8 unlocked in Versus, and Sub-Zero and Scorpion in the story character select (`MKSM_VERSUS_TODOS=0` restores the original unlocks); 67 fighters (Versus, bosses such as Shao Kahn, Goro and Shang Tsung, enemies and cut characters) can be picked for a new story or Ko-op game with **L2/R2** on the difficulty screen; all of them beat the story (see [Fighter testing](#fighter-testing), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
 | Fullscreen | ✅ F11 |
 | Window | ✅ Titled "Mortal Kombat Shaolin Monks RPG", with the dragon from the game's save icon |
@@ -302,16 +302,17 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 
 ## RPG mode (optional)
 
-An optional mode, chosen only when starting a new game, where experience gives **levels** and each level gives an **attribute point**. The game's own economy does not change: enemies give the same XP and moves cost the same.
+An optional mode, chosen only when starting a new game, where experience gives **levels** and each level gives a **point for the passive tree**. The game's own economy does not change: enemies give the same XP and moves cost the same.
 
 - **Turn it on:** Single Player or Ko-op → character → on *Select Difficulty*, put the cursor on **Hard** and press **L3** (**F2** on the keyboard). A gold "RPG" appears next to Hard. RPG games are always Hard, with tougher enemies at the start (+30% damage and +30% health), so the early game is harder than Hard and gets easier as you grow.
 - **Levels:** the level comes from all the XP earned (buying moves doesn't lower it). Level 1→2 costs 400 XP, then 500, 650, 850... (each step costs +100 up to level 10, +200 from 10 to 29 and +300 from 30 on), up to level 100. The level, a bar of the XP to the next one and the number (`120/550`) show above the "EXP" counter, in the game's HUD style; a green "+N" blinks when there are points to spend. In Ko-op each player has their own.
 - **Dying:** when you die and continue, you lose the XP earned since the last checkpoint (the same the game takes from its "EXP"), but you **never lose a level**: the loss stops at the start of your current level. Replaying a stage and earning XP again from the same enemies still counts. Loading a save also brings the RPG back to what was saved. `RPG_PERDE_XP_AO_MORRER=0` turns the loss off.
-- **Attributes** (1 point per level, up to 20 each and 5 in Wisdom): Strength (+5% damage dealt), Defense (−3% damage taken), Health (+5% max health), Life steal (heals 1% of the damage dealt), Regeneration (0.1% of max health per second), Wisdom (+3% XP toward levels). Movement speed is never touched, so moves, combos and hit boxes stay the original.
-- **Spend points:** Select pause → **R3** (or **F1**) → **RPG** tab (L1/R1 switch tabs). X spends a point; "Redistribuir pontos" (X twice) gives them all back. In Ko-op, each player sees only their own levels and points: player 2 opens the window with R3 on the second controller.
+- **Passive tree:** 1 point per level and 1 more per story boss defeated. The tree has four regions: **Blood** (damage and life steal), **Stone** (defense and health), **Spirit** (regeneration and XP) and **Fury** (combos and specials). Each fighter starts in their own region, and you can only take a node linked to one you already have. Small nodes give modest bonuses, notables stronger ones, and the **keystones** at the ends change how you play at a cost (e.g. Blood Pact triples life steal and turns regeneration off; Stone Skin takes 40% off damage taken and 25% off damage dealt). Movement speed is never touched, so moves, combos and hit boxes stay the original.
+- **Taking nodes:** Select pause → **R3** (or **F1**) → **Árvore** tab (opens there when you have points). D-pad picks, X takes, L2/R2 or the mouse wheel zoom, dragging moves the map. The **RPG** tab shows the effect summary and the current difficulty. **Respec** the whole tree: once per save, plus once more when you open the final room. In Ko-op each player has their own tree: player 2 opens the window with R3 on the second controller.
+- **Growing difficulty:** enemies get stronger with each boss defeated and each coin (Fatality, Multality, Brutality); bosses get extra health.
 - **Saves:** a save made in RPG mode stays RPG. The *Load Game* screen tags it "RPG · Nível N". The RPG data lives next to `mksm.ini` in `rpg_mc0_slot<n>.ini` (one per save slot); the memory card save itself is untouched and still opens without the mode. Copy those files along with `mc0/` when you back up.
-- **Tuning:** every number (XP curve, effect per point, caps, enemy boost) is a `RPG_*` key in `mksm.ini` (listed at the top of [`scripts/jogar.sh`](scripts/jogar.sh)). With the mode off, the game runs exactly as the original.
-- Design, addresses and test status: [`PLANO_RPG.md`](PLANO_RPG.md).
+- **Tuning:** the tree is written to `arvore_rpg_padrao.txt` next to `mksm.ini`; copy it to `arvore_rpg.txt` and edit it to change nodes and numbers. The XP curve and enemy strength are `RPG_*` keys in `mksm.ini` (listed at the top of [`scripts/jogar.sh`](scripts/jogar.sh)). With the mode off, the game runs exactly as the original.
+- Design, addresses and test status: [`PLANO_RPG.md`](PLANO_RPG.md) and [`PLANO_ARVORE.md`](PLANO_ARVORE.md).
 
 ## How the repository is organized
 

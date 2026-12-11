@@ -167,8 +167,9 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 ### [ ] T8 Balanceamento com o usuário
 - O usuário joga um RPG do começo; números da árvore e da dificuldade ajustados só pelo arquivo e pelo `mksm.ini`.
 
-### [ ] T9 (depois) Novo Jogo+ e "ascensões"
+### [ ] T9 (depois) Novo Jogo+, "ascensões" e a pose do Goro
 - Terminar a história libera recomeçar com a árvore e +50% nos inimigos; mini-árvore por lutador, se o usuário quiser.
+- **Pose do Goro (pedido do usuário, 11/12, "se der muito trabalho, deixa pro final"):** um nó que dá a qualquer lutador a pose do Goro de abrir os braços para se exibir, sem dano. A animação é do pacote do Goro, que só está carregado quando ele está na sala; para os outros, teria de ser emprestada como os golpes do Kung Lao (Goro carregado como jogador escondido, `loadHidden`, e um nó de golpe com a animação dele num botão livre). Fica para depois.
 
 ## 9. Para o usuário decidir
 

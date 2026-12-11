@@ -39,7 +39,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 
 ## O que o ShaolinMonks RPG traz
 
-- **Modo RPG opcional:** o XP dá níveis e cada nível dá um ponto de atributo (Força, Defesa, Vida, Roubo de vida, Regeneração, Sabedoria). No Ko-op, cada jogador tem o próprio nível. O nível e a barra de XP aparecem no HUD, no estilo do jogo. [Detalhes](#modo-rpg-opcional).
+- **Modo RPG opcional:** o XP dá níveis e cada nível dá um ponto para uma **árvore de passivas** de 84 nós em quatro regiões (Sangue, Pedra, Espírito, Fúria), com habilidades únicas nas pontas. No Ko-op, cada jogador tem o próprio nível. O nível e a barra de XP aparecem no HUD, no estilo do jogo. [Detalhes](#modo-rpg-opcional).
 - **67 lutadores na história e no Ko-op:** além dos monges e do Versus, Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, as versões Boss do Versus, inimigos da história e personagens cortados. Escolha com L2/R2 na tela de dificuldade de um jogo novo. [Detalhes](#outros-lutadores).
 - **Todos os lutadores fora do Versus jogam como os do Versus:** R2 pega cabeça, espada e outros itens e faz o agarrão (parado e correndo), L1 com a barra de fatality cheia abre a fatality, os especiais que o R2 ou o L1 escondiam foram para R1+botão onde o lutador tem vaga (os chefes sem vaga mantêm o R2 + botão: o agarrão deles espera um instante) e a defesa do Kintaro conta como defesa (os tutoriais passam). O agarrão, as fatalities e os golpes de quem não tem golpes próprios vêm do Kung Lao, carregado escondido quando ele não está na partida.
 - **Todos os lutadores do Versus liberados**, e Sub-Zero e Scorpion já na seleção da história.
@@ -77,7 +77,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Resolução interna maior | ✅ Renderizador novo em 2x por padrão, tão rápido quanto o antigo; `PS2X_GS_HW=0` volta ao antigo, `PS2X_SCALE=1..4` escolhe a escala |
 | Menu de gráfico para PC fraco | ✅ R3 nos menus/pausa (ou F1): resolução interna, 16:9, FXAA, filtro, mistura de campos, renderizador; grava no `mksm.ini` |
 | Widescreen | ✅ 16:9 no menu Gráfico ou `PS2X_WIDESCREEN=1` (o 3D ganha campo nas laterais; o 2D/HUD estica, como no PCSX2; filmes ficam 4:3) |
-| Modo RPG (níveis e pontos de atributo) | 🟡 Implementado, Single Player e Ko-op, com nível e barra de XP no HUD no estilo do jogo (ver [Modo RPG](#modo-rpg-opcional)); equilíbrio ainda em teste |
+| Modo RPG (níveis e árvore de passivas) | 🟡 Implementado, Single Player e Ko-op, com nível e barra de XP no HUD no estilo do jogo (ver [Modo RPG](#modo-rpg-opcional)); equilíbrio ainda em teste |
 
 Estado detalhado: [`ESTADO.md`](ESTADO.md). Plano de desempenho com medições: [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md).
 
@@ -304,16 +304,17 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 
 ## Modo RPG (opcional)
 
-Um modo opcional, escolhido só ao começar um jogo novo, em que a experiência dá **níveis** e cada nível dá um **ponto de atributo**. A economia do jogo não muda: os inimigos dão o mesmo XP e os golpes custam o mesmo.
+Um modo opcional, escolhido só ao começar um jogo novo, em que a experiência dá **níveis** e cada nível dá um **ponto para a árvore de passivas**. A economia do jogo não muda: os inimigos dão o mesmo XP e os golpes custam o mesmo.
 
 - **Ligar:** Single Player ou Ko-op → personagem → na *Select Difficulty*, cursor no **Hard** e aperte **L3** (**F2** no teclado). Aparece "RPG" dourado ao lado do Hard. O RPG é sempre no Hard, com inimigos mais fortes no começo (+30% de dano e +30% de vida): o começo é mais duro que o Hard e vai ficando mais fácil conforme você evolui.
 - **Níveis:** o nível sai de todo o XP ganho (comprar golpe não tira nível). Do 1 para o 2 custa 400 de XP, depois 500, 650, 850... (cada degrau custa +100 até o nível 10, +200 do 10 ao 29 e +300 do 30 em diante), até o nível 100. O nível, uma barra do XP até o próximo e o número (`120/550`) aparecem acima do "EXP", no estilo do HUD do jogo; um "+N" verde pisca quando há pontos para distribuir. No Ko-op, um para cada jogador.
 - **Morrer:** ao morrer e continuar, você perde o XP ganho desde o último checkpoint (o mesmo que o jogo tira do "EXP"), mas **nunca perde nível**: a perda para no começo do nível atual. Voltar a uma fase e ganhar XP de novo dos mesmos inimigos continua valendo. Carregar um save também volta o RPG para o que estava salvo. `RPG_PERDE_XP_AO_MORRER=0` desliga a perda.
-- **Atributos** (1 ponto por nível, até 20 em cada e 5 na Sabedoria): Força (+5% de dano causado), Defesa (−3% de dano recebido), Vida (+5% de vida máxima), Roubo de vida (cura 1% do dano causado), Regeneração (0,1% da vida máxima por segundo), Sabedoria (+3% de XP para o nível). A velocidade nunca muda: golpes, combos e colisões ficam os originais.
-- **Distribuir:** pausa (Select) → **R3** (ou **F1**) → aba **RPG** (L1/R1 trocam de aba). X gasta um ponto; "Redistribuir pontos" (X duas vezes) devolve todos. No Ko-op, cada jogador vê só o próprio nível e pontos: o jogador 2 abre a janela com o R3 do segundo controle.
+- **Árvore de passivas:** 1 ponto por nível e mais 1 por chefe derrotado na história. A árvore tem quatro regiões: **Sangue** (dano e roubo de vida), **Pedra** (defesa e vida), **Espírito** (regeneração e XP) e **Fúria** (combos e especiais). Cada lutador começa na região dele, e só se pega um nó ligado a outro já pego. Nós pequenos dão bônus modestos; os notáveis, mais fortes; as **chaves**, nas pontas, mudam o jeito de jogar com um custo (ex.: Pacto de Sangue triplica o roubo de vida e desliga a regeneração; Pele de Pedra tira 40% do dano recebido e 25% do causado). A velocidade nunca muda: golpes, combos e colisões ficam os originais.
+- **Pegar nós:** pausa (Select) → **R3** (ou **F1**) → aba **Árvore** (abre direto quando há pontos). Direcional escolhe, X pega, L2/R2 ou a roda do mouse dão zoom, arrastar move o mapa. A aba **RPG** mostra o resumo dos efeitos e a dificuldade atual. **Refazer** a árvore inteira: 1 vez por save, e mais 1 ao abrir a sala final. No Ko-op, cada jogador tem a própria árvore: o jogador 2 abre a janela com o R3 do segundo controle.
+- **Dificuldade que cresce:** os inimigos ficam mais fortes a cada chefe derrotado e a cada moeda (Fatality, Multality, Brutality); os chefes têm vida a mais.
 - **Saves:** um save feito no modo RPG continua RPG. Na tela *Load Game* ele aparece com a tag "RPG · Nível N". Os dados do RPG ficam ao lado do `mksm.ini`, em `rpg_mc0_slot<n>.ini` (um por slot); o save do memory card não muda e abre sem o modo. No backup, copie esses arquivos junto com o `mc0/`.
-- **Ajustes:** todos os números (curva de XP, efeito por ponto, tetos, força dos inimigos) são chaves `RPG_*` do `mksm.ini` (lista no começo do [`scripts/jogar.sh`](scripts/jogar.sh)). Com o modo desligado, o jogo roda igual ao original.
-- Desenho, endereços e o que já foi testado: [`PLANO_RPG.md`](PLANO_RPG.md).
+- **Ajustes:** a árvore vem em `arvore_rpg_padrao.txt` ao lado do `mksm.ini`; copie para `arvore_rpg.txt` e edite para mudar nós e números. Curva de XP e força dos inimigos são chaves `RPG_*` do `mksm.ini` (lista no começo do [`scripts/jogar.sh`](scripts/jogar.sh)). Com o modo desligado, o jogo roda igual ao original.
+- Desenho, endereços e o que já foi testado: [`PLANO_RPG.md`](PLANO_RPG.md) e [`PLANO_ARVORE.md`](PLANO_ARVORE.md).
 
 <a id="organizacao"></a>
 

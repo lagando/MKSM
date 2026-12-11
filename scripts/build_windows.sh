@@ -208,10 +208,12 @@ MODO RPG (opcional, só em jogo novo)
   Single Player ou Ko-op -> personagem -> na escolha de dificuldade, cursor no HARD e aperte L3
   (F2 no teclado): aparece "RPG" ao lado do Hard. O jogo fica sempre no Hard, com inimigos mais fortes.
   Matar inimigos dá XP: o nível aparece acima do "EXP" (no Ko-op, um para cada jogador).
-  Subiu de nível: pausa (Select) e R3 (ou F1), aba RPG, X gasta o ponto. No Ko-op, cada jogador
-  abre a janela com o R3 do próprio controle e vê só o próprio RPG. "Redistribuir pontos" (X duas vezes) devolve todos.
+  Subiu de nível (ou derrotou um chefe): pausa (Select) e R3 (ou F1), aba Árvore: direcional escolhe, X pega o nó.
+  Cada lutador começa na região dele; só se pega um nó ligado a outro já pego. Refazer a árvore: 1 vez por save
+  (aba RPG), e mais 1 ao abrir a sala final. No Ko-op, cada jogador abre a janela com o R3 do próprio controle.
   Na tela Load Game, os saves RPG mostram "RPG · Nível N". Um save RPG continua RPG; gravar um jogo normal
-  por cima tira o RPG daquele slot. Os números (XP por nível, força dos atributos) estão no mksm.ini.
+  por cima tira o RPG daquele slot. Os números (XP por nível, força dos inimigos) estão no mksm.ini;
+  a árvore, em arvore_rpg_padrao.txt (copie para arvore_rpg.txt para editar).
 
   Lutadores: no Versus todos vêm liberados, e Sub-Zero e Scorpion na seleção da história. Para jogar a história ou o Ko-op com outro
   lutador: num jogo novo, na escolha de dificuldade, L2/R2 no controle de cada jogador (Shift esq./dir. no teclado; segurado, passa

@@ -92,6 +92,8 @@ Nível por XP, como o usuário pediu: subir do nível k para o k+1 custa
 
 ### 3.3 Pontos e atributos
 
+> **11/12: substituído pela árvore de passivas (`PLANO_ARVORE.md`).** Os seis atributos abaixo viraram efeitos de nós da árvore; os pontos vêm do nível e dos chefes derrotados. O texto abaixo fica como histórico do desenho original.
+
 Seis atributos, todos sem mexer em velocidade, aprovados pelo usuário em 15/11 (o Crítico, proposto junto, saiu).
 
 | Atributo | Efeito por ponto | Teto (por enquanto) | Como entra no jogo |
