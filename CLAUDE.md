@@ -15,7 +15,7 @@
 8. **[`MODDING.md`](MODDING.md):** endereços e formatos do jogo.
 9. **[`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md):** jogador 3 de verdade (Kung Lao escondido para o agarrão; base para 3º e 4º jogador).
 11. **[`PLANO_ONLINE.md`](PLANO_ONLINE.md):** Ko-op pela internet: lockstep P2P (os dois rodam o jogo e trocam só os botões), começando por medir o determinismo (O1).
-12. **[`PLANO_ARVORE.md`](PLANO_ARVORE.md):** árvore de passivas do RPG, habilidades únicas e dificuldade que cresce.
+12. **[`PLANO_ARVORE.md`](PLANO_ARVORE.md):** árvore de passivas do RPG inspirada no Path of Exile (substitui os 6 atributos), habilidades únicas e dificuldade que cresce.
 13. **[`PLANO_WINDOWS.md`](PLANO_WINDOWS.md):** desempenho do Windows: o que já foi feito, medidas e tarefas W1–W9 (as lutas ainda ~20% atrás do Linux).
 10. **[`ESTADO.md`](ESTADO.md):** resumo do estado, o mais novo no topo. Notas da próxima versão em [`notas/`](notas/).
 
