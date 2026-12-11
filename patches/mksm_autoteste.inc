@@ -50,6 +50,17 @@
         boss.chefes = 0b101;
         if (pontosTotais(c, boss) != 2 * c.pontosPorChefe) // nível 1: só os dois chefes
             return false;
+        { // dificuldade: (3 chefes − 1) × 6% + 3 moedas × 4% = 24%; teto de 100%
+            Config d = c;
+            d.enemyPerBoss = 6, d.enemyFromBoss = 1, d.enemyPerCoin = 4, d.enemyExtraMax = 100, d.bossHealth = 50;
+            Player q;
+            q.chefes = 0b111;
+            if (std::fabs(extraInimigo(d, q, 0x881u) - 24.0) > 1e-9 || std::fabs(extraInimigo(d, Player{}, 0u)) > 1e-9)
+                return false;
+            q.chefes = 0xFFFFFFFFu;
+            if (std::fabs(extraInimigo(d, q, 0xFFFFFFFFu) - 100.0) > 1e-9 || dealtDamage(d, 100, Efeitos{}, 1, 0.0, true) != 51) // 100 / 1,3 / 1,5
+                return false;
+        }
         Efeitos fur; // Fúria Sem Fim +2% por acerto até +40%; combo do 5º acerto; Adrenalina 3 s; Caçador; especial
         fur.v[EfFuriaSemFim] = 1.0, fur.v[EfDanoCombo] = 0.06, fur.v[EfAdrenalina] = 0.2, fur.v[EfCacador] = 0.25, fur.v[EfDanoEspecial] = 0.06;
         if (std::fabs(bonusCombate(fur, 1, ~0u, false, false) - 1.0) > 1e-9 || std::fabs(bonusCombate(fur, 4, ~0u, false, false) - 1.06) > 1e-9 ||

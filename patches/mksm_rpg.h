@@ -18,6 +18,7 @@ namespace mksm_rpg
         bool respecFree = false;   // RPG_REFAZER_LIVRE=1
         bool notice = false;       // os pontos voltaram livres (save de antes da árvore ou árvore trocada)
         int region = -1;           // região da árvore do lutador (0 Sangue, 1 Pedra, 2 Espírito, 3 Fúria)
+        int enemyDamagePct = 0, enemyHealthPct = 0, bossHealthPct = 0; // dificuldade: % a mais nos inimigos (chefes: vida à parte)
     };
     // Um nó da árvore de passivas (PLANO_ARVORE.md), como a janela desenha.
     struct TreeNode

@@ -155,7 +155,9 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 - **Fazer:** lista dos chefes da história (bloco do inimigo e sala), detectar a morte no `hookDamage` (vida chega a 0 com o bloco na lista), marcar o bit em `CHEFES=` e dar o ponto uma vez por save.
 - **Verificar:** num save antes do Goro, vencer o Goro dá 1 ponto; recarregar e vencer de novo não dá outro.
 
-### [ ] T6 Dificuldade por fase e por moedas
+### [x] T6 Dificuldade por chefes e por moedas
+- **Feito (11/12):** o avanço na história é contado pelos chefes derrotados (os mesmos bits do T5), no lugar de uma tabela de fases: +6% de dano e de vida dos inimigos por chefe a partir do 2º (`RPG_INIMIGO_POR_CHEFE`, `RPG_INIMIGO_DESDE_CHEFE`), +4% por moeda (`RPG_INIMIGO_POR_MOEDA`, bits em `save+0x4BE4`: Fatality `0x1`, Multality `0x80`, Brutality `0x800`), até +100% (`RPG_INIMIGO_EXTRA_MAX`); chefes com +50% de vida à parte (`RPG_CHEFE_VIDA`). A aba RPG mostra a linha "Inimigos: +X% de dano e +Y% de vida". Autoteste da conta.
+- **Falta:** as moedas de habilidade (defesa, pulo duplo, golpes de corrida) não ficam em `save+0x4BE4`; mapear com saves de antes e depois de pegar cada uma e somar na mesma conta.
 - Como em 06/12 (§6): mapa dos bits das moedas (save antes e depois de pegar cada uma), tabela sala → fase, chaves no `mksm.ini`, linha na aba RPG.
 
 ### [x] T7 Chaves e notáveis médios

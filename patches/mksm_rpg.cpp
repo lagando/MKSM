@@ -61,6 +61,11 @@ namespace mksm_rpg
             double xpExtra[3] = {envNumber("RPG_XP_EXTRA_1", 100), envNumber("RPG_XP_EXTRA_2", 200), envNumber("RPG_XP_EXTRA_3", 300)};
                 double enemyDamage = envNumber("RPG_INIMIGO_DANO", 30), enemyHealth = envNumber("RPG_INIMIGO_VIDA", 30);
                 double enemyPerLevel = envNumber("RPG_INIMIGO_POR_NIVEL", 0);
+            // Dificuldade que cresce (PLANO_ARVORE.md §6): % a mais no dano e na vida dos inimigos por chefe derrotado (a partir
+            // do seguinte a RPG_INIMIGO_DESDE_CHEFE) e por moeda (bits em save+0x4BE4), até RPG_INIMIGO_EXTRA_MAX; chefes à parte.
+            double enemyPerBoss = envNumber("RPG_INIMIGO_POR_CHEFE", 6), enemyPerCoin = envNumber("RPG_INIMIGO_POR_MOEDA", 4);
+            int enemyFromBoss = static_cast<int>(envNumber("RPG_INIMIGO_DESDE_CHEFE", 1));
+            double enemyExtraMax = envNumber("RPG_INIMIGO_EXTRA_MAX", 100), bossHealth = envNumber("RPG_CHEFE_VIDA", 50);
         };
         const Config &cfg()
         {
@@ -97,7 +102,7 @@ namespace mksm_rpg
             return level;
         }
 
-        double enemyScale(const Config &c, double base, int level) { return 1.0 + (base + c.enemyPerLevel * (level - 1)) / 100.0; }
+        double enemyScale(const Config &c, double base, int level, double extra = 0.0) { return 1.0 + (base + c.enemyPerLevel * (level - 1) + extra) / 100.0; }
 
         // Efeitos de um jogador (PLANO_ARVORE.md §4): os "aumentado" somam (fração, 0,15 = 15%); os "mais/menos" multiplicam
         // (1,4 = 40% mais). Os tetos de 3.3 valem no fim: dano recebido nunca abaixo de 10%, regeneração até 10%/s.
@@ -148,14 +153,14 @@ namespace mksm_rpg
         double regenPorSegundo(const Efeitos &e) { return std::min(e.v[EfRegen], 0.1) * e.v[EfRegenMais]; }
         double xpMult(const Efeitos &e) { return (1.0 + e.v[EfXp]) * e.v[EfXpMais]; }
         // Dano que o jogador causa e recebe, já com o Desafio RPG (3.11).
-        int32_t dealtDamage(const Config &c, int32_t base, const Efeitos &e, int level)
+        int32_t dealtDamage(const Config &c, int32_t base, const Efeitos &e, int level, double extra = 0.0, bool chefe = false)
         {
-            const double d = base * danoMult(e) / enemyScale(c, c.enemyHealth, level);
+            const double d = base * danoMult(e) / enemyScale(c, c.enemyHealth, level, extra) / (chefe ? 1.0 + c.bossHealth / 100.0 : 1.0);
             return std::max<int32_t>(1, static_cast<int32_t>(std::lround(d)));
         }
-        int32_t takenDamage(const Config &c, int32_t base, const Efeitos &e, int level)
+        int32_t takenDamage(const Config &c, int32_t base, const Efeitos &e, int level, double extra = 0.0)
         {
-            const double d = base * enemyScale(c, c.enemyDamage, level) * recebidoMult(e);
+            const double d = base * enemyScale(c, c.enemyDamage, level, extra) * recebidoMult(e);
             return std::max<int32_t>(1, static_cast<int32_t>(std::lround(d)));
         }
 
@@ -183,6 +188,7 @@ namespace mksm_rpg
             Player players[2];
             double healCarry = 0.0;
             int regiao[2] = {-1, -1}; // região da árvore de cada jogador (pelo lutador)
+            double extraInimigo[2] = {0.0, 0.0}; // % a mais nos inimigos pelo avanço de cada jogador (atualizado a cada quadro)
         };
         std::mutex g_mutex;
         State g_state;
@@ -217,6 +223,12 @@ namespace mksm_rpg
             return t;
         }
         int freeLocked(const Player &p) { return pontosTotais(cfg(), p) - gastos(p); }
+        // % a mais no dano e na vida dos inimigos pelo avanço do jogador: chefes derrotados e moedas.
+        double extraInimigo(const Config &c, const Player &p, uint32_t moedas)
+        {
+            const double pct = std::max(0, std::popcount(p.chefes) - c.enemyFromBoss) * c.enemyPerBoss + std::popcount(moedas) * c.enemyPerCoin;
+            return std::min(pct, c.enemyExtraMax);
+        }
 
         std::filesystem::path cardFile(int port, int slot)
         {
@@ -735,7 +747,7 @@ namespace mksm_rpg
                     {
                         Player &p = g_state.players[target == objs[0] ? 0 : 1];
                         const Efeitos e = efeitosDe(c, p);
-                        scaled = takenDamage(c, damage, e, levelLocked(p));
+                        scaled = takenDamage(c, damage, e, levelLocked(p), g_state.extraInimigo[target == objs[0] ? 0 : 1]);
                         if (e.v[EfMuralha] > 0 && chefeBit(blocoDe(rdram, inimigoDaVida(rdram, attacker))) >= 0) // Muralha: chefes batem menos
                             scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(scaled * (1.0 - e.v[EfMuralha]))));
                         p.ultimoGolpe = rd32(rdram, 0x67B79Cu), p.combo = 0;
@@ -755,7 +767,8 @@ namespace mksm_rpg
                         const double extra = bonusSituacao(e, hp, max, targetHp, targetMax) *
                             bonusCombate(e, p.combo, p.ultimoGolpe ? agora - p.ultimoGolpe : ~0u, demonio(blocoDe(rdram, inimigoDaVida(rdram, target))),
                                          e.v[EfDanoEspecial] > 0 && animEspecial(rdram, blocoDe(rdram, eu), rd32(rdram, eu + 0x20u)));
-                        scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(dealtDamage(c, damage, e, levelLocked(p)) * extra)));
+                        const bool chefe = chefeBit(blocoDe(rdram, inimigoDaVida(rdram, target))) >= 0;
+                        scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(dealtDamage(c, damage, e, levelLocked(p), g_state.extraInimigo[who], chefe) * extra)));
                         double h = scaled * rouboFrac(e) + g_state.healCarry;
                         if (e.v[EfSede] > 0 && targetHp > 0 && scaled >= targetHp) // Sede: matar cura
                             h += max * e.v[EfSede];
@@ -776,7 +789,9 @@ namespace mksm_rpg
                             e.v[EfDano] = (e.v[EfDano] + e2.v[EfDano]) / 2.0, e.v[EfDanoMais] = (e.v[EfDanoMais] + e2.v[EfDanoMais]) / 2.0;
                         }
                         const int level = two ? (levelLocked(p1) + levelLocked(p2) + 1) / 2 : levelLocked(p1);
-                        scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(dealtDamage(c, damage, e, level) * bonusSituacao(efeitosDe(c, p1), 0, 0, targetHp, targetMax))));
+                        const bool chefe = chefeBit(blocoDe(rdram, inimigoDaVida(rdram, target))) >= 0;
+                        scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(dealtDamage(c, damage, e, level, g_state.extraInimigo[0], chefe) *
+                                                                                        bonusSituacao(efeitosDe(c, p1), 0, 0, targetHp, targetMax))));
                     }
                 }
 
@@ -1948,6 +1963,9 @@ namespace mksm_rpg
                     }
                 }
                 g_state.coop = mode == 1u;
+                if (g_state.active && save && mode <= 1u)
+                    for (int j = 0; j < 2; ++j)
+                        g_state.extraInimigo[j] = extraInimigo(cfg(), g_state.players[j], rd32(rdram, save + 0x4BE4u + static_cast<uint32_t>(j) * 0x60u));
                 if (g_state.active && save && mode <= 1u && rd32(rdram, 0x6427B0u) == kSalaFinal) // abriu a sala final: +1 refazer
                     for (Player &p : g_state.players)
                         if (!p.refazerFinal)
@@ -2404,6 +2422,10 @@ namespace mksm_rpg
         s.respecFree = cfg().refazerLivre;
         s.notice = p.aviso;
         s.region = g_state.regiao[j];
+        const Config &c = cfg();
+        s.enemyDamagePct = static_cast<int>(std::lround(c.enemyDamage + c.enemyPerLevel * (s.level - 1) + g_state.extraInimigo[j]));
+        s.enemyHealthPct = static_cast<int>(std::lround(c.enemyHealth + c.enemyPerLevel * (s.level - 1) + g_state.extraInimigo[j]));
+        s.bossHealthPct = static_cast<int>(std::lround(c.bossHealth));
         return s;
     }
 
