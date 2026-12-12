@@ -42,3 +42,6 @@ mksm_itens.inc               ps2xRuntime/src/lib
 mksm_estatuas.inc            ps2xRuntime/src/lib
 mksm_autoteste.inc           ps2xRuntime/src/lib
 mksm_arvore.inc             ps2xRuntime/src/lib
+mksm_idioma.h                ps2xRuntime/src/lib
+mksm_idioma.cpp              ps2xRuntime/src/lib
+mksm_idioma_en.inc           ps2xRuntime/src/lib

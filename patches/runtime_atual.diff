@@ -1649,7 +1649,7 @@ index d0fc95d..d180aa9 100644
                      return fmt::format("// NOP operation, no action needed for VU0");
                  case VU0_S2_VRNEXT:
 diff --git a/ps2xRuntime/CMakeLists.txt b/ps2xRuntime/CMakeLists.txt
-index 589d768..02f1443 100644
+index 589d768..71d0e94 100644
 --- a/ps2xRuntime/CMakeLists.txt
 +++ b/ps2xRuntime/CMakeLists.txt
 @@ -11,7 +11,7 @@ option(PS2X_ENABLE_RUNNER_PCH "Precompile the heavy runtime headers for ps2Entry
@@ -1702,7 +1702,7 @@ index 589d768..02f1443 100644
      src/lib/ps2_iop_host.cpp
      src/lib/ps2_memory.cpp
      src/lib/ps2_pad.cpp
-@@ -390,12 +399,26 @@ add_library(ps2_runtime STATIC
+@@ -390,12 +399,27 @@ add_library(ps2_runtime STATIC
      src/lib/ps2_vfs.cpp
      src/lib/ps2_runtime.cpp
      src/lib/ps2_vif1_interpreter.cpp
@@ -1713,6 +1713,7 @@ index 589d768..02f1443 100644
 +    src/lib/vu/ps2_vu1_jit.cpp
      src/lib/games_database.cpp
 +    src/lib/mksm_rpg.cpp
++    src/lib/mksm_idioma.cpp
 +    src/lib/ps2_savestate.cpp
  )
  
@@ -1729,7 +1730,7 @@ index 589d768..02f1443 100644
  if(PS2X_ENABLE_RUNTIME_LOGS)
      target_compile_definitions(ps2_runtime PUBLIC
          PS2_RUNTIME_LOGS=1
-@@ -462,6 +485,20 @@ else()
+@@ -462,6 +486,20 @@ else()
      )
  endif()
  
@@ -1750,7 +1751,7 @@ index 589d768..02f1443 100644
  if(PS2X_ENABLE_RUNNER_UNITY_BUILD)
      set_target_properties(ps2EntryRunner PROPERTIES
          UNITY_BUILD ON
-@@ -507,6 +544,87 @@ target_include_directories(ps2_runtime PUBLIC
+@@ -507,6 +545,87 @@ target_include_directories(ps2_runtime PUBLIC
  )
  
  target_link_libraries(ps2_runtime PUBLIC ps2_host_backend ffmpeg ps2_iop)
@@ -1838,7 +1839,7 @@ index 589d768..02f1443 100644
  target_link_libraries(ps2EntryRunner
      PRIVATE
      ps2_runtime
-@@ -591,6 +709,58 @@ if(PS2X_IS_ANDROID)
+@@ -591,6 +710,58 @@ if(PS2X_IS_ANDROID)
      target_sources(ps2EntryRunner PRIVATE src/lib/ps2_android_runtime.cpp)
  endif()
  
@@ -7372,7 +7373,7 @@ index 8590f14..9b3156f 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..f34dba5 100644
+index 45cb9d2..627cd5a 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7386,17 +7387,18 @@ index 45cb9d2..f34dba5 100644
  #include "ps2_log.h"
  #include "ps2_stubs.h"
  #include "ps2_syscalls.h"
-@@ -6,6 +12,9 @@
+@@ -6,6 +12,10 @@
  #include "ps2_runtime_macros.h"
  #include "runtime/gs/gs_frontend.h"
  #include "runtime/ee_scheduler.h"
 +#include "runtime/ps2_perf.h"
 +#include "ps2_pad_bindings.h"
 +#include "mksm_rpg.h"
++#include "mksm_idioma.h"
  #include "ThreadNaming.h"
  #include "Kernel/Stubs/Audio.h"
  #include "Kernel/Stubs/GS.h"
-@@ -14,8 +23,12 @@
+@@ -14,8 +24,12 @@
  #include "ps2_iop_host.h"
  #include "ps2x/iop/iop_subsystem.h"
  
@@ -7409,16 +7411,18 @@ index 45cb9d2..f34dba5 100644
  #include <fstream>
  #include <algorithm>
  #include <array>
-@@ -27,6 +40,8 @@
+@@ -27,6 +41,10 @@
  #include <unordered_map>
  #include <sstream>
  
++using mksm_idioma::tr; // textos das telas do runtime no idioma escolhido (mksm_idioma.h)
++
 +void startSpu2Stream(); // ps2_spu2_stream.cpp
 +
  namespace ps2_stubs
  {
      void resetSifState();
-@@ -90,7 +105,13 @@ namespace
+@@ -90,7 +108,13 @@ namespace
      constexpr uint32_t kGuestHeapDefaultBase = 0x00100000u;
      constexpr uint32_t kGuestHeapDefaultAlignment = 16u;
      constexpr uint32_t kGuestHeapSafetyPad = 0x1000u;
@@ -7433,7 +7437,7 @@ index 45cb9d2..f34dba5 100644
  
      constexpr uint32_t COP0_CAUSE_EXCCODE_MASK = 0x0000007Cu;
      constexpr uint32_t COP0_CAUSE_BD = 0x80000000u;
-@@ -107,7 +128,34 @@ namespace
+@@ -107,7 +131,34 @@ namespace
          bool wrapped = false;
      };
  
@@ -7469,7 +7473,7 @@ index 45cb9d2..f34dba5 100644
  
      bool computeFileCrc32(const std::string &path, uint32_t &crcOut)
      {
-@@ -153,7 +201,7 @@ namespace
+@@ -153,7 +204,7 @@ namespace
  
      void pushDispatchPc(uint32_t pc)
      {
@@ -7478,7 +7482,7 @@ index 45cb9d2..f34dba5 100644
          h.pcs[h.next] = pc;
          h.next = (h.next + 1u) % static_cast<uint32_t>(h.pcs.size());
          if (h.next == 0u)
-@@ -164,7 +212,7 @@ namespace
+@@ -164,7 +215,7 @@ namespace
  
      std::string formatDispatchHistory()
      {
@@ -7487,7 +7491,7 @@ index 45cb9d2..f34dba5 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +421,1371 @@ namespace
+@@ -373,10 +424,1389 @@ namespace
      }
  }
  
@@ -7600,6 +7604,8 @@ index 45cb9d2..f34dba5 100644
 +    }
 +
 +    // Rewrites the graphics keys in MKSM_INI (set by jogar.sh), keeping every other line.
++    bool g_idiomaEscolhido = false; // o jogador trocou o idioma no menu: vai para o mksm.ini
++
 +    bool saveGfx()
 +    {
 +        const char *path = std::getenv("MKSM_INI");
@@ -7629,6 +7635,7 @@ index 45cb9d2..f34dba5 100644
 +        };
 +        for (const auto &[key, value] : values)
 +            set(key, value, true);
++        set("MKSM_IDIOMA", mksm_idioma::codigo(mksm_idioma::atual()), g_idiomaEscolhido);
 +        // Buttons (Controles tab): a line only once a binding leaves its default.
 +        const PadBinding *b = padBindings(0), *b2 = padBindings(1), *d = padBindingDefaults();
 +        for (int i = 0; i < kPadBindingCount; ++i)
@@ -7644,7 +7651,7 @@ index 45cb9d2..f34dba5 100644
 +        return static_cast<bool>(out);
 +    }
 +
-+    enum GfxRow { RowPreset, RowScale, RowWide, RowFxaa, RowFilter, RowBlend, RowVsync, RowEffects, RowBloom, RowRenderer, RowThread, RowReset, RowClose, RowCount };
++    enum GfxRow { RowLang, RowPreset, RowScale, RowWide, RowFxaa, RowFilter, RowBlend, RowVsync, RowEffects, RowBloom, RowRenderer, RowThread, RowReset, RowClose, RowCount };
 +    enum CtlRow { CtlReset = kPadBindingCount, CtlClose, CtlRowCount }; // "Controles" tab: one row per PS2 button, then these
 +    enum RpgRow { RpgSlotL3, RpgSlotR3, RpgRespec, RpgClose, RpgRowCount }; // "RPG" tab: nível, XP, resumo, atalhos das habilidades
 +    enum { TabGfx, TabCtl, TabRpg, TabTree, TabCount };
@@ -7713,7 +7720,7 @@ index 45cb9d2..f34dba5 100644
 +        static const char *names[] = {"-", "Direcional cima", "Direcional direita", "Direcional baixo", "Direcional esquerda",
 +                                      "Y / Triângulo", "B / Círculo", "A / Cruz", "X / Quadrado", "LB / L1", "LT / L2", "RB / R1",
 +                                      "RT / R2", "Back / Select", "Guide", "Start", "L3", "R3"};
-+        return button >= 0 && button < static_cast<int>(std::size(names)) ? names[button] : "?";
++        return button >= 0 && button < static_cast<int>(std::size(names)) ? tr(names[button]) : "?";
 +    }
 +
 +    std::string keyName(int key)
@@ -7724,21 +7731,21 @@ index 45cb9d2..f34dba5 100644
 +            return "Num " + std::to_string(key - KEY_KP_0);
 +        switch (key)
 +        {
-+        case KEY_SPACE: return "Espaço";
++        case KEY_SPACE: return tr("Espaço");
 +        case KEY_ENTER: return "Enter";
 +        case KEY_TAB: return "Tab";
 +        case KEY_ESCAPE: return "Esc";
-+        case KEY_UP: return "Seta cima";
-+        case KEY_DOWN: return "Seta baixo";
-+        case KEY_LEFT: return "Seta esq.";
-+        case KEY_RIGHT: return "Seta dir.";
-+        case KEY_LEFT_SHIFT: return "Shift esq.";
-+        case KEY_RIGHT_SHIFT: return "Shift dir.";
-+        case KEY_LEFT_CONTROL: return "Ctrl esq.";
-+        case KEY_RIGHT_CONTROL: return "Ctrl dir.";
-+        case KEY_LEFT_ALT: return "Alt esq.";
-+        case KEY_RIGHT_ALT: return "Alt dir.";
-+        default: return "Tecla " + std::to_string(key);
++        case KEY_UP: return tr("Seta cima");
++        case KEY_DOWN: return tr("Seta baixo");
++        case KEY_LEFT: return tr("Seta esq.");
++        case KEY_RIGHT: return tr("Seta dir.");
++        case KEY_LEFT_SHIFT: return tr("Shift esq.");
++        case KEY_RIGHT_SHIFT: return tr("Shift dir.");
++        case KEY_LEFT_CONTROL: return tr("Ctrl esq.");
++        case KEY_RIGHT_CONTROL: return tr("Ctrl dir.");
++        case KEY_LEFT_ALT: return tr("Alt esq.");
++        case KEY_RIGHT_ALT: return tr("Alt dir.");
++        default: return TextFormat(tr("Tecla %d"), key);
 +        }
 +    }
 +
@@ -7840,6 +7847,10 @@ index 45cb9d2..f34dba5 100644
 +            g.newRenderer = true;
 +            break;
 +        }
++        case RowLang: // Idioma / Language: fica no mksm.ini só depois de escolhido aqui (senão segue o do sistema)
++            mksm_idioma::escolhe((mksm_idioma::atual() + (dir < 0 ? mksm_idioma::quantos() - 1 : 1)) % mksm_idioma::quantos());
++            g_idiomaEscolhido = true;
++            break;
 +        case RowScale: applyScale(((g.scale - 1u + (dir < 0 ? 3u : 1u)) % 4u) + 1u); break;
 +        case RowWide: g.widescreen = !g.widescreen; break;
 +        case RowFxaa: g.fxaa = !g.fxaa; break;
@@ -8198,26 +8209,27 @@ index 45cb9d2..f34dba5 100644
 +        DrawLine(static_cast<int>(view.x), static_cast<int>(view.y + view.height), static_cast<int>(view.x + view.width), static_cast<int>(view.y + view.height), Color{214, 170, 84, 120});
 +        // cabeçalho por cima do mapa
 +        char header[128];
-+        std::snprintf(header, sizeof header, "Nível %d   ·   %d ponto%s livre%s   ·   Região: %s", rpg.level, rpg.freePoints,
-+                      rpg.freePoints == 1 ? "" : "s", rpg.freePoints == 1 ? "" : "s", region >= 0 && region < 4 ? kRegiaoNomeJanela[region] : "-");
++        std::snprintf(header, sizeof header, tr("Nível %d   ·   %s   ·   Região: %s"), rpg.level,
++                      TextFormat(tr(rpg.freePoints == 1 ? "%d ponto livre" : "%d pontos livres"), rpg.freePoints),
++                      region >= 0 && region < 4 ? tr(kRegiaoNomeJanela[region]) : "-");
 +        DrawText(header, static_cast<int>(view.x + font * 0.6f), static_cast<int>(view.y + font * 0.4f), font, Color{214, 170, 84, 255});
 +        // descrição do nó escolhido
 +        const mksm_rpg::TreeNode &t = nodes[m.treeSel];
 +        int y = static_cast<int>(view.y + view.height + font * 0.4f);
 +        const int x = static_cast<int>(panel.x + font);
 +        const Color nameColor = t.type == 2 ? Color{245, 140, 70, 255} : t.type == 1 ? Color{235, 200, 120, 255} : t.type == 3 ? kRegiaoCor[std::clamp(t.region, 0, 4)] : Color{230, 225, 210, 255};
-+        const char *kind = t.ability >= 0 ? "Habilidade ativa (L3/R3)" : t.type == 2 ? "Chave" : t.type == 1 ? "Notável" : t.type == 3 ? "Entrada" : "";
++        const char *kind = tr(t.ability >= 0 ? "Habilidade ativa (L3/R3)" : t.type == 2 ? "Chave" : t.type == 1 ? "Notável" : t.type == 3 ? "Entrada" : "");
 +        DrawText(t.name.c_str(), x, y, font, nameColor);
 +        if (*kind)
 +            DrawText(kind, x + MeasureText(t.name.c_str(), font) + font, y + (font - small) / 2, small, Color{150, 145, 135, 255});
 +        y += static_cast<int>(font * 1.25f);
-+        DrawText(t.text.empty() ? (t.type == 3 ? "Começo dos lutadores desta região." : "") : t.text.c_str(), x, y, small, Color{230, 225, 210, 255});
++        DrawText(t.text.empty() ? (t.type == 3 ? tr("Começo dos lutadores desta região.") : "") : t.text.c_str(), x, y, small, Color{230, 225, 210, 255});
 +        y += static_cast<int>(small * 1.5f);
-+        const char *status = t.taken ? "Pego" : t.available ? "X ou clique de novo: pegar (1 ponto)"
-+                           : rpg.freePoints <= 0 ? "Sem pontos livres: suba de nível ou derrote um chefe" : "Fora de alcance: pegue antes um nó ligado a este";
++        const char *status = tr(t.taken ? "Pego" : t.available ? "X ou clique de novo: pegar (1 ponto)"
++                              : rpg.freePoints <= 0 ? "Sem pontos livres: suba de nível ou derrote um chefe" : "Fora de alcance: pegue antes um nó ligado a este");
 +        DrawText(status, x, y, small, t.available ? Color{214, 170, 84, 255} : Color{150, 145, 135, 255});
 +        y += static_cast<int>(small * 1.5f);
-+        DrawText("Direcional/analógico esq.: escolher   X: pegar   Analógico dir., L2/R2: zoom   L1/R1: aba   O: fechar", x, y, small, Color{150, 145, 135, 255});
++        DrawText(tr("Direcional/analógico esq.: escolher   X: pegar   Analógico dir., L2/R2: zoom   L1/R1: aba   O: fechar"), x, y, small, Color{150, 145, 135, 255});
 +    }
 +
 +    void updateGfxMenu(bool allowR3)
@@ -8442,8 +8454,8 @@ index 45cb9d2..f34dba5 100644
 +            {
 +                const int freeAll = rpg.active ? mksm_rpg::snapshot(0).freePoints + (rpg.coop ? mksm_rpg::snapshot(1).freePoints : 0) : 0;
 +                char rpgLabel[32];
-+                std::snprintf(rpgLabel, sizeof(rpgLabel), "R3: RPG +%d", freeAll);
-+                const char *label = !rpg.active ? "R3: Gráfico" : freeAll > 0 ? rpgLabel : "R3: Gráfico · RPG";
++                std::snprintf(rpgLabel, sizeof(rpgLabel), tr("R3: RPG +%d"), freeAll);
++                const char *label = !rpg.active ? tr("R3: Gráfico") : freeAll > 0 ? rpgLabel : tr("R3: Gráfico · RPG");
 +                const float size = font * 1.1f;
 +                smallCaps(label, area.x + area.width - smallCaps(label, 0, 0, size, gold, false) - font, area.y + area.height - font * 2.2f, size, gold);
 +            }
@@ -8466,13 +8478,13 @@ index 45cb9d2..f34dba5 100644
 +        const int left = static_cast<int>(panel.x + font), right = static_cast<int>(panel.x + panel.width - font);
 +        const int small = std::max(10, font * 3 / 4);
 +        int y = static_cast<int>(panel.y + font * 0.8f);
-+        const char *tabs[TabCount] = {"Gráfico", "Controles", "RPG", "Árvore"};
++        const char *tabs[TabCount] = {tr("Gráfico"), tr("Controles"), "RPG", tr("Árvore")};
 +        for (int t = 0, x = left; t < (rpg.active ? static_cast<int>(TabCount) : static_cast<int>(TabRpg)); ++t)
 +        {
 +            DrawText(tabs[t], x, y, font + font / 4, t == m.tab ? gold : dim);
 +            x += MeasureText(tabs[t], font + font / 4) + font * 3 / 2;
 +        }
-+        DrawText("L1/R1: aba", right - MeasureText("L1/R1: aba", small), y + font / 2, small, dim);
++        DrawText(tr("L1/R1: aba"), right - MeasureText(tr("L1/R1: aba"), small), y + font / 2, small, dim);
 +        y += static_cast<int>(font * 2.1f);
 +        if (m.tab == TabTree)
 +        {
@@ -8485,7 +8497,7 @@ index 45cb9d2..f34dba5 100644
 +            if (selected)
 +                DrawRectangle(left - font / 2, y - rowFont / 4, right - left + font, static_cast<int>(line) - rowFont / 4, Color{70, 52, 22, 230});
 +            const Color color = !enabled ? dim : selected ? gold : text;
-+            DrawText(label, left, y, rowFont, color);
++            DrawText(tr(label), left, y, rowFont, color);
 +            if (!value.empty())
 +                DrawText(value.c_str(), right - MeasureText(value.c_str(), rowFont), y, rowFont, color);
 +            y += static_cast<int>(line);
@@ -8495,24 +8507,27 @@ index 45cb9d2..f34dba5 100644
 +            char header[96], progress[96];
 +            if (!rpg.active)
 +            {
-+                DrawText("Este save não é do modo RPG.", left, y, rowFont, text);
++                DrawText(tr("Este save não é do modo RPG."), left, y, rowFont, text);
 +                y += static_cast<int>(line);
-+                DrawText("Para jogar nele, comece um jogo novo e aperte L3 (F2) no Hard.", left, y, small, dim);
++                DrawText(tr("Para jogar nele, comece um jogo novo e aperte L3 (F2) no Hard."), left, y, small, dim);
 +                y += static_cast<int>(line * 1.5f);
 +                drawRow(RpgClose, "Fechar", "");
 +            }
 +            else
 +            {
-+                std::snprintf(header, sizeof(header), "%sNível %d   ·   %d ponto%s livre%s", rpg.coop ? (m.rpgPlayer == 0 ? "Jogador 1   ·   " : "Jogador 2   ·   ") : "",
-+                              rpg.level, rpg.freePoints, rpg.freePoints == 1 ? "" : "s", rpg.freePoints == 1 ? "" : "s");
++                const char *pontos = TextFormat(tr(rpg.freePoints == 1 ? "%d ponto livre" : "%d pontos livres"), rpg.freePoints);
++                if (rpg.coop)
++                    std::snprintf(header, sizeof(header), tr("Jogador %d   ·   Nível %d   ·   %s"), m.rpgPlayer + 1, rpg.level, pontos);
++                else
++                    std::snprintf(header, sizeof(header), tr("Nível %d   ·   %s"), rpg.level, pontos);
 +                DrawText(header, left, y, rowFont, gold);
 +                y += static_cast<int>(line);
 +                if (rpg.xpStep > 0)
-+                    std::snprintf(progress, sizeof(progress), "Próximo nível  %lld / %lld", static_cast<long long>(rpg.xpInLevel), static_cast<long long>(rpg.xpStep));
++                    std::snprintf(progress, sizeof(progress), tr("Próximo nível  %lld / %lld"), static_cast<long long>(rpg.xpInLevel), static_cast<long long>(rpg.xpStep));
 +                else
-+                    std::snprintf(progress, sizeof(progress), "Nível máximo");
++                    std::snprintf(progress, sizeof(progress), "%s", tr("Nível máximo"));
 +                DrawText(progress, left, y, small, text);
-+                const int barX = left + MeasureText("Próximo nível  0000000 / 0000000", small) + font / 2, barW = right - barX;
++                const int barX = left + MeasureText(TextFormat(tr("Próximo nível  %lld / %lld"), 8888888LL, 8888888LL), small) + font / 2, barW = right - barX;
 +                if (barW > font * 3)
 +                {
 +                    const float fill = rpg.xpStep > 0 ? static_cast<float>(rpg.xpInLevel) / static_cast<float>(rpg.xpStep) : 1.0f;
@@ -8521,31 +8536,31 @@ index 45cb9d2..f34dba5 100644
 +                }
 +                y += static_cast<int>(line * 1.3f);
 +                char points[128];
-+                std::snprintf(points, sizeof points, "Pontos: %d gastos na árvore · %d de chefes derrotados", rpg.spentPoints, rpg.bossPoints);
++                std::snprintf(points, sizeof points, tr("Pontos: %d gastos na árvore · %d de chefes derrotados"), rpg.spentPoints, rpg.bossPoints);
 +                DrawText(points, left, y, small, dim);
 +                y += static_cast<int>(line);
 +                if (rpg.notice)
 +                {
-+                    DrawText("Os pontos voltaram livres: monte a árvore na aba Árvore (R1).", left, y, small, gold);
++                    DrawText(tr("Os pontos voltaram livres: monte a árvore na aba Árvore (R1)."), left, y, small, gold);
 +                    y += static_cast<int>(line);
 +                }
 +                char enemies[128];
-+                std::snprintf(enemies, sizeof enemies, "Inimigos: %+d%% de dano e %+d%% de vida (chefes: mais %d%% de vida)", rpg.enemyDamagePct, rpg.enemyHealthPct, rpg.bossHealthPct);
++                std::snprintf(enemies, sizeof enemies, tr("Inimigos: %+d%% de dano e %+d%% de vida (chefes: mais %d%% de vida)"), rpg.enemyDamagePct, rpg.enemyHealthPct, rpg.bossHealthPct);
 +                DrawText(enemies, left, y, small, dim);
 +                y += static_cast<int>(line);
 +                if (summary.empty())
-+                    DrawText("Nenhum nó pego ainda: veja a aba Árvore (R1).", left, y, small, text), y += static_cast<int>(line * 0.8f);
++                    DrawText(tr("Nenhum nó pego ainda: veja a aba Árvore (R1)."), left, y, small, text), y += static_cast<int>(line * 0.8f);
 +                for (const std::string &l : summary)
 +                    DrawText(l.c_str(), left + font / 2, y, small, text), y += static_cast<int>(line * 0.8f);
 +                y += static_cast<int>(line * 0.5f);
 +                char respecLabel[96];
 +                if (rpg.respecFree)
-+                    std::snprintf(respecLabel, sizeof respecLabel, "Refazer a árvore (livre)");
++                    std::snprintf(respecLabel, sizeof respecLabel, "%s", tr("Refazer a árvore (livre)"));
 +                else
-+                    std::snprintf(respecLabel, sizeof respecLabel, "Refazer a árvore (resta%s %d)", rpg.respecs == 1 ? "" : "m", rpg.respecs);
++                    std::snprintf(respecLabel, sizeof respecLabel, tr(rpg.respecs == 1 ? "Refazer a árvore (resta %d)" : "Refazer a árvore (restam %d)"), rpg.respecs);
 +                for (int k = 0; k < 2; ++k)
 +                    drawRow(k ? RpgSlotR3 : RpgSlotL3, k ? "Habilidade no R3" : "Habilidade no L3",
-+                            rpg.slotAbility[k] >= 0 ? std::string("< ") + mksm_rpg::abilityName(rpg.slotAbility[k]) + " >" : std::string("< nenhuma >"));
++                            rpg.slotAbility[k] >= 0 ? std::string("< ") + mksm_rpg::abilityName(rpg.slotAbility[k]) + " >" : std::string("< ") + tr("nenhuma") + " >");
 +                drawRow(RpgRespec, m.confirmReset ? "Refazer a árvore: X de novo para confirmar" : respecLabel, "", rpg.respecFree || (rpg.respecs > 0 && rpg.spentPoints > 0));
 +                drawRow(RpgClose, "Fechar", "");
 +            }
@@ -8554,8 +8569,9 @@ index 45cb9d2..f34dba5 100644
 +        {
 +            const auto onOff = [](bool on) { return on ? "Ligada" : "Desligada"; };
 +            char scaleText[48];
-+            std::snprintf(scaleText, sizeof(scaleText), GSHwBackend::Active() ? "%ux" : "%ux (renderizador novo)", g.scale);
++            std::snprintf(scaleText, sizeof(scaleText), GSHwBackend::Active() ? "%ux" : tr("%ux (renderizador novo)"), g.scale);
 +            const char *rows[RowCount][2] = {
++                {"Idioma / Language", mksm_idioma::nome(mksm_idioma::atual())},
 +                {"Predefinição", presetHigh(g) ? "Alto" : presetLow(g) ? "Leve" : presetMin(g) ? "Mínimo" : "Personalizado"},
 +                {"Resolução interna", scaleText},
 +                {"Tela", g.widescreen ? "16:9" : "4:3"},
@@ -8570,7 +8586,7 @@ index 45cb9d2..f34dba5 100644
 +                {"Restaurar recomendado", ""},
 +                {"Fechar", ""}};
 +            for (int row = 0; row < RowCount; ++row)
-+                drawRow(row, rows[row][0], rows[row][1][0] ? std::string("< ") + rows[row][1] + " >" : std::string());
++                drawRow(row, rows[row][0], rows[row][1][0] ? std::string("< ") + tr(rows[row][1]) + " >" : std::string());
 +        }
 +        else
 +        {
@@ -8580,7 +8596,7 @@ index 45cb9d2..f34dba5 100644
 +                std::string keys = b[row].key ? keyName(b[row].key) : std::string("-");
 +                if (b[row].key2)
 +                    keys += " / " + keyName(b[row].key2);
-+                const std::string waiting = m.pad == 0 ? "Aperte um botão ou tecla (Backspace cancela)" : "Aperte um botão do controle 2 (Backspace cancela)";
++                const std::string waiting = tr(m.pad == 0 ? "Aperte um botão ou tecla (Backspace cancela)" : "Aperte um botão do controle 2 (Backspace cancela)");
 +                drawRow(row, b[row].name, row == m.capture ? waiting
 +                                                           : m.pad == 0 ? std::string(gamepadButtonName(b[row].gamepad)) + "   ·   " + keys
 +                                                                        : std::string(gamepadButtonName(b[row].gamepad)));
@@ -8591,30 +8607,30 @@ index 45cb9d2..f34dba5 100644
 +        y += static_cast<int>(line * 0.3f);
 +        if (m.tab == TabRpg)
 +        {
-+            DrawText("1 ponto por nível e por chefe derrotado   ·   refazer: 1 por save, +1 na sala final", left, y, small, dim);
++            DrawText(tr("1 ponto por nível e por chefe derrotado   ·   refazer: 1 por save, +1 na sala final"), left, y, small, dim);
 +            y += static_cast<int>(small * 1.5f);
-+            DrawText(rpg.coop ? "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar   (o outro jogador: R3 no controle dele)"
-+                              : "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar", left, y, small, dim);
++            DrawText(tr(rpg.coop ? "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar   (o outro jogador: R3 no controle dele)"
++                                 : "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar"), left, y, small, dim);
 +            return;
 +        }
 +        if (m.tab == TabGfx)
 +        {
-+            DrawText("* vale ao reiniciar o jogo", left, y, small, dim);
++            DrawText(tr("* vale ao reiniciar o jogo"), left, y, small, dim);
 +            y += static_cast<int>(small * 1.5f);
-+            DrawText("Cima/Baixo: escolher   Esquerda/Direita ou X: mudar   O ou R3: fechar", left, y, small, dim);
++            DrawText(tr("Cima/Baixo: escolher   Esquerda/Direita ou X: mudar   O ou R3: fechar"), left, y, small, dim);
 +        }
 +        else
 +        {
-+            DrawText(m.pad == 0 ? "Jogador 1: controle   ·   teclado." : "Jogador 2: botões do controle 2.", left, y, small, dim);
++            DrawText(tr(m.pad == 0 ? "Jogador 1: controle   ·   teclado." : "Jogador 2: botões do controle 2."), left, y, small, dim);
 +            y += static_cast<int>(small * 1.5f);
-+            DrawText(m.pad == 0 ? "Jogador 2: abra a janela com o R3 do controle 2." : "Controle 2, cima: liga/desliga a defesa contínua.",
++            DrawText(tr(m.pad == 0 ? "Jogador 2: abra a janela com o R3 do controle 2." : "Controle 2, cima: liga/desliga a defesa contínua."),
 +                     left, y, small, dim);
 +            y += static_cast<int>(small * 1.5f);
-+            DrawText("Cima/Baixo: escolher   X: trocar o botão   O ou R3: fechar", left, y, small, dim);
++            DrawText(tr("Cima/Baixo: escolher   X: trocar o botão   O ou R3: fechar"), left, y, small, dim);
 +        }
 +        y += static_cast<int>(small * 1.5f);
 +        if (m.saveTried)
-+            DrawText(m.saved ? "Salvo no mksm.ini" : "Não salvo: abra o jogo pelo jogar.sh", left, y, small, m.saved ? dim : gold);
++            DrawText(tr(m.saved ? "Salvo no mksm.ini" : "Não salvo: abra o jogo pelo jogar.sh"), left, y, small, m.saved ? dim : gold);
 +    }
 +}
 +
@@ -8690,7 +8706,7 @@ index 45cb9d2..f34dba5 100644
 +        if (inPlay && !inGameMenu && g_p2BlockLatch.load(std::memory_order_relaxed))
 +        {
 +            const float size = std::max(10.0f, area.height / 36.0f);
-+            const char *note = "J2 defendendo (cima no controle 2 desliga)";
++            const char *note = tr("J2 defendendo (cima no controle 2 desliga)");
 +            const Color c{236, 224, 44, 255};
 +            hudText(note, area.x + area.width - hudText(note, 0, 0, size, c, false) - size, area.y + area.height * 0.93f, size, c);
 +        }
@@ -8703,7 +8719,7 @@ index 45cb9d2..f34dba5 100644
 +                if (int level = 0; mksm_rpg::slotIsRpg(0, k, level))
 +                {
 +                    char tag[32];
-+                    std::snprintf(tag, sizeof(tag), "RPG · Nível %d", level);
++                    std::snprintf(tag, sizeof(tag), tr("RPG · Nível %d"), level);
 +                    const float size = std::max(10.0f, font * 0.62f);
 +                    const Vector2 p = at(0.168f, 0.330f + 0.058f * k - 0.031f); // logo acima do nome do slot
 +                    hudText(tag, p.x, p.y - size / 2, size, gold);
@@ -8719,7 +8735,7 @@ index 45cb9d2..f34dba5 100644
 +                if (mksm_rpg::armed())
 +                    smallCaps("RPG", p.x, p.y - font * 0.35f, font * 1.5f, yellow);
 +                else
-+                    smallCaps(IsGamepadAvailable(0) ? "L3: Modo RPG" : "F2: Modo RPG", p.x, p.y - font * 0.1f, font * 0.95f, muted);
++                    smallCaps(tr(IsGamepadAvailable(0) ? "L3: Modo RPG" : "F2: Modo RPG"), p.x, p.y - font * 0.1f, font * 0.95f, muted);
 +            }
 +            // Embaixo do quadro do jogo: o lutador de cada jogador (L2/R2 no controle dele; o 2 só com dois controles).
 +            const bool second = IsGamepadAvailable(1) || mksm_rpg::fighterPick(1) >= 0;
@@ -8728,17 +8744,17 @@ index 45cb9d2..f34dba5 100644
 +                                  title + font * 1.0f + rowH * (second ? 2.0f : 1.0f)};
 +            drawGamePanel(panel);
 +            const float cx = panel.x + panel.width / 2;
-+            smallCapsCentered(second ? "Lutadores" : "Lutador", cx, panel.y + font * 0.45f, title, yellow);
++            smallCapsCentered(tr(second ? "Lutadores" : "Lutador"), cx, panel.y + font * 0.45f, title, yellow);
 +            for (int j = 0; j < (second ? 2 : 1); ++j)
 +            {
 +                const int id = mksm_rpg::fighterPick(j);
 +                const Fighter *f = findFighter(id);
 +                const float y = panel.y + font * 0.65f + title + rowH * j, size = font * 1.3f;
-+                smallCapsCentered(f ? f->name : "Da seleção", cx, y, size, f ? cream : muted);
++                smallCapsCentered(tr(f ? f->name : "Da seleção"), cx, y, size, f ? cream : muted);
 +                if (f && f->tag)
-+                    smallCapsCentered(f->tag, cx, y + size * 0.98f, font * 0.8f, Color{214, 140, 84, 255});
++                    smallCapsCentered(tr(f->tag), cx, y + size * 0.98f, font * 0.8f, Color{214, 140, 84, 255});
 +                if (second)
-+                    smallCaps(j == 0 ? "J1" : "J2", panel.x + font * 0.7f, y + size * 0.12f, font * 0.92f, muted);
++                    smallCaps(tr(j == 0 ? "J1" : "J2"), panel.x + font * 0.7f, y + size * 0.12f, font * 0.92f, muted);
 +                // setas com o botão, dos dois lados do nome
 +                const bool pad = IsGamepadAvailable(j);
 +                const float ay = y + size * 0.5f, ax = panel.width * 0.345f, tri = font * 0.48f, hint = font * 0.92f;
@@ -8759,8 +8775,11 @@ index 45cb9d2..f34dba5 100644
 +            if (const int ups = mksm_rpg::takeLevelUps(j, newLevel); ups > 0 && (j == 0 || p1.coop))
 +            {
 +                const int pts = ups * p1.pointsPerLevel;
-+                std::snprintf(banner, sizeof(banner), "%sNível %d!", p1.coop ? (j == 0 ? "Jogador 1 · " : "Jogador 2 · ") : "", newLevel);
-+                std::snprintf(bannerSub, sizeof(bannerSub), "+%d ponto%s · Select e R3 para distribuir", pts, pts == 1 ? "" : "s");
++                if (p1.coop)
++                    std::snprintf(banner, sizeof(banner), tr("Jogador %d · Nível %d!"), j + 1, newLevel);
++                else
++                    std::snprintf(banner, sizeof(banner), tr("Nível %d!"), newLevel);
++                std::snprintf(bannerSub, sizeof(bannerSub), tr(pts == 1 ? "+%d ponto · Select e R3 para distribuir" : "+%d pontos · Select e R3 para distribuir"), pts);
 +                bannerUntil = GetTime() + 3.0;
 +            }
 +            static uint32_t seen[2] = {0, 0}; // habilidade usada: o nome dela em destaque
@@ -8770,7 +8789,10 @@ index 45cb9d2..f34dba5 100644
 +                if (sj.lastActivated >= 0 && (j == 0 || p1.coop))
 +                {
 +                    std::snprintf(banner, sizeof(banner), "%s!", mksm_rpg::abilityName(sj.lastActivated));
-+                    std::snprintf(bannerSub, sizeof(bannerSub), "%sHabilidade ativa", p1.coop ? (j == 0 ? "Jogador 1 · " : "Jogador 2 · ") : "");
++                    if (p1.coop)
++                        std::snprintf(bannerSub, sizeof(bannerSub), tr("Jogador %d · Habilidade ativa"), j + 1);
++                    else
++                        std::snprintf(bannerSub, sizeof(bannerSub), "%s", tr("Habilidade ativa"));
 +                    bannerUntil = GetTime() + 1.8;
 +                }
 +            }
@@ -8792,11 +8814,11 @@ index 45cb9d2..f34dba5 100644
 +        {
 +            const mksm_rpg::Snapshot rpg = j == 0 ? p1 : mksm_rpg::snapshot(1);
 +            char level[24], nums[40], plus[12] = "";
-+            std::snprintf(level, sizeof(level), "Nível %d", rpg.level);
++            std::snprintf(level, sizeof(level), tr("Nível %d"), rpg.level);
 +            if (rpg.xpStep > 0)
 +                std::snprintf(nums, sizeof(nums), "%lld/%lld", static_cast<long long>(rpg.xpInLevel), static_cast<long long>(rpg.xpStep));
 +            else
-+                std::snprintf(nums, sizeof(nums), "Máx");
++                std::snprintf(nums, sizeof(nums), "%s", tr("Máx"));
 +            if (rpg.freePoints > 0)
 +                std::snprintf(plus, sizeof(plus), "+%d", rpg.freePoints);
 +            const float size = font * 0.92f, small = size * 0.8f, gap = font * 0.35f, barW = area.width * 0.075f, barH = size * 0.34f;
@@ -8861,7 +8883,7 @@ index 45cb9d2..f34dba5 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1796,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +1817,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -8886,7 +8908,7 @@ index 45cb9d2..f34dba5 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1812,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +1833,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -8914,7 +8936,7 @@ index 45cb9d2..f34dba5 100644
          return;
      }
  
-@@ -450,13 +1853,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +1874,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -8951,7 +8973,7 @@ index 45cb9d2..f34dba5 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +1891,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +1912,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -8987,7 +9009,7 @@ index 45cb9d2..f34dba5 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +1930,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +1951,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -8996,7 +9018,7 @@ index 45cb9d2..f34dba5 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +1952,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +1973,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -9007,7 +9029,7 @@ index 45cb9d2..f34dba5 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +1978,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +1999,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -9017,7 +9039,7 @@ index 45cb9d2..f34dba5 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +2118,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +2139,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -9113,7 +9135,7 @@ index 45cb9d2..f34dba5 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2203,75 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2224,75 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -9155,12 +9177,12 @@ index 45cb9d2..f34dba5 100644
 +                pgoWriteAll();
 +#else
 +                __gcov_dump();
-+#endif
+ #endif
+-        SetTargetFPS(60);
 +                std::fprintf(stderr, "[pgo] perfil gravado aos %d s\n", at);
 +                std::_Exit(0);
 +            }).detach();
- #endif
--        SetTargetFPS(60);
++#endif
 +        // Test harness: PS2X_DUMP_RAM_AT="70,74" writes ram_<s>.bin (32 MB) and vu1_<s>.bin at those seconds.
 +        if (const char *dumpAt = std::getenv("PS2X_DUMP_RAM_AT"))
 +        {
@@ -9191,7 +9213,7 @@ index 45cb9d2..f34dba5 100644
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2507,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2528,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -9202,7 +9224,7 @@ index 45cb9d2..f34dba5 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3749,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +3770,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -9214,7 +9236,7 @@ index 45cb9d2..f34dba5 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +3900,16 @@ void PS2Runtime::run()
+@@ -2360,13 +3921,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9231,7 +9253,7 @@ index 45cb9d2..f34dba5 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +3931,63 @@ void PS2Runtime::run()
+@@ -2388,9 +3952,63 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -9296,7 +9318,7 @@ index 45cb9d2..f34dba5 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +3998,256 @@ void PS2Runtime::run()
+@@ -2401,25 +4019,256 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9567,7 +9589,7 @@ index 45cb9d2..f34dba5 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4258,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4279,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -9776,7 +9798,7 @@ index 45cb9d2..f34dba5 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4476,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4497,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

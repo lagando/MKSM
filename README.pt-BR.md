@@ -45,6 +45,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 - **Todos os lutadores do Versus liberados**, e Sub-Zero e Scorpion já na seleção da história.
 - **Ko-op com dois controles:** cada jogador remapeia os próprios botões (R3 no próprio controle), e o direcional para cima do controle 2 liga a defesa contínua.
 - **Gráfico de PC:** resolução interna até 4x, tela 16:9, FXAA, tela cheia e um menu com predefinições para PC fraco.
+- **Português ou inglês:** o menu R3, a árvore e o HUD do RPG trocam de idioma na primeira linha do menu Gráfico (o padrão segue o sistema). Para outro idioma, copie o `idioma_modelo.txt` (gravado ao lado do `mksm.ini`) para `idioma_<código>.txt` e traduza; os textos do próprio jogo continuam em inglês.
 - **Janela própria:** título "Mortal Kombat Shaolin Monks RPG" e o dragão do ícone do save do jogo.
 - **Linux e Windows**, com pastas portáteis para levar a outro computador.
 

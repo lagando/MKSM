@@ -12,6 +12,10 @@
 - **Enemies grow stronger** with each boss defeated and each coin. Bosses have extra health.
 - **Regeneration no longer paints the missing health yellow** on the health bar.
 
+## Language
+
+- **English or Portuguese:** the first line of the Graphics menu (R3 or F1) switches the R3 menu, the RPG tree, the RPG HUD and the difficulty-screen panel between English and Portuguese. The default follows your system language. Other languages can be added with a text file: copy `idioma_modelo.txt` (next to `mksm.ini`) to `idioma_<code>.txt` and translate it. The game's own text stays in English.
+
 ## Fighters
 
 - **Move list (Start menu) for every fighter:** fighters who are not monks now see their own list:

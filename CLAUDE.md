@@ -32,6 +32,7 @@
   - Nunca rode `git checkout`/`git restore` em arquivos do `PS2Recomp`: o trabalho só existe na árvore e no patch.
 - **Headers incluídos por `ps2xRuntime/include/ps2_runtime.h`** forçam recompilar o código gerado (13 mil arquivos, demora). Prefira `.cpp` e headers que só o runtime usa.
 - **Diagnósticos temporários** (logs, contadores) saem antes do commit.
+- **Texto novo nas telas do runtime** (menu R3, árvore, HUD): em português, passando por `tr()`, com a linha inglesa no `mksm_idioma_en.inc` (`ARQUITETURA.md`, "Idioma das telas").
 - **Shell:** o padrão é zsh/fish e não divide variáveis em palavras. Use `bash -c '...'` para laços com listas.
 
 ## Comandos

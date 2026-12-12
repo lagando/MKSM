@@ -1626,7 +1626,8 @@ lutador 89 67 90 75 84 65 59 71 73 7 24 34 12 13 6 furia
         const char *const kRegiaoNome[] = {"Sangue", "Pedra", "Espírito", "Fúria", "Centro"};
         struct No
         {
-            std::string id, nome, texto; // texto: a descrição, ou os efeitos por extenso
+            std::string id, nome, texto; // texto: a descrição do arquivo (vazia: os efeitos por extenso, textoEf)
+            std::vector<std::pair<const char *, double>> textoEf; // formato de kChavesEf e valor; traduzido ao mostrar
             float x = 0, y = 0;
             TipoNo tipo = NoPequeno;
             int8_t regiao = RegCentro;
@@ -1706,7 +1707,6 @@ lutador 89 67 90 75 84 65 59 71 73 7 24 34 12 13 6 furia
                     const int reg = regiaoDe(t[5]);
                     if (reg < 0) return falha("região desconhecida: " + t[5]);
                     n.regiao = static_cast<int8_t>(reg);
-                    std::string textos;
                     if (t[6] != "-")
                     {
                         std::istringstream es(t[6]);
@@ -1728,17 +1728,13 @@ lutador 89 67 90 75 84 65 59 71 73 7 24 34 12 13 6 furia
                             if (*end || !std::isfinite(v) || v < -100.0 || v > 1000.0) return falha("valor inválido: " + kv);
                             n.ef.push_back({c->ef, c->flag ? 1.0 : c->mult ? 1.0 + v / 100.0 : v / 100.0});
                             if (c->texto)
-                            {
-                                char buf[96];
-                                std::snprintf(buf, sizeof buf, c->texto, v);
-                                textos += (textos.empty() ? "" : "; ") + std::string(buf);
-                            }
+                                n.textoEf.push_back({c->texto, v});
                         }
                     }
                     const size_t bar2 = resto.find('|');
                     const auto apara = [](std::string s) { s.erase(0, s.find_first_not_of(" \t")); s.erase(s.find_last_not_of(" \t\r") + 1); return s; };
                     n.nome = apara(resto.substr(0, bar2));
-                    n.texto = bar2 != std::string::npos ? apara(resto.substr(bar2 + 1)) : textos;
+                    n.texto = bar2 != std::string::npos ? apara(resto.substr(bar2 + 1)) : std::string();
                     if (n.nome.empty()) return falha("nó sem nome");
                     if (!idx.emplace(n.id, static_cast<int>(a.nos.size())).second) return falha("id repetido: " + n.id);
                     a.nos.push_back(std::move(n));

@@ -7,6 +7,7 @@
 //   Dificuldade: func_1DAF90(1 Normal, 2 Hard) grava save+0xD4; jogo novo chama de 0x130908 (ra 0x130910), carregar de 0x1304E8.
 // Com o modo desligado, cada troca chama a original sem tocar em nada (regra 1 do plano).
 #include "mksm_rpg.h"
+#include "mksm_idioma.h"
 #include "ps2x/iop/savestate_io.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -2541,7 +2542,16 @@ namespace mksm_rpg
             const No &no = a.nos[n];
             TreeNode &t = out[n];
             t.x = no.x, t.y = no.y, t.type = no.tipo, t.region = no.regiao;
-            t.name = no.nome, t.text = no.texto, t.links = no.viz;
+            t.name = mksm_idioma::tr(no.nome), t.links = no.viz;
+            if (!no.texto.empty())
+                t.text = mksm_idioma::tr(no.texto);
+            else
+                for (const auto &[formato, valor] : no.textoEf) // sem descrição: os efeitos por extenso, no idioma
+                {
+                    char buf[160];
+                    std::snprintf(buf, sizeof buf, mksm_idioma::tr(formato), valor);
+                    t.text += (t.text.empty() ? "" : "; ") + std::string(buf);
+                }
             t.taken = pegoOuEntrada(p, region, static_cast<int>(n));
             t.ability = no.ativa;
             t.available = livre && alcancavel(p, region, static_cast<int>(n));
@@ -2581,7 +2591,7 @@ namespace mksm_rpg
         if (g_state.active && slot >= 0 && slot < 2 && p.atalho[slot] >= 0)
             p.pedido = p.atalho[slot];
     }
-    const char *abilityName(int ability) { return ability >= 0 && ability < kHabCount ? kHabilidades[ability].nome : ""; }
+    const char *abilityName(int ability) { return ability >= 0 && ability < kHabCount ? mksm_idioma::tr(kHabilidades[ability].nome) : ""; }
     std::vector<int> unlockedAbilities(int player)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -2613,16 +2623,16 @@ namespace mksm_rpg
         std::vector<std::string> out;
         char buf[96];
         const auto pct = [](double f) { return static_cast<int>(std::lround(f * 100.0)); };
-        if (const int d = pct(danoMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, "Dano causado %+d%%", d), out.push_back(buf);
-        if (const int d = pct(recebidoMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, "Dano recebido %+d%%", d), out.push_back(buf);
-        if (const int d = pct(vidaMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, "Vida máxima %+d%%", d), out.push_back(buf);
-        if (const double r = rouboFrac(e); r > 0) std::snprintf(buf, sizeof buf, "Roubo de vida %.1f%% do dano", r * 100.0), out.push_back(buf);
-        if (const double r = regenPorSegundo(e); r > 0) std::snprintf(buf, sizeof buf, "Regeneração %.1f%% da vida por segundo", r * 100.0), out.push_back(buf);
-        if (const int d = pct(xpMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, "XP para o nível %+d%%", d), out.push_back(buf);
+        if (const int d = pct(danoMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, mksm_idioma::tr("Dano causado %+d%%"), d), out.push_back(buf);
+        if (const int d = pct(recebidoMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, mksm_idioma::tr("Dano recebido %+d%%"), d), out.push_back(buf);
+        if (const int d = pct(vidaMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, mksm_idioma::tr("Vida máxima %+d%%"), d), out.push_back(buf);
+        if (const double r = rouboFrac(e); r > 0) std::snprintf(buf, sizeof buf, mksm_idioma::tr("Roubo de vida %.1f%% do dano"), r * 100.0), out.push_back(buf);
+        if (const double r = regenPorSegundo(e); r > 0) std::snprintf(buf, sizeof buf, mksm_idioma::tr("Regeneração %.1f%% da vida por segundo"), r * 100.0), out.push_back(buf);
+        if (const int d = pct(xpMult(e) - 1.0); d) std::snprintf(buf, sizeof buf, mksm_idioma::tr("XP para o nível %+d%%"), d), out.push_back(buf);
         const Arvore &a = arvore();
         for (size_t n = 0; n < a.nos.size(); ++n) // notáveis e chaves pegos, pelo nome
             if (pego(p, static_cast<int>(n)) && a.nos[n].tipo != NoPequeno)
-                out.push_back(a.nos[n].nome);
+                out.push_back(mksm_idioma::tr(a.nos[n].nome));
         return out;
     }
 

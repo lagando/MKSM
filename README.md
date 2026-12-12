@@ -45,6 +45,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 - **Every Versus fighter unlocked**, and Sub-Zero and Scorpion already in the story select.
 - **Ko-op with two controllers:** each player remaps their own buttons (R3 on their own controller), and up on controller 2's D-pad toggles a held block.
 - **PC graphics:** internal resolution up to 4x, 16:9, FXAA, fullscreen and a menu with presets for weak PCs.
+- **English or Portuguese:** the R3 menu, the RPG tree and the RPG HUD switch language on the first line of the Graphics menu (the default follows your system). For another language, copy `idioma_modelo.txt` (written next to `mksm.ini`) to `idioma_<code>.txt` and translate it; the game's own text stays in English.
 - **Its own window:** titled "Mortal Kombat Shaolin Monks RPG", with the dragon from the game's save icon.
 - **Linux and Windows**, with portable folders to take to another computer.
 
