@@ -45,3 +45,4 @@ mksm_arvore.inc             ps2xRuntime/src/lib
 mksm_idioma.h                ps2xRuntime/src/lib
 mksm_idioma.cpp              ps2xRuntime/src/lib
 mksm_idioma_en.inc           ps2xRuntime/src/lib
+mksm_idioma_pt.inc           ps2xRuntime/src/lib

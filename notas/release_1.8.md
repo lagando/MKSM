@@ -14,7 +14,8 @@
 
 ## Language
 
-- **English or Portuguese:** the first line of the Graphics menu (R3 or F1) switches the R3 menu, the RPG tree, the RPG HUD and the difficulty-screen panel between English and Portuguese. The default follows your system language. Other languages can be added with a text file: copy `idioma_modelo.txt` (next to `mksm.ini`) to `idioma_<code>.txt` and translate it. The game's own text stays in English.
+- **English or Portuguese:** the first line of the Graphics menu (R3 or F1) switches the game's menus, messages and items, and the RPG screens (menu, tree, HUD), between English and Portuguese, right away. English is the default. Cutscene dialogue and long texts stay in English, and Portuguese shows ã/õ without the tilde (the game font lacks them).
+- **Translations are text files:** the `idiomas/` folder next to `mksm.ini` has one file per language. To add one, copy `en_modelo.txt` to `<code>.txt` and translate it; game texts go in the same file by number (listed in `jogo_original.txt`). It shows up in the menu with no rebuild.
 
 ## Fighters
 

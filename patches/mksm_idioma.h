@@ -1,17 +1,22 @@
 #pragma once
+#include <cstdint>
 #include <string>
 
-// Idioma das telas do runtime (janela R3, árvore e HUD do RPG, painel da dificuldade). O texto do código é o português;
-// as traduções são tabelas "<português> = <tradução>": a inglesa vem embutida e outras podem ficar em
-// idioma_<código>.txt ao lado do mksm.ini (modelo em idioma_modelo.txt). Escolha: MKSM_IDIOMA no mksm.ini, senão o
-// idioma do sistema. Só o runtime: os textos do próprio jogo estão nos dados do jogo.
+// Idioma das telas do runtime e dos textos do próprio jogo. Na pasta idiomas/ ao lado do mksm.ini, um arquivo por
+// língua (<código>.txt) com linhas "<português> = <tradução>" (telas do runtime: menu R3, árvore e HUD do RPG) e
+// "0x<número> = <texto>" (tabela de textos do jogo: falas, avisos, menus de texto). Embutidos: as telas em inglês e
+// os textos do jogo em português; os arquivos completam ou corrigem. Escolha: menu Gráfico ou MKSM_IDIOMA; sem ela,
+// inglês. ARQUITETURA.md, "Idioma".
 namespace mksm_idioma
 {
     const char *tr(const char *pt); // a tradução no idioma atual, ou o próprio texto
     const char *tr(const std::string &pt);
     int atual();
     int quantos();
-    const char *nome(int idioma);   // "Português", "English"...
-    const char *codigo(int idioma); // "pt", "en"... (o valor de MKSM_IDIOMA)
+    const char *nome(int idioma);   // "English", "Português"...
+    const char *codigo(int idioma); // "en", "pt"... (o valor de MKSM_IDIOMA)
     void escolhe(int idioma);
+    // Textos do jogo (tabela [0x5E3768]) no idioma atual: as entradas traduzidas apontam para cópias em
+    // 0x3F00000–0x4000000; o original fica e volta ao trocar. A cada quadro, na thread da janela.
+    void aplicaJogo(uint8_t *rdram);
 }

@@ -1,11 +1,13 @@
 // Tabela inglesa das telas do runtime (mksm_idioma.cpp). Incluída no namespace anônimo; também é gravada como
-// idioma_modelo.txt ao lado do mksm.ini, para servir de modelo a outros idiomas.
+// idiomas/en_modelo.txt ao lado do mksm.ini, para servir de modelo a outros idiomas.
 const char *const kIngles = R"IDI(# ShaolinMonks RPG: interface text (R3 window, RPG tree and HUD) / textos das telas do runtime.
-# New language: copy this file to idioma_<code>.txt next to mksm.ini (e.g. idioma_es.txt), change @nome and translate
-# the right side of each line. Keep the markers (%d, %s, %+d%%, %lld...) in the same order, or the line is ignored.
-# Missing lines stay in Portuguese. The font has Latin letters only (accents included). Choose it in the R3 window
-# (Graphics > Idioma / Language) or with MKSM_IDIOMA=<code> in mksm.ini.
-# Novo idioma: copie para idioma_<código>.txt ao lado do mksm.ini, mude o @nome e traduza o lado direito de cada linha.
+# New language: copy this file to idiomas/<code>.txt (e.g. idiomas/es.txt), change @nome and translate the right side
+# of each line. Keep the markers (%d, %s, %+d%%, %lld...) in the same order, or the line is ignored. The game's own
+# texts go in the same file as "0x<number> = <text>" lines (numbers and English texts: idiomas/jogo_original.txt).
+# Missing lines stay in Portuguese (runtime) or English (game). Latin letters only. Choose the language in the R3
+# window (Graphics > Idioma / Language) or with MKSM_IDIOMA=<code> in mksm.ini.
+# Novo idioma: copie para idiomas/<código>.txt, mude o @nome e traduza o lado direito; os textos do jogo entram no
+# mesmo arquivo como "0x<número> = <texto>" (números e textos originais em idiomas/jogo_original.txt).
 @nome = English
 
 # Janela R3: abas, rodapés e avisos

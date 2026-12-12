@@ -113,8 +113,9 @@ CONTROLES
 CONFIGURAÇÃO
   mksm.ini tem todas as opções comentadas (volume, tela 16:9, resolução interna, pular os filmes...).
   O menu Gráfico (F1, ou R3 nos menus) grava as escolhas ali.
-  Idioma / Language: primeira linha do menu Gráfico (português ou inglês). Outro idioma: copie o
-  idioma_modelo.txt para idioma_<código>.txt (ex.: idioma_es.txt) e traduza o lado direito das linhas.
+  Idioma / Language: primeira linha do menu Gráfico (inglês ou português; troca os menus e avisos do jogo e as
+  telas do RPG). Outro idioma: na pasta idiomas/, copie o en_modelo.txt para <código>.txt (ex.: es.txt) e
+  traduza o lado direito das linhas; os textos do jogo entram no mesmo arquivo (números em jogo_original.txt).
   PC com placa de vídeo fraca: no menu Gráfico, ponha a Predefinição em "Mínimo".
 
 MODO RPG (opcional, só em jogo novo)

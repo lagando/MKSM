@@ -7373,7 +7373,7 @@ index 8590f14..9b3156f 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..627cd5a 100644
+index 45cb9d2..6ef0db1 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -9318,7 +9318,7 @@ index 45cb9d2..627cd5a 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4019,256 @@ void PS2Runtime::run()
+@@ -2401,25 +4019,257 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9563,6 +9563,7 @@ index 45cb9d2..627cd5a 100644
 +                    done = 1u, std::memcpy(m_memory.getRDRAM() + flag, &done, 4u);
 +            }
 +        }
++        mksm_idioma::aplicaJogo(m_memory.getRDRAM()); // textos do jogo no idioma escolhido (idiomas/)
 +        // Widescreen (PCSX2's 16:9 patch, data half): MKSM's horizontal aspect factor at 0x4F4B38
 +        // (1.0 in the ELF) set to 0.75; the window then shows the picture at 16:9.
 +        {
@@ -9589,7 +9590,7 @@ index 45cb9d2..627cd5a 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4279,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4280,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -9798,7 +9799,7 @@ index 45cb9d2..627cd5a 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4497,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4498,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

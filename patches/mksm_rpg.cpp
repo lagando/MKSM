@@ -1229,7 +1229,7 @@ namespace mksm_rpg
                         break;
                     }
                     setExtraFighter(rdram, 1 + k, d);
-                    if (!loadHidden(rdram, ctx, runtime, args, 4u + k, d, kDonorArea + k, 0x3000000u + k * 0x800000u, 0x800000u))
+                    if (!loadHidden(rdram, ctx, runtime, args, 4u + k, d, kDonorArea + k, 0x3000000u + k * 0x800000u, k ? 0x700000u : 0x800000u)) // 0x3F00000+: textos traduzidos (mksm_idioma.cpp)
                         setExtraFighter(rdram, 1 + k, -1);
                 }
             }

@@ -8,26 +8,23 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <unordered_map>
 #include <vector>
-#if defined(_WIN32)
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
 
 namespace mksm_idioma
 {
     namespace
     {
-#include "mksm_idioma_en.inc" // kIngles: a tabela inglesa, também gravada como idioma_modelo.txt
+#include "mksm_idioma_en.inc" // kIngles: as telas do runtime em inglês
+#include "mksm_idioma_pt.inc" // kPortuguesJogo: os textos do jogo em português
 
         struct Idioma
         {
             std::string codigo, nome;
-            std::unordered_map<std::string, std::string> t;
+            std::unordered_map<std::string, std::string> t; // telas do runtime: português -> tradução (UTF-8)
+            std::map<uint32_t, std::string> jogo;            // textos do jogo: número -> texto (Latin-1, a fonte do jogo)
         };
 
         // Marcadores do printf na ordem (%d, %+d, %.1f, %s, %lld; %% e "25% de" não contam): a tradução tem de ter os
@@ -63,7 +60,66 @@ namespace mksm_idioma
             return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
         }
 
-        // Uma linha por texto: "<português> = <tradução>"; "@nome = <nome do idioma>"; # no começo comenta.
+        // Texto do arquivo (UTF-8, "\n" escrito quebra a linha) -> bytes da fonte do jogo (Latin-1). A fonte tem os
+        // acentos (á é í ó ú â ê ô à ç ü ñ…) menos ã e õ: viram a e o. O que não existe em Latin-1 vira "?".
+        std::string paraJogo(const std::string &v)
+        {
+            std::string out;
+            for (size_t i = 0; i < v.size();)
+            {
+                const unsigned char c = static_cast<unsigned char>(v[i]);
+                if (c == '\\' && i + 1 < v.size() && v[i + 1] == 'n')
+                {
+                    out += '\n', i += 2;
+                    continue;
+                }
+                uint32_t cp = c;
+                size_t n = 1;
+                if (c >= 0xF0)
+                    cp = c & 7u, n = 4;
+                else if (c >= 0xE0)
+                    cp = c & 15u, n = 3;
+                else if (c >= 0xC0)
+                    cp = c & 31u, n = 2;
+                else if (c >= 0x80)
+                    cp = '?';
+                for (size_t k = 1; k < n && i + k < v.size(); ++k)
+                    cp = cp << 6 | (static_cast<unsigned char>(v[i + k]) & 0x3Fu);
+                i += n;
+                cp = cp == 0xE3 ? 'a' : cp == 0xF5 ? 'o' : cp == 0xC3 ? 'A' : cp == 0xD5 ? 'O' : cp;
+                out += cp >= 0x20 && cp < 0x100 && cp != 0x7F ? static_cast<char>(cp) : '?';
+            }
+            return out;
+        }
+
+        // O contrário, para a lista dos textos originais: Latin-1 -> UTF-8, quebra de linha -> "\n".
+        std::string doJogo(const std::string &s)
+        {
+            std::string out;
+            for (const char ch : s)
+            {
+                const unsigned char c = static_cast<unsigned char>(ch);
+                if (c == '\n')
+                    out += "\\n";
+                else if (c < 0x80)
+                    out += ch;
+                else
+                    out += static_cast<char>(0xC0 | c >> 6), out += static_cast<char>(0x80 | (c & 0x3F));
+            }
+            return out;
+        }
+
+        bool numeroJogo(const std::string &k, uint32_t &id)
+        {
+            if (k.size() < 3 || k.size() > 6 || k[0] != '0' || (k[1] != 'x' && k[1] != 'X') ||
+                k.find_first_not_of("0123456789abcdefABCDEF", 2) != std::string::npos)
+                return false;
+            id = static_cast<uint32_t>(std::strtoul(k.c_str() + 2, nullptr, 16));
+            return true;
+        }
+
+        // Uma linha por texto: "<português> = <tradução>", "0x<número> = <texto do jogo>", "@nome = <nome do idioma>";
+        // # no começo comenta.
         int carrega(const std::string &texto, Idioma &id, const std::string &origem)
         {
             std::istringstream in(texto);
@@ -77,9 +133,12 @@ namespace mksm_idioma
                 const size_t eq = a.find(" = ");
                 const std::string k = eq == std::string::npos ? std::string() : apara(a.substr(0, eq)),
                                   v = eq == std::string::npos ? std::string() : apara(a.substr(eq + 3));
+                uint32_t num = 0;
                 if (k == "@nome" && !v.empty())
                     id.nome = v;
-                else if (k.empty() || v.empty() || marcadores(k) != marcadores(v))
+                else if (numeroJogo(k, num) && !v.empty() && v.size() <= 1000)
+                    id.jogo[num] = paraJogo(v); // os marcadores são conferidos com o original, na RAM (aplicaJogo)
+                else if (k.empty() || v.empty() || numeroJogo(k, num) || marcadores(k) != marcadores(v))
                 {
                     ++ruins;
                     if (origem != "autoteste")
@@ -95,8 +154,15 @@ namespace mksm_idioma
         {
             Idioma x;
             return marcadores("Nível %d · %+.1f%% e %s, 25% de vida") == "%d %+.1f %s " && marcadores("50% mais") == "" &&
-                   carrega("# c\n@nome = X\nA %d = B %d\nC %d = D %s\nE = \n", x, "autoteste") == 2 && x.nome == "X" &&
-                   x.t.size() == 1 && x.t["A %d"] == "B %d";
+                   carrega("# c\n@nome = X\nA %d = B %d\nC %d = D %s\nE = \n0x1f = Ação: não\\nsim\n", x, "autoteste") == 2 &&
+                   x.nome == "X" && x.t.size() == 1 && x.t["A %d"] == "B %d" && x.jogo[0x1f] == "A\xE7" "ao: nao\nsim" &&
+                   doJogo("A\xE7\n") == "A\xC3\xA7\\n";
+        }
+
+        std::filesystem::path pasta() // idiomas/ ao lado do mksm.ini; vazia sem MKSM_INI
+        {
+            const char *ini = std::getenv("MKSM_INI");
+            return ini && *ini ? std::filesystem::path(ini).parent_path() / "idiomas" : std::filesystem::path();
         }
 
         std::vector<Idioma> &lista()
@@ -105,74 +171,95 @@ namespace mksm_idioma
                 if (!autoteste())
                     std::fprintf(stderr, "[idioma] autoteste falhou\n");
                 std::vector<Idioma> v(2);
-                v[0].codigo = "pt", v[0].nome = "Português";
-                v[1].codigo = "en", v[1].nome = "English";
-                carrega(kIngles, v[1], "inglês embutido");
+                v[0].codigo = "en", v[0].nome = "English";
+                v[1].codigo = "pt", v[1].nome = "Português";
+                carrega(kIngles, v[0], "inglês embutido");
+                carrega(kPortuguesJogo, v[1], "português embutido");
                 namespace fs = std::filesystem;
-                const char *ini = std::getenv("MKSM_INI");
-                if (!ini || !*ini)
-                    return v;
-                const fs::path dir = fs::path(ini).parent_path();
-                std::ofstream(dir / "idioma_modelo.txt", std::ios::trunc) << kIngles;
-                std::vector<fs::path> arquivos;
+                const fs::path dir = pasta();
                 std::error_code ec;
-                for (const fs::directory_entry &e : fs::directory_iterator(dir.empty() ? fs::path(".") : dir, ec))
+                if (dir.empty() || (fs::create_directories(dir, ec), ec))
+                    return v;
+                std::ofstream(dir / "en_modelo.txt", std::ios::trunc) << kIngles; // modelos para quem for traduzir
+                std::ofstream(dir / "pt_modelo.txt", std::ios::trunc) << kPortuguesJogo;
+                std::vector<fs::path> arquivos;
+                for (const fs::directory_entry &e : fs::directory_iterator(dir, ec))
                 {
                     const std::string n = e.path().filename().string();
-                    if (n.size() > 12 && n.rfind("idioma_", 0) == 0 && n.substr(n.size() - 4) == ".txt" && n != "idioma_modelo.txt")
+                    if (n.size() > 4 && n.substr(n.size() - 4) == ".txt" && n.find("modelo") == std::string::npos &&
+                        n.find("original") == std::string::npos && n.find("LEIA") == std::string::npos)
                         arquivos.push_back(e.path());
                 }
                 std::sort(arquivos.begin(), arquivos.end());
                 for (const fs::path &p : arquivos)
                 {
-                    const std::string n = p.filename().string(), cod = n.substr(7, n.size() - 11);
+                    const std::string n = p.filename().string(), cod = n.substr(0, n.size() - 4);
                     std::ifstream in(p, std::ios::binary);
                     std::string texto(1 << 20, '\0'); // até 1 MB
                     in.read(texto.data(), static_cast<std::streamsize>(texto.size()));
                     texto.resize(static_cast<size_t>(in.gcount()));
                     auto it = std::find_if(v.begin(), v.end(), [&](const Idioma &i) { return i.codigo == cod; });
                     if (it == v.end()) // idioma novo; o arquivo de um que já existe completa ou corrige a tabela dele
-                        v.push_back(Idioma{cod, cod, {}}), it = v.end() - 1;
-                    carrega(texto, *it, n);
+                        v.push_back(Idioma{cod, cod, {}, {}}), it = v.end() - 1;
+                    carrega(texto, *it, "idiomas/" + n);
                 }
                 return v;
             }();
             return l;
         }
 
-        // MKSM_IDIOMA (do mksm.ini), senão o do sistema ("pt_BR.UTF-8", "pt-BR"); sem tabela para ele, inglês.
-        int inicial()
+        int inicial() // MKSM_IDIOMA (do mksm.ini); sem ele, inglês
         {
-            std::string pedido;
-            if (const char *e = std::getenv("MKSM_IDIOMA"); e && *e)
-                pedido = e;
-            else
-            {
-#if defined(_WIN32)
-                wchar_t w[LOCALE_NAME_MAX_LENGTH] = {};
-                if (GetUserDefaultLocaleName(w, LOCALE_NAME_MAX_LENGTH) > 0)
-                    for (const wchar_t *c = w; *c && *c < 128; ++c)
-                        pedido += static_cast<char>(*c);
-#else
-                for (const char *var : {"LC_ALL", "LC_MESSAGES", "LANG"})
-                    if (const char *e = std::getenv(var); e && *e)
-                    {
-                        pedido = e;
-                        break;
-                    }
-#endif
-            }
+            const char *pedido = std::getenv("MKSM_IDIOMA");
             const std::vector<Idioma> &l = lista();
-            for (int i = 0; i < static_cast<int>(l.size()); ++i)
-                if (pedido == l[i].codigo)
+            for (int i = 0; pedido && i < static_cast<int>(l.size()); ++i)
+                if (l[i].codigo == pedido)
                     return i;
-            for (int i = 0; i < static_cast<int>(l.size()); ++i) // "pt_BR" -> "pt"
-                if (pedido.size() > l[i].codigo.size() && pedido.rfind(l[i].codigo, 0) == 0 && !std::isalpha(static_cast<unsigned char>(pedido[l[i].codigo.size()])))
-                    return i;
-            return 1;
+            return 0;
         }
 
         std::atomic<int> g_atual{-1};
+
+        // Tabela de textos do jogo: [0x5E3768] = um ponteiro por texto; [0x5E376C] = o CRC de cada um, logo depois
+        // (o fim da tabela). Os textos ficam em espaços de 128 ou 256 bytes; os traduzidos vão para uma área própria.
+        constexpr uint32_t kTabela = 0x5E3768u, kBase = 0x3F00000u, kFim = 0x4000000u;
+        uint32_t rd32(const uint8_t *rd, uint32_t a)
+        {
+            uint32_t v;
+            std::memcpy(&v, rd + a, 4);
+            return v;
+        }
+        void wr32(uint8_t *rd, uint32_t a, uint32_t v) { std::memcpy(rd + a, &v, 4); }
+        std::string leTexto(const uint8_t *rd, uint32_t a)
+        {
+            const char *s = reinterpret_cast<const char *>(rd + a);
+            return std::string(s, strnlen(s, 1024));
+        }
+        bool ponteiroDoJogo(uint32_t p) { return p >= 0x100000u && p < 0x2000000u; }
+
+        struct
+        {
+            uint32_t tab = 0;
+            int idioma = -1;
+            std::vector<std::pair<uint32_t, uint32_t>> trocados; // número, ponteiro original
+            bool original = false;                              // jogo_original.txt já gravado
+        } g_jogo;
+
+        void gravaOriginal(const uint8_t *rd, uint32_t tab, uint32_t n)
+        {
+            const std::filesystem::path dir = pasta();
+            if (dir.empty())
+                return;
+            std::ofstream out(dir / "jogo_original.txt", std::ios::trunc);
+            out << "# Textos do jogo como vieram (tirados da RAM do seu jogo; não distribua este arquivo).\n"
+                   "# Para traduzir: copie as linhas que quiser para idiomas/<código>.txt e troque o lado direito. Mantenha os\n"
+                   "# símbolos dos botões (= ^ ~ * | < > { } ] $ @ #) e os %s/%d. \\n quebra a linha.\n"
+                   "# Game texts as shipped (read from your game's RAM; do not share this file). To translate, copy lines into\n"
+                   "# idiomas/<code>.txt and change the right side. Keep the button symbols and the %s/%d markers.\n";
+            for (uint32_t i = 0; i < n; ++i)
+                if (const uint32_t p = rd32(rd, tab + i * 4u); ponteiroDoJogo(p))
+                    out << "0x" << std::hex << i << std::dec << " = " << doJogo(leTexto(rd, p)) << '\n';
+        }
     }
 
     int atual()
@@ -190,11 +277,55 @@ namespace mksm_idioma
     const char *tr(const char *pt)
     {
         const int i = atual();
-        if (i <= 0 || !pt || !*pt)
+        if (!pt || !*pt)
             return pt;
         const auto &t = lista()[static_cast<size_t>(i)].t;
         const auto it = t.find(pt);
         return it == t.end() ? pt : it->second.c_str();
     }
     const char *tr(const std::string &pt) { return tr(pt.c_str()); }
+
+    void aplicaJogo(uint8_t *rd)
+    {
+        const uint32_t tab = rd32(rd, kTabela), crc = rd32(rd, kTabela + 4u);
+        if (!ponteiroDoJogo(tab) || crc <= tab || crc - tab > 0x10000u) // a tabela ainda não foi carregada
+            return;
+        const uint32_t n = (crc - tab) / 4u;
+        // A tabela mudou de lugar, ou o jogo a recarregou (um ponteiro nosso voltou ao original): começa de novo.
+        bool valida = g_jogo.tab == tab;
+        if (valida && !g_jogo.trocados.empty())
+            valida = rd32(rd, tab + g_jogo.trocados.front().first * 4u) >= kBase;
+        if (!valida)
+            g_jogo.tab = tab, g_jogo.idioma = -1, g_jogo.trocados.clear();
+        const int idioma = atual(); // antes de gravar: carrega os idiomas e cria a pasta idiomas/
+        if (!g_jogo.original && g_jogo.trocados.empty())
+            gravaOriginal(rd, tab, n), g_jogo.original = true;
+        if (g_jogo.idioma == idioma)
+            return;
+        for (const auto &[num, original] : g_jogo.trocados) // volta ao texto do jogo
+            wr32(rd, tab + num * 4u, original);
+        g_jogo.trocados.clear();
+        g_jogo.idioma = idioma;
+        uint32_t livre = kBase;
+        for (const auto &[num, texto] : lista()[static_cast<size_t>(idioma)].jogo)
+        {
+            const uint32_t original = num < n ? rd32(rd, tab + num * 4u) : 0u;
+            if (!ponteiroDoJogo(original))
+                continue;
+            if (marcadores(leTexto(rd, original)) != marcadores(texto))
+            {
+                std::fprintf(stderr, "[idioma] texto 0x%x ignorado: os %%s/%%d não batem com o original\n", num);
+                continue;
+            }
+            if (livre + texto.size() + 1u > kFim)
+            {
+                std::fprintf(stderr, "[idioma] sem espaço para os textos do jogo a partir do 0x%x\n", num);
+                break;
+            }
+            std::memcpy(rd + livre, texto.c_str(), texto.size() + 1u);
+            wr32(rd, tab + num * 4u, livre);
+            g_jogo.trocados.push_back({num, original});
+            livre = (livre + static_cast<uint32_t>(texto.size()) + 4u) & ~3u;
+        }
+    }
 }
