@@ -354,7 +354,7 @@ Inglês (padrão), português e espanhol, escolhidos na **primeira linha do menu
 | Avisos e tutoriais | habilidades novas, objetivos das fases, portas trancadas, desbloqueios, legendas das estátuas |
 | Telas do RPG | menu R3, árvore, habilidades e HUD |
 
-Também mudam os lugares e os mapas, os gritos de MK ("Acabe com ele!"), as dicas, os nomes dos inimigos e os créditos. Ficam em inglês as falas dos personagens e a narração da história, os nomes de golpes e de lutadores, o som e os filmes, e os itens do menu principal (que são imagens). A fonte do jogo tem os acentos e o ñ, ¿ e ¡ do espanhol, mas não tem ã nem õ: em português eles saem sem o til.
+Também mudam os lugares e os mapas, os gritos de MK ("Acabe com ele!"), as dicas, os nomes dos inimigos e os créditos. Em português, as falas dos personagens e a narração também estão traduzidas (por Lagando); em espanhol, ficam em inglês. Ficam em inglês os nomes de golpes e de lutadores, o som e os filmes, e os itens do menu principal (que são imagens). A fonte do jogo tem os acentos e o ñ, ¿ e ¡ do espanhol, mas não tem ã nem õ: em português eles saem sem o til.
 
 **Outras línguas, sem recompilar:** tudo vem de arquivos de texto na pasta `idiomas/`, ao lado do `mksm.ini`, que o jogo cria sozinho:
 

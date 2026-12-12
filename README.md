@@ -352,7 +352,7 @@ English (default), Portuguese and Spanish, picked on the **first line of the Gra
 | Messages and tutorials | new abilities, stage goals, locked doors, unlocks, statue captions |
 | RPG screens | R3 menu, tree, skills and HUD |
 
-Places and maps, the MK callouts ("Finish Him!"), loading tips, enemy names and the credits change too. Character dialogue and story narration stay in English, as do move and fighter names, the audio and the movies, and the main menu items (which are images). The game font has the accents and Spanish ñ, ¿ and ¡, but not ã or õ: in Portuguese they show without the tilde.
+Places and maps, the MK callouts ("Finish Him!"), loading tips, enemy names and the credits change too. In Portuguese, the character dialogue and narration are translated too (by Lagando); in Spanish they stay in English. Move and fighter names stay in English, the audio and the movies, and the main menu items (which are images). The game font has the accents and Spanish ñ, ¿ and ¡, but not ã or õ: in Portuguese they show without the tilde.
 
 **More languages, no rebuild:** everything comes from text files in the `idiomas/` folder next to `mksm.ini`, which the game creates by itself:
 
