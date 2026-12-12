@@ -335,7 +335,7 @@ Two per region, at the tree's ends. When you take the node, the skill goes to th
 | 🛡️ Iron Skin | Stone | 70% less damage taken | 6 s | 45 s |
 | 💚 Second Wind | Stone | heals 30% of health instantly | instant | 60 s |
 | 🧘 Meditation | Spirit | regenerates 3% of health per second | 8 s | 50 s |
-| ✨ Show Off | Spirit | double XP; as Goro, he strikes his pose (the game presses R1 + square for him) | 15 s | 60 s |
+| ✨ Show Off | Spirit | double XP | 15 s | 60 s |
 | 🔥 Awakened Fury | Fury | 50% more damage | 8 s | 45 s |
 | 📣 War Cry | Fury | +25% damage and 20% less damage taken, for both players in Ko-op | 10 s | 60 s |
 

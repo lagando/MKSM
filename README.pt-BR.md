@@ -337,7 +337,7 @@ Duas por região, nas pontas da árvore. Ao pegar o nó, a habilidade vai para o
 | 🛡️ Pele de Ferro | Pedra | 70% menos dano recebido | 6 s | 45 s |
 | 💚 Segundo Fôlego | Pedra | cura 30% da vida na hora | na hora | 60 s |
 | 🧘 Meditação | Espírito | regenera 3% da vida por segundo | 8 s | 50 s |
-| ✨ Exibir-se | Espírito | o dobro de XP; com o Goro, ele faz a pose (o jogo aperta R1 + quadrado por ele) | 15 s | 60 s |
+| ✨ Exibir-se | Espírito | o dobro de XP | 15 s | 60 s |
 | 🔥 Fúria Desperta | Fúria | 50% mais dano | 8 s | 45 s |
 | 📣 Grito de Guerra | Fúria | +25% de dano e 20% menos dano recebido, nos dois jogadores no Ko-op | 10 s | 60 s |
 
