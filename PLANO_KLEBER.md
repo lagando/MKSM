@@ -27,7 +27,7 @@ A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada n
 
 ## 3. O que o usuário entrega
 
-- **Modelo:** FBX, GLB ou OBJ, com esqueleto humano, idealmente já ligado (pesos) a um esqueleto parecido com o do corpo escolhido. Tamanho de PS2: ~3.000 a 5.000 triângulos.
+- **Modelo:** de preferência GLB (glTF binário); FBX ou OBJ também servem para a malha. **O Kleber não tem esqueleto nem pesos (12/12)**, e não precisa ter: a K3b encaixa nele o esqueleto do próprio corpo do jogo e calcula os pesos. O usuário só entrega a malha, de preferência em pé, em pose de T ou A, olhando para a frente, em escala de metro. Tamanho de PS2: ~3.000 a 5.000 triângulos (o conversor reduz se passar).
 - **Texturas:** PNG; vão virar 256×256 ou menores, com paleta de 16 ou 256 cores (formato do GS).
 - **Depois (§4):** animações no mesmo esqueleto (Blender: uma ação por golpe) e, para cada golpe, quais quadros acertam e com que parte do corpo.
 
@@ -44,6 +44,12 @@ A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada n
 - [ ] **K3 Formato do modelo:** decodificar a malha (pacotes do VIF para a VU1: posições, normais, UVs, pesos e índices dos ossos, divisão em lotes) e o esqueleto (quantos ossos, hierarquia, pose de referência).
   - *Verificar:* exportar o modelo original do Homem de Terno para OBJ/GLB e abrir no Blender com o esqueleto certo.
   - *Pronta quando:* o original sai e volta (reimportado no formato do jogo) sem mudar o desenho.
+- [ ] **K3b Esqueleto e pesos do Kleber (ele não tem):** usar **o esqueleto do corpo escolhido**, tirado na K3 (mesmos ossos, mesma hierarquia, mesma pose de referência), para que as animações do jogo e as novas sirvam sem conversão de esqueleto.
+  1. **Encaixe:** pôr a malha do Kleber na pose de referência do corpo (escala pela altura, centro no quadril, frente no mesmo eixo). Pose diferente (T contra A) se acerta girando os ombros do esqueleto do jogo, ou o usuário posa o Kleber no Blender.
+  2. **Pesos automáticos:** o Blender sem tela (`blender -b --python`, script em `scripts/kleber_rig.py`) faz "pesos automáticos" (difusão de calor, a mesma do "Ctrl+P → With Automatic Weights") com o esqueleto do jogo e exporta GLB com esqueleto e pesos. O Blender não está instalado (12/12; no Arch, `sudo pacman -S blender`, o usuário instala). **Sem Blender:** o conversor dá a cada vértice os dois ossos mais próximos (distância ao segmento do osso, peso pela distância), pior nos ombros e no quadril, mas sem depender de nada.
+  3. **Limites da VU1:** no máximo os ossos por vértice e por lote que o formato do jogo aceita (medidos na K3); o conversor corta os pesos menores e renormaliza.
+  - *Verificar:* o GLB com esqueleto e pesos aberto no Blender, mexendo os ossos à mão: braços e pernas acompanham sem rasgar; e, no jogo (K4), o Kleber andando com as animações do corpo.
+  - *Pronta quando:* o Kleber deforma bem nas animações de andar, apanhar e um golpe do corpo; ajustes finos (pintar pesos) ficam com o usuário no Blender, se ele quiser.
 - [ ] **K4 Conversor do Kleber:** GLB/FBX do usuário → formato do jogo, casando os ossos do Kleber com os do corpo escolhido (tabela de nomes), reduzindo triângulos e pesos ao limite da VU1 e gerando as texturas da K2.
   - *Verificar:* o Kleber no jogo, andando e apanhando com as animações do corpo; sem pedaços esticados.
   - *Pronta quando:* **o Kleber joga a sala do tutorial e uma fase inteira** sem travar; se o esqueleto do Homem de Terno não servir, refazer a K1–K4 no Goro (outro) ou no Kabal (§1).
@@ -62,6 +68,6 @@ A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada n
 ## 5. Riscos
 
 - **Formato sem documentação:** o modelo e as animações são do motor da Paradox/Midway; a K3 e a K7 são engenharia reversa sem garantia de prazo.
-- **Esqueleto diferente:** o Kleber precisa caber no esqueleto do corpo (mesmos ossos). Um modelo com ossos a mais ou proporções muito diferentes pede ajuste no Blender antes.
+- **Esqueleto e pesos criados por nós:** como o Kleber não tem esqueleto, ele ganha o do corpo do jogo (K3b). Proporções muito diferentes das do corpo (braços bem mais longos, cabeça enorme) deformam nas animações do jogo; nesse caso, ajustar a malha ou, na K8, fazer animações próprias nesse mesmo esqueleto.
 - **Memória:** o pacote novo não pode passar do tamanho do original sem mexer na área de memória do jogador (`ARQUITETURA.md`, tabela de áreas em `0x64E998`).
 - **Distribuição:** o conversor entra no git; o pacote convertido do Kleber depende de arquivos do jogo e é montado na máquina de cada um, como o resto (o zip compila a partir da ISO do usuário).
