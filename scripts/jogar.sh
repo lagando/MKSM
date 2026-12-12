@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Roda o jogo. Configuração opcional em mksm.ini na raiz do projeto (linhas VAR=valor):
 #   MKSM_SKIP_INTRO=1     pula os filmes da abertura
-#   MKSM_IDIOMA=pt        idioma dos menus e textos do jogo e das telas do RPG: en (padrão), pt ou o código de um
+#   MKSM_IDIOMA=pt        idioma dos menus e textos do jogo e das telas do RPG: en (padrão), pt, es ou o código de um
 #                         idiomas/<código>.txt (modelos e textos originais na pasta idiomas/). O menu Gráfico também troca.
 #   PS2X_REVERB=22        eco dos efeitos (0 desliga, até 100)
 #   PS2X_VOL_MASTER=100   volume geral (0 a 100)

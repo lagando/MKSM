@@ -4,8 +4,8 @@
 
 // Idioma das telas do runtime e dos textos do próprio jogo. Na pasta idiomas/ ao lado do mksm.ini, um arquivo por
 // língua (<código>.txt) com linhas "<português> = <tradução>" (telas do runtime: menu R3, árvore e HUD do RPG) e
-// "0x<número> = <texto>" (tabela de textos do jogo: falas, avisos, menus de texto). Embutidos: as telas em inglês e
-// os textos do jogo em português; os arquivos completam ou corrigem. Escolha: menu Gráfico ou MKSM_IDIOMA; sem ela,
+// "0x<número> = <texto>" (tabela de textos do jogo: falas, avisos, menus de texto). Embutidos: as telas em inglês, os
+// textos do jogo em português e tudo em espanhol; os arquivos completam ou corrigem. Escolha: menu Gráfico ou MKSM_IDIOMA; sem ela,
 // inglês. ARQUITETURA.md, "Idioma".
 namespace mksm_idioma
 {

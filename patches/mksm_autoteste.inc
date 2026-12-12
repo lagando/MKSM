@@ -219,8 +219,8 @@
             if (klAirList(ram.data()) != 0u)
                 return false;
         }
-        { // frase das estátuas: "\n" escrito vira quebra, acento sai, outro caractere fora do ASCII some, até 0xFF bytes
-            if (fraseJogo("Ol\xC3\xA1\\nmundo \xC3\x87\xE2\x80\x99!") != "Ola\nmundo C!" || fraseJogo(std::string(300, 'a').c_str()).size() != 0xFFu)
+        { // frase das estátuas: "\n" escrito vira quebra, acento fica (Latin-1), aspa curva vira reta, até 0xFF bytes
+            if (fraseJogo("Ol\xC3\xA1\\nmundo \xC3\x87\xE2\x80\x99!") != "Ol\xE1\nmundo \xC7'!" || fraseJogo(std::string(300, 'a').c_str()).size() != 0xFFu)
                 return false;
         }
         { // ganho de barra: golpe próprio e o da sublista (combo) ganham, o enxerto e quem já tinha ganho não mudam

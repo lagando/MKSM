@@ -19,6 +19,7 @@ namespace mksm_idioma
     {
 #include "mksm_idioma_en.inc" // kIngles: as telas do runtime em inglês
 #include "mksm_idioma_pt.inc" // kPortuguesJogo: os textos do jogo em português
+#include "mksm_idioma_es.inc" // kEspanol: as telas e os textos do jogo em espanhol
 
         struct Idioma
         {
@@ -62,7 +63,7 @@ namespace mksm_idioma
     }
 
     // Texto do arquivo (UTF-8, "\n" escrito quebra a linha) -> bytes da fonte do jogo (Latin-1). A fonte tem os
-    // acentos (á é í ó ú â ê ô à ç ü ñ…) menos ã e õ: viram a e o. O que não existe em Latin-1 vira "?".
+    // acentos e sinais (á é í ó ú â ê ô à ç ü ñ ¿ ¡…) menos ã, õ, º e ª: viram a, o, o e a. O que não existe em Latin-1 vira "?".
     std::string paraJogo(const std::string &v)
     {
         std::string out;
@@ -87,7 +88,13 @@ namespace mksm_idioma
             for (size_t k = 1; k < n && i + k < v.size(); ++k)
                 cp = cp << 6 | (static_cast<unsigned char>(v[i + k]) & 0x3Fu);
             i += n;
-            cp = cp == 0xE3 ? 'a' : cp == 0xF5 ? 'o' : cp == 0xC3 ? 'A' : cp == 0xD5 ? 'O' : cp;
+            cp = cp == 0xE3 || cp == 0xAA ? 'a' : cp == 0xF5 || cp == 0xBA ? 'o' : cp == 0xC3 ? 'A' : cp == 0xD5 ? 'O' : cp;
+            if (cp == 0x2026) // reticências, aspas curvas e travessões que os editores de texto põem sozinhos
+            {
+                out += "...";
+                continue;
+            }
+            cp = cp == 0x2018 || cp == 0x2019 ? '\'' : cp == 0x201C || cp == 0x201D ? '"' : cp == 0x2013 || cp == 0x2014 ? '-' : cp;
             out += (cp >= 0x20 || cp == '\n') && cp < 0x100 && cp != 0x7F ? static_cast<char>(cp) : '?';
         }
         return out;
@@ -165,7 +172,7 @@ namespace mksm_idioma
             return marcadores("Nível %d · %+.1f%% e %s, 25% de vida") == "%d %+.1f %s " && marcadores("50% mais") == "" &&
                    carrega("# c\n@nome = X\nA %d = B %d\nC %d = D %s\nE = \n0x1f = Ação: não\\nsim\n", x, "autoteste") == 2 &&
                    x.nome == "X" && x.t.size() == 1 && x.t["A %d"] == "B %d" && x.jogo[0x1f] == "A\xE7" "ao: nao\nsim" &&
-                   doJogo("A\xE7\n") == "A\xC3\xA7\\n" && paraJogo("l\nã") == "l\na";
+                   doJogo("A\xE7\n") == "A\xC3\xA7\\n" && paraJogo("l\nã5º") == "l\na5o" && paraJogo("\xE2\x80\x9Cx\xE2\x80\xA6\xE2\x80\x9D") == "\"x...\"";
         }
 
         std::filesystem::path pasta() // idiomas/ ao lado do mksm.ini; vazia sem MKSM_INI
@@ -179,11 +186,13 @@ namespace mksm_idioma
             static std::vector<Idioma> l = [] {
                 if (!autoteste())
                     std::fprintf(stderr, "[idioma] autoteste falhou\n");
-                std::vector<Idioma> v(2);
+                std::vector<Idioma> v(3);
                 v[0].codigo = "en", v[0].nome = "English";
                 v[1].codigo = "pt", v[1].nome = "Português";
+                v[2].codigo = "es", v[2].nome = "Español";
                 carrega(kIngles, v[0], "inglês embutido");
                 carrega(kPortuguesJogo, v[1], "português embutido");
+                carrega(kEspanol, v[2], "espanhol embutido");
                 namespace fs = std::filesystem;
                 const fs::path dir = pasta();
                 std::error_code ec;
@@ -191,6 +200,7 @@ namespace mksm_idioma
                     return v;
                 std::ofstream(dir / "en_modelo.txt", std::ios::trunc) << kIngles; // modelos para quem for traduzir
                 std::ofstream(dir / "pt_modelo.txt", std::ios::trunc) << kPortuguesJogo;
+                std::ofstream(dir / "es_modelo.txt", std::ios::trunc) << kEspanol;
                 std::vector<fs::path> arquivos;
                 for (const fs::directory_entry &e : fs::directory_iterator(dir, ec))
                 {
