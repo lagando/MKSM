@@ -6,7 +6,7 @@
 ### [💬 Official Discord](https://discord.gg/YsuSVxjhrq)
 ### RECOMP, EXTRAS AND RPG BY: LAGANDO [GITHUB](https://github.com/lagando)
 
-**[⬇️ Download](#download)** · **[Status](#status)** · **[Stage testing](#stage-testing)** · **[Requirements](#requirements)** · **[Build and run](#build-and-run)** · **[Other fighters](#other-fighters)** · **[RPG mode](#rpg-mode-optional)** · **[Repository](#how-the-repository-is-organized)** · **[Contributing](#contributing)** · **[Credits](#credits)**
+**[⬇️ Download](#download)** · **[Status](#status)** · **[Stage testing](#stage-testing)** · **[Requirements](#requirements)** · **[Build and run](#build-and-run)** · **[Other fighters](#other-fighters)** · **[RPG mode](#rpg-mode-optional)** · **[Languages](#languages)** · **[Repository](#how-the-repository-is-organized)** · **[Contributing](#contributing)** · **[Credits](#credits)**
 
 *Mortal Kombat: Shaolin Monks* (PS2) recompiled for PC, with an RPG mode and extra fighters.
 
@@ -37,17 +37,22 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 
 > **This repository contains no game data.** No ISO, ELF, generated code, recordings or assets, and it does not help you get them. You need your own copy of the game.
 
-## What ShaolinMonks RPG adds
+## ✨ What ShaolinMonks RPG adds
 
-- **Optional RPG mode:** XP gives levels and each level gives a point for a 744-node **passive skill tree** in four regions (Blood, Stone, Spirit, Fury) whose branches split and link into a web, with two paths to choose from on every stretch, with 8 active skills on L3 and R3 and unique abilities at the ends. In Ko-op each player has their own level. The level and an XP bar show on the HUD, in the game's style. [Details](#rpg-mode-optional).
-- **67 fighters in the story and Ko-op:** besides the monks and the Versus roster, Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, the Boss versions of the Versus fighters, story enemies and cut characters. Pick one with L2/R2 on the difficulty screen of a new game. [Details](#other-fighters).
-- **Every fighter outside the Versus roster plays like the Versus ones:** R2 picks up heads, swords and other items and does the grab (standing and running), L1 with a full fatality bar starts a fatality, specials that R2 or L1 used to hide moved to R1+button where the fighter has a free slot (bosses without one keep R2 + button: their grab waits a moment), and Kintaro's block counts as a block (tutorials pass). The grab, the fatalities and the attacks of those without moves of their own borrow Kung Lao, loaded in the background when he is not in the game.
-- **Every Versus fighter unlocked**, and Sub-Zero and Scorpion already in the story select.
-- **Ko-op with two controllers:** each player remaps their own buttons (R3 on their own controller), and up on controller 2's D-pad toggles a held block.
-- **PC graphics:** internal resolution up to 4x, 16:9, FXAA, fullscreen and a menu with presets for weak PCs.
-- **English, Portuguese or Spanish:** the first line of the Graphics menu switches the language of the game's menus, Start menu, tutorials, messages and items and of the RPG screens (English by default; character dialogue stays in English). Everything comes from text files in the `idiomas/` folder next to `mksm.ini`: for another language, copy `en_modelo.txt` to `<code>.txt` and translate it; the game's texts go in the same file by number (list in `jogo_original.txt`).
-- **Its own window:** titled "Mortal Kombat Shaolin Monks RPG", with the dragon from the game's save icon.
-- **Linux and Windows**, with portable folders to take to another computer.
+<p align="center"><img src="imagens/arvore.png" alt="The RPG mode passive skill tree" width="900"><br><sub>The RPG mode passive skill tree: the whole tree zoomed out, and up close with the path you took lit up.</sub></p>
+
+| | Feature | What it does |
+|:-:|---|---|
+| 🌳 | **RPG mode with a passive skill tree** | XP gives levels and each level gives a point in a **744-node** tree across four regions (Blood, Stone, Spirit, Fury), inspired by Path of Exile. Branches split and link into a web, with **two paths to choose from on every stretch**; keystones at the ends change how you play. Enemies get stronger with each boss. [Details](#rpg-mode-optional) |
+| ⚡ | **Active skills on L3 and R3** | 8 tree ends give fighting powers (Blood Frenzy, Iron Skin, Second Wind, War Cry…) that last a few seconds and recharge, with the timer on the HUD. [List](#active-skills) |
+| 🌐 | **English, Portuguese and Spanish** | Menus, the Start menu, tutorials, messages and the RPG screens switch language on the spot. More languages come from a text file, with no rebuild. [Details](#languages) |
+| 🥋 | **67 fighters in the story and Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, the Boss versions of the Versus fighters, story enemies and cut characters, picked with L2/R2 on the difficulty screen. [Details](#other-fighters) |
+| 🗡️ | **Every fighter plays like the Versus ones** | R2 picks up heads, swords and other items and does the grab, L1 starts a fatality, specials sit on R1 + button, and each one has their own move list in the Start menu. |
+| 🗿 | **Secret statue fights** | In the Warrior Shrine, talking to a statue three times calls Shao Kahn, Jax, Johnny Cage and others to fight. |
+| 🔓 | **Whole Versus roster unlocked** | Plus Sub-Zero and Scorpion right away in the story select. |
+| 🎮 | **Ko-op with two controllers** | Each player remaps their own buttons, and up on controller 2's D-pad toggles a held block. |
+| 🖥️ | **PC graphics** | Internal resolution up to 4x, 16:9, FXAA, fullscreen and presets for weak PCs in the Graphics menu. |
+| 💻 | **Linux and Windows** | Portable folders to take to another computer, and its own window with the dragon from the game's save icon. |
 
 ## Status
 
@@ -71,7 +76,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Floors, walls and light rays in Goro's Lair | ✅ As in the original (the VIF now runs ahead of VU1: the game sends each batch's colors right after starting it) |
 | Liu Kang spinning while standing (an R5900 MMI instruction read the wrong register) | ✅ Fixed |
 | Heavy cutscene moments (Raiden arriving) | 🟡 Drop to ~35 frames/s for a few seconds, with both renderers (EE/VU1 limit, N20) |
-| RPG mode (levels and passive tree) | 🟡 Implemented, Single Player and Ko-op, with the level and an XP bar on the HUD in the game's style (see [RPG mode](#rpg-mode-optional)); balance still being tested |
+| RPG mode (levels, passive tree and active skills) | 🟡 Implemented, Single Player and Ko-op, with the level and an XP bar on the HUD in the game's style (see [RPG mode](#rpg-mode-optional)); balance still being tested |
 | Fighters | ✅ All 8 unlocked in Versus, and Sub-Zero and Scorpion in the story character select (`MKSM_VERSUS_TODOS=0` restores the original unlocks); 67 fighters (Versus, bosses such as Shao Kahn, Goro and Shang Tsung, enemies and cut characters) can be picked for a new story or Ko-op game with **L2/R2** on the difficulty screen; all of them beat the story (see [Fighter testing](#fighter-testing), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
 | Fullscreen | ✅ F11 |
 | Window | ✅ Titled "Mortal Kombat Shaolin Monks RPG", with the dragon from the game's save icon |
@@ -79,6 +84,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Higher internal resolution | ✅ New batching renderer at 2x by default, as fast as the old one; `PS2X_GS_HW=0` goes back to the old one, `PS2X_SCALE=1..4` picks the scale |
 | Graphics menu for weaker PCs | ✅ R3 in menus/pause (or F1): internal resolution, FXAA, upscale filter, field blend, renderer; saved to `mksm.ini` |
 | Widescreen | ✅ 16:9 in the Graphics menu or `PS2X_WIDESCREEN=1` (3D gets the wider view; 2D/HUD stretches, as in PCSX2; movies stay 4:3) |
+| Languages | ✅ English (default), Portuguese and Spanish in the Graphics menu: menus, Start menu, tutorials, messages and RPG screens (see [Languages](#languages)) |
 
 Detailed state: [`ESTADO.md`](ESTADO.md). Performance plan with measurements: [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md).
 
@@ -279,6 +285,7 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 ## Other fighters
 
 - **Unlocked:** all 8 Versus fighters (Liu Kang, Kung Lao, Sub-Zero, Scorpion, Baraka, Reptile, Kitana, Johnny Cage), and Sub-Zero and Scorpion in the story character select (the game normally unlocks them after finishing the story with each monk). `MKSM_VERSUS_TODOS=0` in `mksm.ini` restores the original unlocks.
+- **Like the Versus fighters:** fighters outside the Versus roster pick up heads, swords and other items with R2 and do the grab (standing and running); L1 with a full fatality bar starts a fatality; specials that R2 or L1 used to hide moved to R1 + button where the fighter has a free slot (bosses without one keep R2 + button: their grab waits a moment); and Kintaro's block counts as a block (tutorials pass). The grab, the fatalities and the attacks of those without moves of their own borrow Kung Lao, loaded in the background when he is not in the game.
 - **Story and Ko-op with another fighter:** on a **new game**, on the *Select Difficulty* screen, each player presses **L2/R2** on their own controller (**left/right Shift** on the keyboard for player 1) (held, it keeps scrolling) to pick one of 67 fighters, in the order of the table below. The choice is saved with the game and can't be changed afterwards, so bought moves never mix between characters. In the story, specials are **R1 + a button**.
 
 | Group (in list order) | Fighters | Status |
@@ -308,12 +315,51 @@ An optional mode, chosen only when starting a new game, where experience gives *
 - **Turn it on:** Single Player or Ko-op → character → on *Select Difficulty*, put the cursor on **Hard** and press **L3** (**F2** on the keyboard). A gold "RPG" appears next to Hard. RPG games are always Hard, with tougher enemies at the start (+30% damage and +30% health), so the early game is harder than Hard and gets easier as you grow.
 - **Levels:** the level comes from all the XP earned (buying moves doesn't lower it). Level 1→2 costs 400 XP, then 480, 560, 640... (each step costs 80 more), up to level 100; the whole story gets you to around level 40. The level, a bar of the XP to the next one and the number (`120/550`) show above the "EXP" counter, in the game's HUD style; a green "+N" blinks when there are points to spend. In Ko-op each player has their own.
 - **Dying:** when you die and continue, you lose the XP earned since the last checkpoint (the same the game takes from its "EXP"), but you **never lose a level**: the loss stops at the start of your current level. Replaying a stage and earning XP again from the same enemies still counts. Loading a save also brings the RPG back to what was saved. `RPG_PERDE_XP_AO_MORRER=0` turns the loss off.
-- **Passive tree:** 1 point per level and 1 more per story boss defeated. The tree has four regions: **Blood** (damage and life steal), **Stone** (defense and health), **Spirit** (regeneration and XP) and **Fury** (combos and specials). Each fighter starts in their own region, and you can only take a node linked to one you already have. Small nodes give modest bonuses, notables stronger ones, and the **keystones** at the ends change how you play at a cost (e.g. Blood Pact triples life steal and turns regeneration off; Stone Skin takes 40% off damage taken and 25% off damage dealt). Eight ends give **active skills** used in a fight with **L3** and **R3** (Fúria Desperta, Pele de Ferro, Segundo Fôlego…): they last a few seconds and then recharge; the HUD shows each one under the health bar, and the RPG tab picks which goes on each button. Movement speed is never touched, so moves, combos and hit boxes stay the original.
-- **Taking nodes:** Select pause → **R3** (or **F1**) → **Árvore** tab (opens there when you have points). D-pad or left stick picks, X takes, right stick, L2/R2 or the mouse wheel zoom (out to the whole tree), dragging moves the map; the path you took stays lit. The **RPG** tab shows the effect summary and the current difficulty. **Respec** the whole tree: once per save, plus once more when you open the final room. In Ko-op each player has their own tree: player 2 opens the window with R3 on the second controller.
+- **Passive tree:** 1 point per level and 1 more per story boss defeated. There are 744 nodes: each branch splits in two, neighboring branches are linked by bridges, an outer ring joins the regions, and every stretch offers **two paths with different stats** (e.g. Strength or Leech in Blood). The tree has four regions: **Blood** (damage and life steal), **Stone** (defense and health), **Spirit** (regeneration and XP) and **Fury** (combos and specials). Each fighter starts in their own region, and you can only take a node linked to one you already have. Small nodes give modest bonuses, notables stronger ones, and the **keystones** at the ends change how you play at a cost (e.g. Blood Pact triples life steal and turns regeneration off; Stone Skin takes 40% off damage taken and 25% off damage dealt). Eight ends give **active skills** used in a fight with **L3** and **R3** ([list below](#active-skills)): they last a few seconds and then recharge; the HUD shows each one under the health bar, and the RPG tab picks which goes on each button. Movement speed is never touched, so moves, combos and hit boxes stay the original.
+- **Taking nodes:** Select pause → **R3** (or **F1**) → **Tree** tab (opens there when you have points). D-pad or left stick picks, X takes, right stick, L2/R2 or the mouse wheel zoom (out to the whole tree), dragging moves the map; the path you took stays lit. The **RPG** tab shows the effect summary and the current difficulty. **Respec** the whole tree: once per save, plus once more when you open the final room. In Ko-op each player has their own tree: player 2 opens the window with R3 on the second controller.
 - **Growing difficulty:** enemies get stronger with each boss defeated and each coin (Fatality, Multality, Brutality); bosses get extra health.
-- **Saves:** a save made in RPG mode stays RPG. The *Load Game* screen tags it "RPG · Nível N". The RPG data lives next to `mksm.ini` in `rpg_mc0_slot<n>.ini` (one per save slot); the memory card save itself is untouched and still opens without the mode. Copy those files along with `mc0/` when you back up.
+- **Saves:** a save made in RPG mode stays RPG. The *Load Game* screen tags it "RPG · Level N". The RPG data lives next to `mksm.ini` in `rpg_mc0_slot<n>.ini` (one per save slot); the memory card save itself is untouched and still opens without the mode. Copy those files along with `mc0/` when you back up.
 - **Tuning:** the tree is written to `arvore_rpg_padrao.txt` next to `mksm.ini`; copy it to `arvore_rpg.txt` and edit it to change nodes and numbers. The XP curve and enemy strength are `RPG_*` keys in `mksm.ini` (listed at the top of [`scripts/jogar.sh`](scripts/jogar.sh)). With the mode off, the game runs exactly as the original.
 - Design, addresses and test status: [`PLANO_RPG.md`](PLANO_RPG.md) and [`PLANO_ARVORE.md`](PLANO_ARVORE.md).
+
+<a id="active-skills"></a>
+
+### ⚡ Active skills
+
+Two per region, at the tree's ends. When you take the node, the skill goes to the first free button (L3 or R3); the RPG tab swaps them or leaves a button empty. Using one shows its name in big letters, and the HUD turns green (ready), yellow (active) or gray (recharging).
+
+| Skill | Region | What it does | Lasts | Cooldown |
+|---|---|---|:-:|:-:|
+| 🩸 Blood Frenzy | Blood | +25% damage and heals 10% of damage dealt | 8 s | 40 s |
+| 🗡️ Hungry Blade | Blood | weakened enemies (below 20% health) take double damage, and kills heal 5% | 10 s | 45 s |
+| 🛡️ Iron Skin | Stone | 70% less damage taken | 6 s | 45 s |
+| 💚 Second Wind | Stone | heals 30% of health instantly | instant | 60 s |
+| 🧘 Meditation | Spirit | regenerates 3% of health per second | 8 s | 50 s |
+| ✨ Show Off | Spirit | double XP | 15 s | 60 s |
+| 🔥 Awakened Fury | Fury | 50% more damage | 8 s | 45 s |
+| 📣 War Cry | Fury | +25% damage and 20% less damage taken, for both players in Ko-op | 10 s | 60 s |
+
+<a id="languages"></a>
+
+## 🌐 Languages
+
+English (default), Portuguese and Spanish, picked on the **first line of the Graphics menu** ("Idioma / Language", R3 in menus and the pause, or F1). It switches right away, no restart.
+
+| What changes | Examples |
+|---|---|
+| The game's text menus | pause, options, save and load, difficulty select |
+| Start menu | fighter stats and move list, with the descriptions |
+| Messages and tutorials | new abilities, stage goals, locked doors, unlocks, statue captions |
+| RPG screens | R3 menu, tree, skills and HUD |
+
+Character dialogue and story narration stay in English, as do move, fighter and place names and the main menu items (which are images). The game font has the accents and Spanish ñ, ¿ and ¡, but not ã or õ: in Portuguese they show without the tilde.
+
+**More languages, no rebuild:** everything comes from text files in the `idiomas/` folder next to `mksm.ini`, which the game creates by itself:
+
+- `en_modelo.txt`, `pt_modelo.txt` and `es_modelo.txt`: the bundled translations, to use as a template.
+- `jogo_original.txt`: every game text with its number, read from your own game (do not share it).
+- **New language:** copy `en_modelo.txt` to `<code>.txt` (e.g. `fr.txt`), change `@nome` and translate the right side of each line; game texts go in the same file as `0x<number> = <text>`. It shows up in the menu on the next start.
+- **Fix an existing language:** create `pt.txt` or `es.txt` with just the lines you want to change.
 
 ## How the repository is organized
 

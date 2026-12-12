@@ -7,7 +7,7 @@
   - **Starting point:** each fighter starts in their own region.
   - **Respec:** once per save, plus once more when you open the final room.
   - **Tree screen:** opens with Select → R3 (or F1). The D-pad or left stick picks a node, and the right stick zooms out to the whole tree. The path you took lights up.
-- **Active skills on L3 and R3:** 8 tree ends give a skill you trigger in a fight, for example Fúria Desperta, Pele de Ferro or Segundo Fôlego. Each lasts a few seconds and then recharges. The HUD shows both slots under the health bar.
+- **Active skills on L3 and R3:** 8 tree ends give a skill you trigger in a fight, for example Awakened Fury, Iron Skin or Second Wind. Each lasts a few seconds and then recharges. The HUD shows both slots under the health bar.
 - **Easier XP curve:** 400, 480, 560… per level, so the story reaches about level 40.
 - **Enemies grow stronger** with each boss defeated and each coin. Bosses have extra health.
 - **Regeneration no longer paints the missing health yellow** on the health bar.
