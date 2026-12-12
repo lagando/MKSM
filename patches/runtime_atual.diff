@@ -7058,7 +7058,7 @@ index 37b6a4d..6a6a46c 100644
  
      return 0;
 diff --git a/ps2xRuntime/src/lib/ps2_pad.cpp b/ps2xRuntime/src/lib/ps2_pad.cpp
-index 8590f14..9b3156f 100644
+index 8590f14..c6bb495 100644
 --- a/ps2xRuntime/src/lib/ps2_pad.cpp
 +++ b/ps2xRuntime/src/lib/ps2_pad.cpp
 @@ -1,6 +1,22 @@
@@ -7144,7 +7144,7 @@ index 8590f14..9b3156f 100644
  {
      if (!data || size < 32)
          return false;
-@@ -37,88 +104,165 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
+@@ -37,88 +104,171 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
      data[3] = 0xFF;
      data[4] = data[5] = data[6] = data[7] = kPadStickCenter;
  
@@ -7246,8 +7246,7 @@ index 8590f14..9b3156f 100644
          data[4] = static_cast<uint8_t>(128 + rx * 127);
          data[5] = static_cast<uint8_t>(128 + ry * 127);
 +        // The stick stays analog only: MKSM opens the map on the D-pad.
-     }
--    else
++    }
 +
 +    if (port == 0)
 +        for (int i = 0; i < kPadBindingCount; ++i)
@@ -7304,35 +7303,7 @@ index 8590f14..9b3156f 100644
 +        }
 +    if (const char *script = std::getenv("MKSM_AUTO_PAD"); script != nullptr && script[0] != '\0' && port == 0 &&
 +        (padUntil == nullptr || diagSeconds < std::atof(padUntil)))
-     {
--        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
--            clearBit(PAD_UP);
--        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
--            clearBit(PAD_DOWN);
--        if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A))
--            clearBit(PAD_LEFT);
--        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
--            clearBit(PAD_RIGHT);
--        if (IsKeyDown(KEY_X) || IsKeyDown(KEY_SPACE))
--            clearBit(PAD_CROSS);
--        if (IsKeyDown(KEY_C) || IsKeyDown(KEY_ESCAPE))
--            clearBit(PAD_CIRCLE);
--        if (IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))
--            clearBit(PAD_SQUARE);
--        if (IsKeyDown(KEY_V) || IsKeyDown(KEY_KP_1))
--            clearBit(PAD_TRIANGLE);
--        if (IsKeyDown(KEY_Q))
--            clearBit(PAD_L1);
--        if (IsKeyDown(KEY_E))
--            clearBit(PAD_R1);
--        if (IsKeyDown(KEY_LEFT_SHIFT))
--            clearBit(PAD_L2);
--        if (IsKeyDown(KEY_RIGHT_SHIFT))
--            clearBit(PAD_R2);
--        if (IsKeyDown(KEY_ENTER))
--            clearBit(PAD_START);
--        if (IsKeyDown(KEY_TAB))
--            clearBit(PAD_SELECT);
++    {
 +        static uint32_t reads = 0u;
 +        const uint32_t count = reads++;
 +        if (count % 200u < 6u)
@@ -7350,9 +7321,36 @@ index 8590f14..9b3156f 100644
 +                clearBit(PAD_START);
 +        }
      }
- 
+-    else
++
 +    // Controle 2: o direcional para cima (que não faz nada no jogo) liga e desliga a defesa contínua, como segurar L2,
 +    // para quem joga o co-op com um controle só. Só numa partida de história/co-op; fora dela, desliga.
++    if (const int fase = mksm_rpg::poseFase(port); fase >= 0) // "Exibir-se" com o Goro: R1 segurado e um toque no quadrado
+     {
+-        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
+-            clearBit(PAD_UP);
+-        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
+-            clearBit(PAD_DOWN);
+-        if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A))
+-            clearBit(PAD_LEFT);
+-        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
+-            clearBit(PAD_RIGHT);
+-        if (IsKeyDown(KEY_X) || IsKeyDown(KEY_SPACE))
+-            clearBit(PAD_CROSS);
+-        if (IsKeyDown(KEY_C) || IsKeyDown(KEY_ESCAPE))
+-            clearBit(PAD_CIRCLE);
+-        if (IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))
++        clearBit(PAD_R1);
++        if (fase >= 4 && fase < 8)
+             clearBit(PAD_SQUARE);
+-        if (IsKeyDown(KEY_V) || IsKeyDown(KEY_KP_1))
+-            clearBit(PAD_TRIANGLE);
+-        if (IsKeyDown(KEY_Q))
+-            clearBit(PAD_L1);
+-        if (IsKeyDown(KEY_E))
+-            clearBit(PAD_R1);
+-        if (IsKeyDown(KEY_LEFT_SHIFT))
++    }
 +    if (port == 1)
 +    {
 +        static bool upWas = false;
@@ -7365,8 +7363,15 @@ index 8590f14..9b3156f 100644
 +            on = false;
 +        g_p2BlockLatch.store(on, std::memory_order_relaxed);
 +        if (on)
-+            clearBit(PAD_L2);
-+    }
+             clearBit(PAD_L2);
+-        if (IsKeyDown(KEY_RIGHT_SHIFT))
+-            clearBit(PAD_R2);
+-        if (IsKeyDown(KEY_ENTER))
+-            clearBit(PAD_START);
+-        if (IsKeyDown(KEY_TAB))
+-            clearBit(PAD_SELECT);
+     }
+-
 +    if (port <= 1)
 +        g_padButtons[port].store(btns, std::memory_order_relaxed);
      data[2] = static_cast<uint8_t>(btns & 0xFF);

@@ -176,6 +176,7 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 
 ### [x] T10 Habilidades ativas no L3 e no R3 (usuário, 12/12)
 - **Pedido:** "o r3 e l3 não fazem nada no jogo normal né? vamos colocar umas habilidades tipo a do goro la na arvore para ativar com um dos dois".
+  - **Pose do Goro (12/12, a confirmar pelo usuário):** ao ativar "Exibir-se" com o Goro (blocos 47 e 57), o `ps2_pad.cpp` segura R1 por 20 quadros e toca o quadrado do 4º ao 8º (`mksm_rpg::poseFase`). O usuário lembra que a pose é o R1 + quadrado; não foi visto no jogo (a ponta fica no Espírito, longe da região do Goro). Se for outro botão, trocar no `ps2_pad.cpp`.
 - **Feito (12/12):** 8 pontas da árvore (as `aab` e `bba` de cada região) liberam uma habilidade ativa (`ativa=<n>` no arquivo, `kHabilidades` em `mksm_rpg.cpp`), com duração e recarga pelo vsync `0x67B79C`:
   - Sangue: Frenesi de Sangue (8 s, +25% de dano e 10% de roubo), Lâmina Faminta (10 s, Golpe Final +100% e matar cura 5%);
   - Pedra: Pele de Ferro (6 s, 70% menos dano recebido), Segundo Fôlego (cura 30% na hora);

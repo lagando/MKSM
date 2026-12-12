@@ -175,7 +175,8 @@ namespace mksm_rpg
         };
         constexpr int kHabCount = static_cast<int>(std::size(kHabilidades));
         enum { HabFrenesi, HabLamina, HabPeleFerro, HabFolego, HabMeditacao, HabExibir, HabFuria, HabGrito };
-        std::atomic<uint32_t> g_vsync{0}; // contador de vsync do jogo (0x67B79C), copiado a cada quadro: duração das habilidades
+    std::atomic<uint32_t> g_poseDe[2] = {~0u, ~0u}; // vsync em que o Goro começou a pose do "Exibir-se"
+    std::atomic<uint32_t> g_vsync{0}; // contador de vsync do jogo (0x67B79C), copiado a cada quadro: duração das habilidades
 
         // Um perfil por jogador: no co-op cada um tem XP, nível e árvore próprios. POD: vai inteiro no save state.
         constexpr int kMaxNos = 1024;
@@ -2039,6 +2040,8 @@ namespace mksm_rpg
                         p.ativaAte[h] = agora + static_cast<uint32_t>(kHabilidades[h].duracao) * 60u;
                         p.recargaAte[h] = agora + static_cast<uint32_t>(kHabilidades[h].recarga) * 60u;
                         ++p.ativacoes, p.ultimaAtiva = static_cast<int8_t>(h);
+                        if (const int f = fighterId(rdram, save, j); h == HabExibir && (f == 47 || f == 57)) // o Goro faz a pose dele (R1 + quadrado)
+                            g_poseDe[j].store(agora, std::memory_order_relaxed);
                         if (h == HabFolego) // cura 30% da vida na hora
                         {
                             const int32_t hp = static_cast<int32_t>(rd32(rdram, objs[j] + 0x398u)), max = static_cast<int32_t>(rd32(rdram, objs[j] + 0x3A0u));
@@ -2672,6 +2675,13 @@ namespace mksm_rpg
 
     void setInStory(bool on) { g_inStory.store(on, std::memory_order_relaxed); }
     bool inStory() { return g_inStory.load(std::memory_order_relaxed); }
+    int poseFase(int port)
+    {
+        if (port < 0 || port > 1)
+            return -1;
+        const uint32_t de = g_poseDe[port].load(std::memory_order_relaxed), agora = g_vsync.load(std::memory_order_relaxed);
+        return de != ~0u && agora - de < 20u ? static_cast<int>(agora - de) : -1;
+    }
 
     int fighterPick(int player)
     {

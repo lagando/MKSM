@@ -55,6 +55,8 @@ namespace mksm_rpg
     void setArmed(bool on);
     void setInStory(bool on); // janela: há uma partida de história/co-op carregada (fora dela, o RPG não aparece)
     bool inStory();
+    // "Exibir-se" com o Goro: quadros desde o começo da pose (o jogo aperta R1 + quadrado por ele), ou -1.
+    int poseFase(int port);
     // Lutador do jogo novo (-1 = o da seleção do jogo): vale só ao começar um jogo novo (save+0xCC / save+0xD0).
     int fighterPick(int player);
     void setFighterPick(int player, int id);
