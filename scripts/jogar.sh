@@ -23,9 +23,9 @@
 #   PS2X_WIDESCREEN=1     tela 16:9 (o 3D ganha campo nas laterais; o 2D estica; os filmes ficam 4:3)
 #   MKSM_BLOOM=1         liga o brilho (bloom) do jogo; desligado por padrão: numa placa como a GTX 1050 ele derruba a luta do Evil Monastery para ~33 quadros/s
 # Modo RPG (jogo novo: na escolha de dificuldade, cursor no Hard, L3 ou F2 liga). Números ajustáveis:
-#   RPG_XP_PRIMEIRO=300   XP do nível 1 para o 2      RPG_XP_AUMENTO=100   quanto o 2º degrau custa a mais
-#   RPG_XP_ACELERA=50     quanto cada aumento cresce   RPG_NIVEL_MAX=100    nível máximo
-#   RPG_XP_EXTRA_1=100    a mais por degrau até o nível 10   RPG_XP_EXTRA_2=200   do 10 ao 29   RPG_XP_EXTRA_3=300   do 30 em diante
+#   RPG_XP_PRIMEIRO=400   XP do nível 1 para o 2      RPG_XP_AUMENTO=80    quanto cada degrau custa a mais
+#   RPG_XP_ACELERA=0      quanto cada aumento cresce   RPG_NIVEL_MAX=100    nível máximo
+#   RPG_XP_EXTRA_1=0      a mais por degrau até o nível 10   RPG_XP_EXTRA_2=0   do 10 ao 29   RPG_XP_EXTRA_3=0   do 30 em diante
 #   RPG_PONTOS_POR_NIVEL=1   pontos da árvore a cada nível   RPG_PONTOS_POR_CHEFE=1   a mais por chefe derrotado
 #   RPG_REFAZER_LIVRE=0      1 = refazer a árvore sem gastar (testes); a árvore em si: arvore_rpg.txt (modelo: arvore_rpg_padrao.txt)
 #   RPG_PERDE_XP_AO_MORRER=1 morreu e continuou: perde o XP desde o checkpoint, sem cair de nível (0 desliga)

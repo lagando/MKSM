@@ -10,7 +10,7 @@
     {
         Arvore a;
         std::string erro;
-        if (!parseArvore(kArvorePadrao, a, erro) || a.nos.size() != 84 || a.regiaoDe[90] != RegFuria || a.regiaoDe[47] != RegPedra)
+        if (!parseArvore(kArvorePadrao, a, erro) || a.nos.size() != 248 || a.regiaoDe[90] != RegFuria || a.regiaoDe[47] != RegPedra)
             return false;
         // arquivos quebrados: recusados com motivo
         const char *ruins[] = {
@@ -28,7 +28,7 @@
         if (g.nos.size() != a.nos.size()) // arvore_rpg.txt do usuário: os testes de nó abaixo valem só para a padrão
             return true;
         Player p;
-        const int t1 = noDe(g, "fut1"), t2 = noDe(g, "fut2"), t3 = noDe(g, "fut3"), longe = noDe(g, "fuak");
+        const int t1 = noDe(g, "fut1"), t2 = noDe(g, "fut2"), t3 = noDe(g, "fut3"), longe = noDe(g, "fubbbx");
         if (t1 < 0 || !alcancavel(p, RegFuria, t1) || alcancavel(p, RegFuria, t2) || alcancavel(p, RegFuria, longe) || alcancavel(p, RegSangue, t1))
             return false;
         marca(p, t1, true), marca(p, t2, true), marca(p, t3, true);
@@ -38,11 +38,11 @@
         if (conectada(p, RegFuria)) // t3 ficou solto
             return false;
         marca(p, t2, true);
-        const Efeitos e = efeitosDe(c, p); // três nós de +4% de dano
-        if (std::fabs(e.v[EfDano] - 0.12) > 1e-9 || std::fabs(danoMult(e) - 1.12) > 1e-9)
+        const Efeitos e = efeitosDe(c, p); // três nós de +3% de dano
+        if (std::fabs(e.v[EfDano] - 0.09) > 1e-9 || std::fabs(danoMult(e) - 1.09) > 1e-9)
             return false;
         Player k; // chave Pele de Pedra: 40% menos dano recebido e 25% menos dano causado (multiplicam)
-        marca(k, noDe(g, "peak"), true);
+        marca(k, noDe(g, "pebaax"), true);
         const Efeitos ek = efeitosDe(c, k);
         if (chefeBit(47) != 0 || chefeBit(64) < 0 || chefeBit(15) >= 0 || std::size(kChefes) > 32) // Goro é chefe; Oni não; cabe no bitset
             return false;
@@ -73,6 +73,11 @@
             std::fabs(bonusSituacao(sus, 50, 100, 50, 100) - 1.0) > 1e-9 || std::fabs(bonusSituacao(fin, 50, 100, 19, 100) - 1.5) > 1e-9 ||
             std::fabs(bonusSituacao(fin, 50, 100, 20, 100) - 1.0) > 1e-9)
             return false;
+        { // árvore binária: cada notável do meio leva a dois ramos (três vizinhos: de onde veio e os dois ramos)
+            const int meio = noDe(g, "sabx");
+            if (meio < 0 || g.nos[meio].viz.size() != 3)
+                return false;
+        }
         return std::fabs(recebidoMult(ek) - 0.6) < 1e-9 && std::fabs(danoMult(ek) - 0.75) < 1e-9;
     }
     bool selfTest()

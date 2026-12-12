@@ -24,6 +24,8 @@ Formato dos outros planos: tarefas na ordem, cada uma com o que fazer, como veri
 - **Proposta:** além do nível, **+1 ponto por chefe derrotado** na história (como as recompensas de missão do Path of Exile): Goro, Kintaro, Baraka, Mileena, Scorpion, Reptile, Kitana, Sub-Zero, Shang Tsung, Shao Kahn… (~10, lista exata na T5). Com isso, ~30 pontos por campanha, e a árvore fica com **~90 nós**: dá para fechar uma região inteira e chegar a 2–3 chaves, ou espalhar.
 - **Ajustável sem recompilar:** `RPG_PONTOS_POR_NIVEL` (já existe) e `RPG_PONTOS_POR_CHEFE=1` (nova). O arquivo da árvore pode crescer depois (Novo Jogo+, T9) sem mexer no código.
 
+- **Árvore grande e XP mais fácil (usuário, 12/12):** "aumenta bem a árvore pra que cada ramo sempre dê caminho para 2 ramos". A padrão virou uma árvore binária: em cada região, tronco de 3 pequenos até um notável que se divide em 2 ramos; cada ramo, 3 pequenos até outro notável que se divide de novo; três divisões, 8 pontas por região (4 chaves e 4 notáveis grandes). 248 nós (61 por região e 4 do centro), 16 nós da entrada até uma ponta. As chaves novas (Fio da Navalha, Sede Eterna, Coração de Pedra, Fortaleza, Mente Aberta, Ascese, Berserker, Arte Perfeita) são só "mais/menos" e não pediram código. Limite de nós subiu para 512 (`kMaxNos`). Curva de XP mais barata: 400, 480, 560… (`RPG_XP_PRIMEIRO=400`, `RPG_XP_AUMENTO=80`, sem aceleração nem acréscimos); a campanha do Johnny (76.888 de XP) passa do nível 20 para o 40, uns 39 pontos mais os chefes. O gerador da árvore fica fora do repositório: o texto em `mksm_arvore.inc` é a fonte.
+
 ## 3. Como fica para o jogador
 
 - **Aba Árvore** na janela do F1/R3 (abre nela quando há pontos livres). O mapa tem quatro **regiões** em volta de um centro.

@@ -51,14 +51,15 @@ namespace mksm_rpg
 
         struct Config
         {
-            double xpFirst = envNumber("RPG_XP_PRIMEIRO", 300), xpStep = envNumber("RPG_XP_AUMENTO", 100), xpAccel = envNumber("RPG_XP_ACELERA", 50);
+            // Curva mais barata (usuário, 12/12: árvore grande, XP mais fácil): 400, 480, 560... a campanha inteira chega ao ~nível 40.
+            double xpFirst = envNumber("RPG_XP_PRIMEIRO", 400), xpStep = envNumber("RPG_XP_AUMENTO", 80), xpAccel = envNumber("RPG_XP_ACELERA", 0);
             int maxLevel = std::clamp(static_cast<int>(envNumber("RPG_NIVEL_MAX", 100)), 2, 1000);
             int pointsPerLevel = std::clamp(static_cast<int>(envNumber("RPG_PONTOS_POR_NIVEL", 1)), 1, 100);
             int pontosPorChefe = std::clamp(static_cast<int>(envNumber("RPG_PONTOS_POR_CHEFE", 1)), 0, 10); // chefe da história derrotado
             bool refazerLivre = envNumber("RPG_REFAZER_LIVRE", 0) != 0; // refazer a árvore sem gastar (testes)
             bool loseXpOnDeath = envNumber("RPG_PERDE_XP_AO_MORRER", 1) != 0; // morreu e continuou: perde o XP desde o checkpoint
             // Acréscimo por degrau (usuário, 17/11): +100 até o nível 10, +200 do 10 ao 29, +300 do 30 em diante.
-            double xpExtra[3] = {envNumber("RPG_XP_EXTRA_1", 100), envNumber("RPG_XP_EXTRA_2", 200), envNumber("RPG_XP_EXTRA_3", 300)};
+            double xpExtra[3] = {envNumber("RPG_XP_EXTRA_1", 0), envNumber("RPG_XP_EXTRA_2", 0), envNumber("RPG_XP_EXTRA_3", 0)};
                 double enemyDamage = envNumber("RPG_INIMIGO_DANO", 30), enemyHealth = envNumber("RPG_INIMIGO_VIDA", 30);
                 double enemyPerLevel = envNumber("RPG_INIMIGO_POR_NIVEL", 0);
             // Dificuldade que cresce (PLANO_ARVORE.md §6): % a mais no dano e na vida dos inimigos por chefe derrotado (a partir
@@ -165,7 +166,7 @@ namespace mksm_rpg
         }
 
         // Um perfil por jogador: no co-op cada um tem XP, nível e árvore próprios. POD: vai inteiro no save state.
-        constexpr int kMaxNos = 256;
+        constexpr int kMaxNos = 512;
         struct Player
         {
             int64_t xpGained = 0;
