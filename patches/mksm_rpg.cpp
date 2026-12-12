@@ -2554,6 +2554,17 @@ namespace mksm_rpg
                 }
             t.taken = pegoOuEntrada(p, region, static_cast<int>(n));
             t.ability = no.ativa;
+            if (no.tipo == NoPequeno && !no.ef.empty())
+                switch (no.ef[0].first)
+                {
+                case EfDano: case EfDanoMais: case EfDanoCombo: case EfDanoEspecial: case EfGolpeFinal: case EfAdrenalina: case EfCacador: t.stat = 0; break;
+                case EfDefesa: case EfRecebidoMais: case EfMuralha: t.stat = 1; break;
+                case EfVida: case EfVidaMais: t.stat = 2; break;
+                case EfRoubo: case EfRouboMais: case EfSede: t.stat = 3; break;
+                case EfRegen: case EfRegenMais: case EfPeleFechada: t.stat = 4; break;
+                case EfXp: case EfXpMais: t.stat = 5; break;
+                default: break;
+                }
             t.available = livre && alcancavel(p, region, static_cast<int>(n));
         }
         return out;

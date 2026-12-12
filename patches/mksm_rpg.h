@@ -31,6 +31,7 @@ namespace mksm_rpg
         int type = 0, region = 0; // tipo: 0 pequeno, 1 notável, 2 chave, 3 entrada; região: 0..3, 4 = centro
         bool taken = false, available = false; // pego (ou a entrada do jogador); pode ser pego agora
         int ability = -1; // habilidade ativa que o nó libera (abilityName), -1 nenhuma
+        int stat = -1;    // nó pequeno: 0 dano, 1 defesa, 2 vida, 3 roubo de vida, 4 regeneração, 5 XP (a cor dele)
         std::string name, text;
         std::vector<int> links;
     };
