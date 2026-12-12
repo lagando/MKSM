@@ -31,6 +31,7 @@
 - **All 67 original fighters at 100%** in the README's fighter table.
 - **Two creatures added, Crow and Bat (50%):** pick them with L2/R2 on the difficulty screen. They work in Ko-op when the other player, on a 100% fighter, carries the story.
 - **Four cut fighters added (quick test only):** Turban Guard, Blue Nagiri, Silver Liu Kang and Tarkata Grunt load, walk and attack; the story has not been played with them yet.
+- **Real names above the health bar:** cut fighters that showed "NULL" now show their name, in English, Portuguese and Spanish.
 
 ## Performance
 

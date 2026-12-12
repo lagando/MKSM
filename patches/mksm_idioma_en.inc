@@ -215,6 +215,34 @@ A estátua dá um sorriso...\nLagando manda o Johnny Cage\ne o sósia de pedra d
 O trovão ruge no santuário!\nRaiden e Lagando mandam\nguerreiros da Terra! = Thunder roars over the shrine!\nRaiden and Lagando send\nEarthrealm warriors for you!
 Punhos de metal batem...\nLagando manda três Jax\npara defender o santuário! = Metal fists pound the stone...\nLagando sends three Jax\nto defend the shrine!
 
+# Nomes no HUD dos lutadores que o jogo deixou como "NULL" (texto do jogo 0x67c + número do lutador)
+0x67e = BANSHEE
+0x67f = CANNON DEMON
+0x681 = ARMOR LION
+0x682 = MAN IN SUIT
+0x683 = FEMALE NINJA
+0x690 = NINJA WRAITH
+0x691 = PLAINS SNAKE
+0x693 = SHIVA
+0x694 = CHAN CHAN
+0x695 = TURBAN GUARD
+0x698 = GREEN TARKATA
+0x69b = SHOKAN
+0x69d = FIRE ONI
+0x69e = NAGIRI SWAMP
+0x69f = BLUE NAGIRI
+0x6a1 = HORNED ONI
+0x6a2 = SILVER LIU KANG
+0x6a3 = SPIRIT MASK
+0x6ac = TENTACLE
+0x6ad = SNAKE BOSS RIDER
+0x6af = TIGER BOSS
+0x6b8 = ICE BOSS
+0x6b9 = WIND BOSS
+0x6ca = TORTURED PERSON
+0x6cb = DISMEMBERED BODY
+0x6d3 = TARKATA GRUNT
+
 # Efeitos dos nós, por extenso
 %+g%% de dano causado = %+g%% damage dealt
 -%g%% de dano recebido = -%g%% damage taken
