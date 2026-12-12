@@ -1,5 +1,17 @@
 # ShaolinMonks RPG 1.8
 
+## RPG mode
+
+- **Passive skill tree instead of the six attributes:** 1 point per level and 1 more per story boss.
+  - **Size and layout:** 440 nodes in four regions (Blood, Stone, Spirit, Fury). The branches split in two and link into a web, with an outer ring between regions.
+  - **Starting point:** each fighter starts in their own region.
+  - **Respec:** once per save, plus once more when you open the final room.
+  - **Tree screen:** opens with Select → R3 (or F1). The D-pad or left stick picks a node, and the right stick zooms out to the whole tree. The path you took lights up.
+- **Active skills on L3 and R3:** 8 tree ends give a skill you trigger in a fight, for example Fúria Desperta, Pele de Ferro or Segundo Fôlego. Each lasts a few seconds and then recharges. The HUD shows both slots under the health bar.
+- **Easier XP curve:** 400, 480, 560… per level, so the story reaches about level 40.
+- **Enemies grow stronger** with each boss defeated and each coin. Bosses have extra health.
+- **Regeneration no longer paints the missing health yellow** on the health bar.
+
 ## Fighters
 
 - **Move list (Start menu) for every fighter:** fighters who are not monks now see their own list:
@@ -21,7 +33,6 @@
 
 ## Known issues
 
-- Health regeneration in the RPG mode with 3 or more points shows the whole missing health in yellow on the bar (fix planned, `PLANO_ARVORE.md` T0).
 - Enemy moves borrowed with `GOLPE_*` from a fighter loaded in the background play but don't hit.
 - The Sub-Zero fight can still run below 60 on Windows. It has not been measured yet on real Windows with this version's VU1 changes.
 

@@ -26,6 +26,8 @@ Formato dos outros planos: tarefas na ordem, cada uma com o que fazer, como veri
 
 - **Árvore grande e XP mais fácil (usuário, 12/12):** "aumenta bem a árvore pra que cada ramo sempre dê caminho para 2 ramos". A padrão virou uma árvore binária: em cada região, tronco de 3 pequenos até um notável que se divide em 2 ramos; cada ramo, 3 pequenos até outro notável que se divide de novo; três divisões, 8 pontas por região (4 chaves e 4 notáveis grandes). 248 nós (61 por região e 4 do centro), 16 nós da entrada até uma ponta. As chaves novas (Fio da Navalha, Sede Eterna, Coração de Pedra, Fortaleza, Mente Aberta, Ascese, Berserker, Arte Perfeita) são só "mais/menos" e não pediram código. Limite de nós subiu para 512 (`kMaxNos`). Curva de XP mais barata: 400, 480, 560… (`RPG_XP_PRIMEIRO=400`, `RPG_XP_AUMENTO=80`, sem aceleração nem acréscimos); a campanha do Johnny (76.888 de XP) passa do nível 20 para o 40, uns 39 pontos mais os chefes. O gerador da árvore fica fora do repositório: o texto em `mksm_arvore.inc` é a fonte.
 
+- **Ramos ligados e mais longos (usuário, 12/12):** "faz a árvore se conectar os ramos todos e aumenta o tamanho dos ramos". Cada trecho tem 5 pequenos (eram 3) e a árvore vai até o raio 1900 (era 1420). Pontes de pequenos ligam, pelo arco, os notáveis vizinhos da 1ª divisão (3 nós) e da 2ª (2 nós) e as pontas vizinhas (1 nó); um anel de fora liga a última ponta de cada região à primeira da seguinte (2 nós). Virou uma teia: dá para ir de um ramo a outro e de uma região à vizinha pela borda. 440 nós (cabem nos 512). O notável Meditação do Espírito virou Contemplação (o nome ficou com a habilidade).
+
 ## 3. Como fica para o jogador
 
 - **Aba Árvore** na janela do F1/R3 (abre nela quando há pontos livres). O mapa tem quatro **regiões** em volta de um centro.
@@ -143,6 +145,7 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 - **Verificar:** autoteste: nó solto recusado, nó sem ligação recusado, devolver nó que deixaria outro solto recusado, arquivo quebrado volta ao padrão; save grava e lê.
 
 ### [ ] T3 Tela da árvore
+- **12/12 (pedido do usuário):** direcional ou analógico esquerdo escolhem o nó; analógico direito, L2/R2 ou a roda dão zoom, até a árvore inteira (afastado, a câmera vai para o centro); ao pegar, uma luz corre da entrada até o nó novo e o caminho pego fica aceso, com pontos de luz andando para fora. Nós de habilidade com losango azul.
 - **Feito no código (11/12), falta o usuário aprovar o visual:** aba **Árvore** na janela (F1/R3), aberta direto quando há pontos livres; mapa com zoom (L2/R2, roda), arrasto com o mouse, direcional pula para o nó mais próximo na direção, X ou clique de novo pega; nós e ligações acendem na cor da região, estouro de luz ao pegar, notáveis com moldura, chaves com anel ornamentado. A aba **RPG** mostra nível, XP, pontos gastos e de chefes, o resumo dos efeitos e "Refazer a árvore". Testado por roteiro (`MKSM_GFX_SCRIPT`): abre no início da Fúria, pega "Força" e "Caminho", o resumo mostra +4% de dano e +3% de vida.
 - **Fazer:** aba Árvore com mapa, zoom, arrasto, navegação por controle e mouse, descrição, pontos livres e refazer (com o contador de refazer restante), com o visual do §7.
 - **Verificar:** pegar 5 nós só com o controle, salvar, carregar; quadros por segundo iguais com a janela fechada (`PS2X_PERF=1`).
@@ -168,6 +171,17 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 
 ### [ ] T8 Balanceamento com o usuário
 - O usuário joga um RPG do começo; números da árvore e da dificuldade ajustados só pelo arquivo e pelo `mksm.ini`.
+
+### [x] T10 Habilidades ativas no L3 e no R3 (usuário, 12/12)
+- **Pedido:** "o r3 e l3 não fazem nada no jogo normal né? vamos colocar umas habilidades tipo a do goro la na arvore para ativar com um dos dois".
+- **Feito (12/12):** 8 pontas da árvore (as `aab` e `bba` de cada região) liberam uma habilidade ativa (`ativa=<n>` no arquivo, `kHabilidades` em `mksm_rpg.cpp`), com duração e recarga pelo vsync `0x67B79C`:
+  - Sangue: Frenesi de Sangue (8 s, +25% de dano e 10% de roubo), Lâmina Faminta (10 s, Golpe Final +100% e matar cura 5%);
+  - Pedra: Pele de Ferro (6 s, 70% menos dano recebido), Segundo Fôlego (cura 30% na hora);
+  - Espírito: Meditação (8 s, 3% de vida por segundo), Exibir-se (15 s de XP em dobro);
+  - Fúria: Fúria Desperta (8 s, 50% mais dano), Grito de Guerra (10 s, +25% de dano e 20% menos recebido, nos dois jogadores no Ko-op).
+- Na luta, L3 e R3 (os botões mapeados, de cada controle) usam a habilidade do atalho; a nova vai para o primeiro botão livre ao pegar o nó, e a aba RPG troca ("Habilidade no L3/R3"). O HUD mostra os dois atalhos embaixo da barra de vida (verde pronta, amarelo em uso com os segundos, cinza recarregando) e o nome em destaque ao usar. Os atalhos ficam no perfil (`ATALHOS=`). O efeito entra pela mesma conta dos nós (`aplicaHabilidades` no fim de `efeitosDe`); autoteste da Pele de Ferro.
+- **Medido (roteiro `h`/`j` do `MKSM_GFX_SCRIPT`, Johnny na sala `0x61`):** L3 Fúria Desperta e R3 Grito de Guerra disparam; o segundo aperto na recarga não faz nada; a aba RPG troca os botões e aceita "nenhuma".
+- **Falta:** a pose do Goro (T9): a Exibir-se hoje só dá XP.
 
 ### [ ] T9 (depois) Novo Jogo+, "ascensões" e a pose do Goro
 - Terminar a história libera recomeçar com a árvore e +50% nos inimigos; mini-árvore por lutador, se o usuário quiser.

@@ -7372,7 +7372,7 @@ index 8590f14..9b3156f 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..38ea6af 100644
+index 45cb9d2..a38a246 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7487,7 +7487,7 @@ index 45cb9d2..38ea6af 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +421,1230 @@ namespace
+@@ -373,10 +421,1371 @@ namespace
      }
  }
  
@@ -7646,7 +7646,7 @@ index 45cb9d2..38ea6af 100644
 +
 +    enum GfxRow { RowPreset, RowScale, RowWide, RowFxaa, RowFilter, RowBlend, RowVsync, RowEffects, RowBloom, RowRenderer, RowThread, RowReset, RowClose, RowCount };
 +    enum CtlRow { CtlReset = kPadBindingCount, CtlClose, CtlRowCount }; // "Controles" tab: one row per PS2 button, then these
-+    enum RpgRow { RpgRespec, RpgClose, RpgRowCount }; // "RPG" tab: nível, XP e o resumo da árvore, then these
++    enum RpgRow { RpgSlotL3, RpgSlotR3, RpgRespec, RpgClose, RpgRowCount }; // "RPG" tab: nível, XP, resumo, atalhos das habilidades
 +    enum { TabGfx, TabCtl, TabRpg, TabTree, TabCount };
 +    // Lutador do jogo novo (tela de dificuldade, L1/R1): o jogo guarda o de cada jogador no save (save+0xCC e
 +    // save+0xD0) e o carrega ao montar a sala (func_1CEE00). Números achados carregando cada um no Goro's Lair.
@@ -7699,6 +7699,9 @@ index 45cb9d2..38ea6af 100644
 +        int pad = 0;          // o controle que abriu a janela: navega nela e é o editado na aba Controles
 +        // aba Árvore (PLANO_ARVORE.md): nó escolhido, câmera (coordenadas da árvore) e zoom, com o alvo de cada um
 +        int treeSel = -1, flashNode = -1;
++        std::vector<int> surgePath; // ao comprar: o caminho da entrada até o nó novo, que acende em sequência
++        double surgeAt = -1.0, stickAt = 0.0;
++        bool stickHeld = false;
 +        float camX = 0, camY = 0, goalX = 0, goalY = 0, zoom = 0.0f, zoomGoal = 0.0f, flash = 0.0f;
 +        bool dragging = false, follow = true;
 +        Vector2 pressAt{}, lastMouse{};
@@ -7867,7 +7870,8 @@ index 45cb9d2..38ea6af 100644
 +        g_gfxMenu.saved = saveGfx();
 +    }
 +
-+    // Test harness: MKSM_GFX_SCRIPT="188o,190d,191l,194c" presses o(pen/R3) u d l r x c(lose) at those seconds.
++    // Test harness: MKSM_GFX_SCRIPT="188o,190d,191l,194c" presses o(pen/R3) u d l r x c(lose) q e (L1/R1) at those seconds;
++    // z/Z zoom out/in on the tree tab, h/j use the L3/R3 ability of player 1 in a fight.
 +    char gfxScriptStep()
 +    {
 +        static const char *script = std::getenv("MKSM_GFX_SCRIPT");
@@ -7935,7 +7939,22 @@ index 45cb9d2..38ea6af 100644
 +            if (m.zoom <= 0.0f)
 +                m.zoom = m.zoomGoal = 1.0f;
 +        }
-+        const float dx = (right ? 1.0f : 0.0f) - (left ? 1.0f : 0.0f), dy = (down ? 1.0f : 0.0f) - (up ? 1.0f : 0.0f);
++        float dx = (right ? 1.0f : 0.0f) - (left ? 1.0f : 0.0f), dy = (down ? 1.0f : 0.0f) - (up ? 1.0f : 0.0f);
++        if (IsGamepadAvailable(m.pad)) // analógico esquerdo escolhe na direção dele; o direito dá zoom
++        {
++            const float lx = GetGamepadAxisMovement(m.pad, GAMEPAD_AXIS_LEFT_X), ly = GetGamepadAxisMovement(m.pad, GAMEPAD_AXIS_LEFT_Y);
++            const float mag = std::hypot(lx, ly);
++            if (mag > 0.6f)
++            {
++                if (!m.stickHeld || GetTime() - m.stickAt > 0.22) // segurado: um nó a cada 0,22 s
++                    dx = lx / mag, dy = ly / mag, m.stickAt = GetTime();
++                m.stickHeld = true;
++            }
++            else
++                m.stickHeld = false;
++            if (const float ry = GetGamepadAxisMovement(m.pad, GAMEPAD_AXIS_RIGHT_Y); std::fabs(ry) > 0.2f)
++                m.zoomGoal *= std::pow(2.0f, -ry * std::min(GetFrameTime(), 0.1f) * 1.8f);
++        }
 +        if (dx != 0.0f || dy != 0.0f)
 +        {
 +            const mksm_rpg::TreeNode &s = nodes[m.treeSel];
@@ -7988,11 +8007,27 @@ index 45cb9d2..38ea6af 100644
 +            m.zoomGoal *= 1.25f;
 +        if (zoomOut || IsKeyPressed(KEY_PAGE_DOWN))
 +            m.zoomGoal /= 1.25f;
-+        m.zoomGoal = std::clamp(m.zoomGoal, 0.4f, 3.0f);
++        m.zoomGoal = std::clamp(m.zoomGoal, 0.3f, 3.0f);
 +        if (take && mksm_rpg::takeNode(m.rpgPlayer, m.treeSel))
-+            m.flashNode = m.treeSel, m.flash = 1.0f;
-+        if (m.follow)
-+            m.goalX = nodes[m.treeSel].x, m.goalY = nodes[m.treeSel].y;
++        {
++            // caminho da entrada até o nó novo pelos nós pegos (busca em largura): a luz corre por ele antes do estouro
++            std::vector<int> parent(count, -2);
++            std::vector<int> queue{treeStartNode(nodes, region)};
++            parent[queue[0]] = -1;
++            for (size_t q = 0; q < queue.size(); ++q)
++                for (int v : nodes[queue[q]].links)
++                    if (parent[v] == -2 && (nodes[v].taken || v == m.treeSel))
++                        parent[v] = queue[q], queue.push_back(v);
++            m.surgePath.clear();
++            for (int v = m.treeSel; v >= 0 && parent[v] != -2; v = parent[v])
++                m.surgePath.insert(m.surgePath.begin(), v);
++            m.surgeAt = GetTime(), m.flashNode = m.treeSel, m.flash = 0.0f;
++        }
++        if (m.follow) // longe (zoom pequeno) a câmera vai para o centro: a árvore inteira cabe na tela
++        {
++            const float near = std::clamp((m.zoomGoal - 0.3f) / 0.4f, 0.0f, 1.0f);
++            m.goalX = nodes[m.treeSel].x * near, m.goalY = nodes[m.treeSel].y * near;
++        }
 +    }
 +
 +    void drawTreeTab(GfxMenu &m, const Rectangle &panel, float top, int font, int small)
@@ -8021,11 +8056,24 @@ index 45cb9d2..38ea6af 100644
 +        for (int r = 0; r < 4; ++r) // um brilho da cor de cada região, longe do centro
 +        {
 +            const float ang = (r == 0 ? 180.0f : r == 1 ? 90.0f : r == 2 ? -90.0f : 0.0f) * DEG2RAD;
-+            const Vector2 c = toScreen(std::cos(ang) * 850.0f, std::sin(ang) * 850.0f);
-+            DrawCircleGradient(static_cast<int>(c.x), static_cast<int>(c.y), 900.0f * m.viewScale, alpha(kRegiaoCor[r], 0.13f), Color{0, 0, 0, 0});
++            const Vector2 c = toScreen(std::cos(ang) * 1150.0f, std::sin(ang) * 1150.0f);
++            DrawCircleGradient(static_cast<int>(c.x), static_cast<int>(c.y), 1250.0f * m.viewScale, alpha(kRegiaoCor[r], 0.13f), Color{0, 0, 0, 0});
 +        }
 +        const Vector2 center = toScreen(0.0f, 0.0f);
 +        DrawRing(center, 120.0f * m.viewScale, 128.0f * m.viewScale, 0, 360, 64, Color{60, 52, 40, 255});
++        std::vector<int> depth(count, -1); // distância da entrada pelos nós pegos: a luz corre de dentro para fora
++        {
++            std::vector<int> queue{treeStartNode(nodes, region)};
++            depth[queue[0]] = 0;
++            for (size_t q = 0; q < queue.size(); ++q)
++                for (int v : nodes[queue[q]].links)
++                    if (depth[v] < 0 && nodes[v].taken)
++                        depth[v] = depth[queue[q]] + 1, queue.push_back(v);
++        }
++        const float surgeLen = 0.09f * std::max<size_t>(m.surgePath.size(), 2); // o rastro anda ~11 nós por segundo
++        const float surge = m.surgeAt >= 0.0 ? static_cast<float>(GetTime() - m.surgeAt) / surgeLen : 2.0f; // 0..1 andando
++        if (surge >= 1.0f && m.surgeAt >= 0.0) // chegou: estouro no nó novo
++            m.surgeAt = -1.0, m.flash = 1.0f;
 +        for (int n = 0; n < count; ++n) // ligações: acesas entre nós pegos, meio acesas até um nó alcançável
 +            for (int l : nodes[n].links)
 +            {
@@ -8037,15 +8085,49 @@ index 45cb9d2..38ea6af 100644
 +                const float w = std::max(2.0f, 10.0f * m.viewScale);
 +                if (a.taken && b.taken)
 +                {
-+                    DrawLineEx(pa, pb, w * 3.0f, alpha(cor, 0.18f));
-+                    DrawLineEx(pa, pb, w * 1.4f, alpha(cor, 0.9f));
-+                    DrawLineEx(pa, pb, std::max(1.0f, w * 0.5f), Color{255, 245, 220, 230});
++                    const float glow = 0.75f + 0.25f * std::sin(time * 2.0f + (depth[n] + depth[l]) * 0.35f); // pulso que anda pelo caminho
++                    DrawLineEx(pa, pb, w * 4.0f, alpha(cor, 0.10f * glow));
++                    DrawLineEx(pa, pb, w * 2.2f, alpha(cor, 0.30f * glow));
++                    DrawLineEx(pa, pb, w * 1.3f, alpha(cor, 0.95f));
++                    DrawLineEx(pa, pb, std::max(1.0f, w * 0.45f), Color{255, 248, 225, 240});
++                    // pontos de luz correndo da entrada para fora
++                    const bool out = depth[l] >= depth[n];
++                    const Vector2 from = out ? pa : pb, to = out ? pb : pa;
++                    for (int k = 0; k < 2; ++k)
++                    {
++                        const float t = std::fmod(time * 0.9f + k * 0.5f + std::min(depth[n], depth[l]) * 0.17f, 1.0f);
++                        const Vector2 q{from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t};
++                        DrawCircleV(q, w * 1.6f, alpha(cor, 0.35f));
++                        DrawCircleV(q, w * 0.7f, Color{255, 250, 235, 230});
++                    }
 +                }
 +                else if ((a.taken && b.available) || (b.taken && a.available))
 +                    DrawLineEx(pa, pb, w, alpha(cor, 0.45f + 0.15f * std::sin(time * 3.0f)));
 +                else
 +                    DrawLineEx(pa, pb, w * 0.8f, Color{62, 58, 52, 255});
 +            }
++        if (surge < 1.0f && m.surgePath.size() >= 2) // rastro: o caminho acende da entrada até o nó novo, com uma cabeça de luz
++        {
++            const float head = surge * static_cast<float>(m.surgePath.size() - 1);
++            for (size_t k = 0; k + 1 < m.surgePath.size(); ++k)
++            {
++                const mksm_rpg::TreeNode &a = nodes[m.surgePath[k]], &b = nodes[m.surgePath[k + 1]];
++                const float part = std::clamp(head - static_cast<float>(k), 0.0f, 1.0f);
++                if (part <= 0.0f)
++                    break;
++                const Vector2 pa = toScreen(a.x, a.y), pb = toScreen(b.x, b.y);
++                const Vector2 pe{pa.x + (pb.x - pa.x) * part, pa.y + (pb.y - pa.y) * part};
++                const float w = std::max(3.0f, 14.0f * m.viewScale);
++                DrawLineEx(pa, pe, w * 3.0f, Color{255, 230, 160, 70});
++                DrawLineEx(pa, pe, w, Color{255, 250, 230, 255});
++                if (part < 1.0f) // a cabeça
++                {
++                    DrawCircleV(pe, w * 3.2f, Color{255, 220, 140, 60});
++                    DrawCircleV(pe, w * 1.6f, Color{255, 240, 200, 160});
++                    DrawCircleV(pe, w * 0.8f, WHITE);
++                }
++            }
++        }
 +        for (int n = 0; n < count; ++n)
 +        {
 +            const mksm_rpg::TreeNode &t = nodes[n];
@@ -8077,6 +8159,13 @@ index 45cb9d2..38ea6af 100644
 +                    DrawCircleV(Vector2{p.x + std::cos(a) * r * 1.5f, p.y + std::sin(a) * r * 1.5f}, std::max(1.5f, r * 0.12f), orn);
 +                }
 +            }
++            if (t.ability >= 0) // habilidade ativa: losango
++            {
++                const Color orn = t.taken ? Color{120, 230, 255, 255} : Color{90, 110, 130, 255};
++                DrawPolyLinesEx(p, 4, r * 1.55f, 0.0f, std::max(1.5f, r * 0.14f), orn);
++                if (t.taken)
++                    DrawPolyLinesEx(p, 4, r * 1.85f, 0.0f, std::max(1.0f, r * 0.08f), Color{120, 230, 255, static_cast<unsigned char>(120 + 100 * std::sin(time * 3.0f))});
++            }
 +            if (n == m.treeSel) // escolhido: brilho e anel tracejado girando
 +            {
 +                const float rs = std::max(r * 1.7f, r + 8.0f);
@@ -8092,9 +8181,16 @@ index 45cb9d2..38ea6af 100644
 +        {
 +            const mksm_rpg::TreeNode &t = nodes[m.flashNode];
 +            const Vector2 p = toScreen(t.x, t.y);
-+            const float r = treeNodeRadius(t.type) * m.viewScale * (1.0f + (1.0f - m.flash) * 4.0f);
-+            DrawRing(p, r, r * 1.15f + 2.0f, 0, 360, 48, alpha(kRegiaoCor[std::clamp(t.region, 0, 4)], m.flash));
-+            DrawCircleV(p, r * 0.6f, alpha(Color{255, 250, 230, 255}, m.flash * 0.5f));
++            const Color cor = kRegiaoCor[std::clamp(t.region, 0, 4)];
++            const float base = treeNodeRadius(t.type) * m.viewScale, grow = 1.0f - m.flash;
++            DrawCircleV(p, base * (1.5f + grow * 2.0f), alpha(Color{255, 245, 220, 255}, m.flash * 0.45f)); // clarão
++            DrawRing(p, base * (1.0f + grow * 5.0f), base * (1.0f + grow * 5.0f) * 1.12f + 2.0f, 0, 360, 48, alpha(cor, m.flash));
++            DrawRing(p, base * (1.0f + grow * 3.0f), base * (1.0f + grow * 3.0f) * 1.08f + 1.0f, 0, 360, 48, alpha(Color{255, 250, 235, 255}, m.flash * 0.8f));
++            for (int k = 0; k < 10; ++k) // faíscas
++            {
++                const float a = (k * 36.0f + 10.0f) * DEG2RAD, d = base * (1.2f + grow * 6.0f);
++                DrawCircleV(Vector2{p.x + std::cos(a) * d, p.y + std::sin(a) * d}, std::max(1.5f, base * 0.18f * m.flash), alpha(cor, m.flash));
++            }
 +        }
 +        EndScissorMode();
 +        DrawRectangle(static_cast<int>(panel.x + 2), static_cast<int>(view.y + view.height), static_cast<int>(panel.width - 4),
@@ -8110,7 +8206,7 @@ index 45cb9d2..38ea6af 100644
 +        int y = static_cast<int>(view.y + view.height + font * 0.4f);
 +        const int x = static_cast<int>(panel.x + font);
 +        const Color nameColor = t.type == 2 ? Color{245, 140, 70, 255} : t.type == 1 ? Color{235, 200, 120, 255} : t.type == 3 ? kRegiaoCor[std::clamp(t.region, 0, 4)] : Color{230, 225, 210, 255};
-+        const char *kind = t.type == 2 ? "Chave" : t.type == 1 ? "Notável" : t.type == 3 ? "Entrada" : "";
++        const char *kind = t.ability >= 0 ? "Habilidade ativa (L3/R3)" : t.type == 2 ? "Chave" : t.type == 1 ? "Notável" : t.type == 3 ? "Entrada" : "";
 +        DrawText(t.name.c_str(), x, y, font, nameColor);
 +        if (*kind)
 +            DrawText(kind, x + MeasureText(t.name.c_str(), font) + font, y + (font - small) / 2, small, Color{150, 145, 135, 255});
@@ -8121,13 +8217,15 @@ index 45cb9d2..38ea6af 100644
 +                           : rpg.freePoints <= 0 ? "Sem pontos livres: suba de nível ou derrote um chefe" : "Fora de alcance: pegue antes um nó ligado a este";
 +        DrawText(status, x, y, small, t.available ? Color{214, 170, 84, 255} : Color{150, 145, 135, 255});
 +        y += static_cast<int>(small * 1.5f);
-+        DrawText("Direcional: escolher   X: pegar   L2/R2 ou roda: zoom   Arrastar: mover   L1/R1: aba   O ou R3: fechar", x, y, small, Color{150, 145, 135, 255});
++        DrawText("Direcional/analógico esq.: escolher   X: pegar   Analógico dir., L2/R2: zoom   L1/R1: aba   O: fechar", x, y, small, Color{150, 145, 135, 255});
 +    }
 +
 +    void updateGfxMenu(bool allowR3)
 +    {
 +        GfxMenu &m = g_gfxMenu;
 +        const char step = gfxScriptStep();
++        if (step == 'h' || step == 'j')
++            mksm_rpg::useAbility(0, step == 'j');
 +        const auto pressedOn = [](int pad, int button) { return IsGamepadAvailable(pad) && IsGamepadButtonPressed(pad, button); };
 +        const auto pressed = [&m, step, &pressedOn](int button)
 +        {
@@ -8192,7 +8290,15 @@ index 45cb9d2..38ea6af 100644
 +
 +            else if (m.tab == TabRpg)
 +            {
-+                if (accept && m.row == RpgRespec) // X duas vezes: a árvore inteira volta para os pontos (gasta um refazer)
++                if ((left || right || accept) && (m.row == RpgSlotL3 || m.row == RpgSlotR3)) // troca a habilidade do botão
++                {
++                    std::vector<int> options = mksm_rpg::unlockedAbilities(m.rpgPlayer);
++                    options.insert(options.begin(), -1);
++                    const int slot = m.row == RpgSlotL3 ? 0 : 1, cur = mksm_rpg::snapshot(m.rpgPlayer).slotAbility[slot];
++                    const int at = static_cast<int>(std::find(options.begin(), options.end(), cur) - options.begin()), count = static_cast<int>(options.size());
++                    mksm_rpg::setAbilitySlot(m.rpgPlayer, slot, options[((at < count ? at : 0) + (left ? count - 1 : 1)) % count]);
++                }
++                else if (accept && m.row == RpgRespec) // X duas vezes: a árvore inteira volta para os pontos (gasta um refazer)
 +                {
 +                    if (m.confirmReset)
 +                        mksm_rpg::respec(m.rpgPlayer);
@@ -8200,7 +8306,8 @@ index 45cb9d2..38ea6af 100644
 +                }
 +            }
 +            else if (m.tab == TabTree)
-+                updateTreeTab(m, up, down, left, right, accept, pressed(GAMEPAD_BUTTON_LEFT_TRIGGER_2), pressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_2));
++                updateTreeTab(m, up, down, left, right, accept, step == 'z' || pressed(GAMEPAD_BUTTON_LEFT_TRIGGER_2),
++                              step == 'Z' || pressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_2));
 +            else if (m.tab == 0 && (left || right || accept) && (m.row != RowReset || accept))
 +                changeGfxRow(m.row, left ? -1 : 1);
 +            else if (m.tab == TabCtl && accept && m.row == CtlReset)
@@ -8436,6 +8543,9 @@ index 45cb9d2..38ea6af 100644
 +                    std::snprintf(respecLabel, sizeof respecLabel, "Refazer a árvore (livre)");
 +                else
 +                    std::snprintf(respecLabel, sizeof respecLabel, "Refazer a árvore (resta%s %d)", rpg.respecs == 1 ? "" : "m", rpg.respecs);
++                for (int k = 0; k < 2; ++k)
++                    drawRow(k ? RpgSlotR3 : RpgSlotL3, k ? "Habilidade no R3" : "Habilidade no L3",
++                            rpg.slotAbility[k] >= 0 ? std::string("< ") + mksm_rpg::abilityName(rpg.slotAbility[k]) + " >" : std::string("< nenhuma >"));
 +                drawRow(RpgRespec, m.confirmReset ? "Refazer a árvore: X de novo para confirmar" : respecLabel, "", rpg.respecFree || (rpg.respecs > 0 && rpg.spentPoints > 0));
 +                drawRow(RpgClose, "Fechar", "");
 +            }
@@ -8653,6 +8763,17 @@ index 45cb9d2..38ea6af 100644
 +                std::snprintf(bannerSub, sizeof(bannerSub), "+%d ponto%s · Select e R3 para distribuir", pts, pts == 1 ? "" : "s");
 +                bannerUntil = GetTime() + 3.0;
 +            }
++            static uint32_t seen[2] = {0, 0}; // habilidade usada: o nome dela em destaque
++            if (const mksm_rpg::Snapshot sj = j == 0 ? p1 : mksm_rpg::snapshot(1); sj.activations != seen[j])
++            {
++                seen[j] = sj.activations;
++                if (sj.lastActivated >= 0 && (j == 0 || p1.coop))
++                {
++                    std::snprintf(banner, sizeof(banner), "%s!", mksm_rpg::abilityName(sj.lastActivated));
++                    std::snprintf(bannerSub, sizeof(bannerSub), "%sHabilidade ativa", p1.coop ? (j == 0 ? "Jogador 1 · " : "Jogador 2 · ") : "");
++                    bannerUntil = GetTime() + 1.8;
++                }
++            }
 +        }
 +        // inPlay e gameAlive caem por um quadro ou outro num engasgo; o indicador só some depois de meio segundo assim (piscava).
 +        // 0x4D8C20 = 1 só com o HUD do jogo na tela (0 nas cenas, no Game Over e no carregamento): some junto com ele.
@@ -8696,6 +8817,26 @@ index 45cb9d2..38ea6af 100644
 +                const float pulse = 0.6f + 0.4f * std::sin(static_cast<float>(GetTime()) * 4.0f);
 +                hudText(plus, x, pos.y, size, Color{120, 230, 90, static_cast<unsigned char>(255 * pulse)});
 +            }
++            // atalhos das habilidades numa linha, embaixo da barra de vida do jogo (mais abaixo fica o aviso de item do jogo):
++            // em uso (amarelo), recarregando (cinza) ou prontas (verde)
++            char slot[2][96] = {"", ""};
++            Color slotColor[2];
++            float slotsW = 0.0f;
++            for (int k = 0; k < 2; ++k)
++                if (const int h = rpg.slotAbility[k]; h >= 0)
++                {
++                    const int sec = rpg.slotActiveSec[k] > 0 ? rpg.slotActiveSec[k] : rpg.slotCooldownSec[k];
++                    if (sec > 0)
++                        std::snprintf(slot[k], sizeof slot[k], "%s %s %ds", k ? "R3" : "L3", mksm_rpg::abilityName(h), sec);
++                    else
++                        std::snprintf(slot[k], sizeof slot[k], "%s %s", k ? "R3" : "L3", mksm_rpg::abilityName(h));
++                    slotColor[k] = rpg.slotActiveSec[k] > 0 ? hudYellow : rpg.slotCooldownSec[k] > 0 ? Color{150, 145, 135, 255} : Color{120, 230, 90, 255};
++                    slotsW += smallCaps(slot[k], 0, 0, small, slotColor[k], false) + (slotsW > 0.0f ? font : 0.0f);
++                }
++            float sx = j == 0 ? pos.x : pos.x - slotsW;
++            for (int k = 0; k < 2; ++k)
++                if (slot[k][0])
++                    sx += smallCaps(slot[k], sx, at(0.0f, 0.165f).y, small, slotColor[k]) + font;
 +        }
 +        if (const double left = bannerUntil - GetTime(); left > 0.0)
 +        {
@@ -8720,7 +8861,7 @@ index 45cb9d2..38ea6af 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1655,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +1796,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -8745,7 +8886,7 @@ index 45cb9d2..38ea6af 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1671,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +1812,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -8773,7 +8914,7 @@ index 45cb9d2..38ea6af 100644
          return;
      }
  
-@@ -450,13 +1712,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +1853,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -8810,7 +8951,7 @@ index 45cb9d2..38ea6af 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +1750,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +1891,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -8846,7 +8987,7 @@ index 45cb9d2..38ea6af 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +1789,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +1930,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -8855,7 +8996,7 @@ index 45cb9d2..38ea6af 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +1811,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +1952,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -8866,7 +9007,7 @@ index 45cb9d2..38ea6af 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +1837,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +1978,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -8876,7 +9017,7 @@ index 45cb9d2..38ea6af 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +1977,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +2118,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -8972,7 +9113,7 @@ index 45cb9d2..38ea6af 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2062,75 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2203,75 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -9018,7 +9159,8 @@ index 45cb9d2..38ea6af 100644
 +                std::fprintf(stderr, "[pgo] perfil gravado aos %d s\n", at);
 +                std::_Exit(0);
 +            }).detach();
-+#endif
+ #endif
+-        SetTargetFPS(60);
 +        // Test harness: PS2X_DUMP_RAM_AT="70,74" writes ram_<s>.bin (32 MB) and vu1_<s>.bin at those seconds.
 +        if (const char *dumpAt = std::getenv("PS2X_DUMP_RAM_AT"))
 +        {
@@ -9044,13 +9186,12 @@ index 45cb9d2..38ea6af 100644
 +                }
 +            }).detach();
 +        }
- #endif
--        SetTargetFPS(60);
++#endif
 +        SetTargetFPS(gfx().vsync ? 240 : 60); // com vsync quem segura o ritmo é a troca do buffer (applyVsync)
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2366,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2507,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -9061,7 +9202,7 @@ index 45cb9d2..38ea6af 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3608,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +3749,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -9073,7 +9214,7 @@ index 45cb9d2..38ea6af 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +3759,16 @@ void PS2Runtime::run()
+@@ -2360,13 +3900,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9090,7 +9231,7 @@ index 45cb9d2..38ea6af 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +3790,63 @@ void PS2Runtime::run()
+@@ -2388,9 +3931,63 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -9155,7 +9296,7 @@ index 45cb9d2..38ea6af 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +3857,248 @@ void PS2Runtime::run()
+@@ -2401,25 +3998,256 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9362,6 +9503,14 @@ index 45cb9d2..38ea6af 100644
 +        std::memcpy(&selectPause, m_memory.getRDRAM() + 0x6BEE2Cu, 4u);
 +        std::memcpy(&inGameMenu, m_memory.getRDRAM() + 0x4C49E8u, 4u);
 +        updateGfxMenu(inPlay == 0u || selectPause == 1u); // a pausa do Select também conta 0x4F4B68 = 1
++        if (inPlay == 1u && selectPause == 0u && inGameMenu == 0u && !g_gfxMenu.open) // na luta: L3 e R3 usam as habilidades da árvore
++            for (int pad = 0; pad < 2; ++pad)
++            {
++                if (boundPressed(pad, "L3"))
++                    mksm_rpg::useAbility(pad, 0);
++                if (boundPressed(pad, "R3"))
++                    mksm_rpg::useAbility(pad, 1);
++            }
 +        updateRpgDifficulty(m_memory.getRDRAM());
 +        {
 +            // 0x50BC14 é 0 nos menus e 1 numa partida (carregamento e pausa inclusos); save+0x88: 0 sozinho, 1 co-op.
@@ -9418,7 +9567,7 @@ index 45cb9d2..38ea6af 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4109,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4258,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -9627,7 +9776,7 @@ index 45cb9d2..38ea6af 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4327,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4476,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

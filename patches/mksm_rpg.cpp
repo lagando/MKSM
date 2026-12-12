@@ -165,6 +165,17 @@ namespace mksm_rpg
             return std::max<int32_t>(1, static_cast<int32_t>(std::lround(d)));
         }
 
+        // Habilidades ativas (pedido do usuário, 12/12): nós da árvore que liberam um efeito com duração e recarga, usado com L3
+        // ou R3 na luta (o jogo não usa esses botões). duracao 0 = na hora.
+        struct Habilidade { const char *nome; int duracao, recarga; }; // segundos
+        constexpr Habilidade kHabilidades[] = {
+            {"Frenesi de Sangue", 8, 40}, {"Lâmina Faminta", 10, 45}, {"Pele de Ferro", 6, 45}, {"Segundo Fôlego", 0, 60},
+            {"Meditação", 8, 50}, {"Exibir-se", 15, 60}, {"Fúria Desperta", 8, 45}, {"Grito de Guerra", 10, 60},
+        };
+        constexpr int kHabCount = static_cast<int>(std::size(kHabilidades));
+        enum { HabFrenesi, HabLamina, HabPeleFerro, HabFolego, HabMeditacao, HabExibir, HabFuria, HabGrito };
+        std::atomic<uint32_t> g_vsync{0}; // contador de vsync do jogo (0x67B79C), copiado a cada quadro: duração das habilidades
+
         // Um perfil por jogador: no co-op cada um tem XP, nível e árvore próprios. POD: vai inteiro no save state.
         constexpr int kMaxNos = 512;
         struct Player
@@ -182,6 +193,11 @@ namespace mksm_rpg
             bool imortalUsado = false; // a chave Imortal já salvou nesta sala
             uint32_t ultimoAcerto = 0; // vsync do último acerto dado
             int combo = 0;             // acertos seguidos (zera ao apanhar ou 2 s sem acertar): Fúria Sem Fim, dano de combo
+            int8_t atalho[2] = {-1, -1}; // habilidade no L3 e no R3 (índice em kHabilidades), -1 nenhuma
+            int8_t pedido = -1;          // habilidade pedida pelo botão, aplicada no quadro seguinte (hookFrame)
+            uint32_t ativaAte[kHabCount] = {}, recargaAte[kHabCount] = {}; // vsync em que acaba o efeito e a recarga
+            uint32_t ativacoes = 0;      // conta os usos (a janela mostra o nome quando muda)
+            int8_t ultimaAtiva = -1;
         };
         struct State
         {
@@ -200,7 +216,34 @@ namespace mksm_rpg
         int levelLocked(const Player &p) { return levelFor(cfg(), p.xpGained); }
         Player *playerLocked(int i) { return i >= 0 && i < 2 ? &g_state.players[i] : nullptr; }
 
+        // Efeitos das habilidades em andamento (somam como os nós).
+        void aplicaHabilidades(Efeitos &e, const Player &p)
+        {
+            const uint32_t agora = g_vsync.load(std::memory_order_relaxed);
+            const auto ativa = [&](int h) { return p.ativaAte[h] > agora; };
+            if (ativa(HabFrenesi)) e.v[EfDano] += 0.25, e.v[EfRoubo] += 0.10;
+            if (ativa(HabLamina)) e.v[EfGolpeFinal] += 1.0, e.v[EfSede] += 0.05;
+            if (ativa(HabPeleFerro)) e.v[EfRecebidoMais] *= 0.3;
+            if (ativa(HabMeditacao)) e.v[EfRegen] += 0.03;
+            if (ativa(HabExibir)) e.v[EfXpMais] *= 2.0;
+            if (ativa(HabFuria)) e.v[EfDanoMais] *= 1.5;
+            if (ativa(HabGrito)) e.v[EfDano] += 0.25, e.v[EfRecebidoMais] *= 0.8;
+        }
+
 #include "mksm_arvore.inc"
+
+        // Nó de habilidade recém-pego: ela vai para o primeiro botão livre (a aba RPG troca depois).
+        void atalhoNovo(Player &p, int node)
+        {
+            const int h = arvore().nos[node].ativa;
+            if (h >= 0 && p.atalho[0] != h && p.atalho[1] != h)
+                for (int8_t &s : p.atalho)
+                    if (s < 0)
+                    {
+                        s = static_cast<int8_t>(h);
+                        break;
+                    }
+        }
 
         // Chefes da história (blocos do inimigo): derrotar cada um dá +1 ponto da árvore, uma vez por save (bit em Player::chefes).
         // Goro e Kintaro têm duas versões; as versões "Boss" do Versus são as lutas da história.
@@ -290,6 +333,14 @@ namespace mksm_rpg
                         p.refazerFinal = value != 0;
                     else if (key == "CHEFES" + suf)
                         p.chefes = static_cast<uint32_t>(value);
+                    else if (key == "ATALHOS" + suf) // habilidade no L3 e no R3 (-1 nenhuma); conferidas no quadro seguinte
+                    {
+                        const int l3 = std::atoi(line.c_str() + eq + 1);
+                        const size_t comma = line.find(',', eq);
+                        const int r3 = comma == std::string::npos ? -1 : std::atoi(line.c_str() + comma + 1);
+                        p.atalho[0] = static_cast<int8_t>(l3 >= 0 && l3 < kHabCount ? l3 : -1);
+                        p.atalho[1] = static_cast<int8_t>(r3 >= 0 && r3 < kHabCount ? r3 : -1);
+                    }
                     else
                         for (const char *k : kAtributosAntigos)
                             if (key == k + suf && value > 0)
@@ -329,6 +380,7 @@ namespace mksm_rpg
                         out << (k++ ? "," : "") << a.nos[n].id;
                 out << '\n' << "REFAZER" << kSuffix[j] << '=' << p.refazer << '\n' << "REFAZER_FINAL" << kSuffix[j] << '=' << p.refazerFinal << '\n';
                 out << "CHEFES" << kSuffix[j] << '=' << p.chefes << '\n';
+                out << "ATALHOS" << kSuffix[j] << '=' << int(p.atalho[0]) << ',' << int(p.atalho[1]) << '\n';
             }
         }
 
@@ -1964,6 +2016,42 @@ namespace mksm_rpg
                     }
                 }
                 g_state.coop = mode == 1u;
+                g_vsync.store(rd32(rdram, 0x67B79Cu), std::memory_order_relaxed);
+                if (g_state.active && save && mode <= 1u) // habilidades ativas: atalhos L3/R3 e o pedido do botão
+                {
+                    const Arvore &a = arvore();
+                    for (int j = 0; j < 2; ++j)
+                    {
+                        Player &p = g_state.players[j];
+                        bool liberada[kHabCount] = {};
+                        for (size_t n = 0; n < a.nos.size(); ++n)
+                            if (a.nos[n].ativa >= 0 && pego(p, static_cast<int>(n)))
+                                liberada[a.nos[n].ativa] = true;
+                        for (int8_t &s : p.atalho)
+                            if (s >= 0 && (s >= kHabCount || !liberada[s]))
+                                s = -1; // refez a árvore: o atalho sai
+                        const int h = p.pedido;
+                        p.pedido = -1;
+                        const uint32_t agora = g_vsync.load(std::memory_order_relaxed);
+                        if (h < 0 || h >= kHabCount || !liberada[h] || agora < p.recargaAte[h] || !objs[j] || !inGameplay(rdram))
+                            continue;
+                        p.ativaAte[h] = agora + static_cast<uint32_t>(kHabilidades[h].duracao) * 60u;
+                        p.recargaAte[h] = agora + static_cast<uint32_t>(kHabilidades[h].recarga) * 60u;
+                        ++p.ativacoes, p.ultimaAtiva = static_cast<int8_t>(h);
+                        if (h == HabFolego) // cura 30% da vida na hora
+                        {
+                            const int32_t hp = static_cast<int32_t>(rd32(rdram, objs[j] + 0x398u)), max = static_cast<int32_t>(rd32(rdram, objs[j] + 0x3A0u));
+                            if (hp > 0 && hp < max)
+                            {
+                                const int32_t now = std::min(max, hp + max * 3 / 10);
+                                wr32(rdram, objs[j] + 0x398u, static_cast<uint32_t>(now));
+                                hudHealed(rdram, now - hp);
+                            }
+                        }
+                        if (h == HabGrito && mode == 1u && objs[1 - j]) // Ko-op: o parceiro também
+                            g_state.players[1 - j].ativaAte[HabGrito] = p.ativaAte[HabGrito];
+                    }
+                }
                 if (g_state.active && save && mode <= 1u)
                     for (int j = 0; j < 2; ++j)
                         g_state.extraInimigo[j] = extraInimigo(cfg(), g_state.players[j], rd32(rdram, save + 0x4BE4u + static_cast<uint32_t>(j) * 0x60u));
@@ -2136,7 +2224,7 @@ namespace mksm_rpg
                             for (size_t n = 0; n < a.nos.size(); ++n)
                                 if (a.nos[n].id == id)
                                     for (Player &p : g_state.players)
-                                        marca(p, static_cast<int>(n), true);
+                                        marca(p, static_cast<int>(n), true), atalhoNovo(p, static_cast<int>(n));
                     }
                     if (rpg)
                         std::fprintf(stderr, "[rpg] jogo novo no modo RPG\n");
@@ -2427,6 +2515,15 @@ namespace mksm_rpg
         s.enemyDamagePct = static_cast<int>(std::lround(c.enemyDamage + c.enemyPerLevel * (s.level - 1) + g_state.extraInimigo[j]));
         s.enemyHealthPct = static_cast<int>(std::lround(c.enemyHealth + c.enemyPerLevel * (s.level - 1) + g_state.extraInimigo[j]));
         s.bossHealthPct = static_cast<int>(std::lround(c.bossHealth));
+        const uint32_t agora = g_vsync.load(std::memory_order_relaxed);
+        for (int k = 0; k < 2; ++k)
+            if (const int h = p.atalho[k]; h >= 0)
+            {
+                s.slotAbility[k] = h;
+                s.slotActiveSec[k] = p.ativaAte[h] > agora ? static_cast<int>((p.ativaAte[h] - agora + 59u) / 60u) : 0;
+                s.slotCooldownSec[k] = p.recargaAte[h] > agora ? static_cast<int>((p.recargaAte[h] - agora + 59u) / 60u) : 0;
+            }
+        s.activations = p.ativacoes, s.lastActivated = p.ultimaAtiva;
         return s;
     }
 
@@ -2446,6 +2543,7 @@ namespace mksm_rpg
             t.x = no.x, t.y = no.y, t.type = no.tipo, t.region = no.regiao;
             t.name = no.nome, t.text = no.texto, t.links = no.viz;
             t.taken = pegoOuEntrada(p, region, static_cast<int>(n));
+            t.ability = no.ativa;
             t.available = livre && alcancavel(p, region, static_cast<int>(n));
         }
         return out;
@@ -2459,6 +2557,7 @@ namespace mksm_rpg
         if (!g_state.active || freeLocked(p) <= 0 || !alcancavel(p, g_state.regiao[j], node))
             return false;
         marca(p, node, true);
+        atalhoNovo(p, node);
         p.aviso = false;
         return true;
     }
@@ -2473,6 +2572,37 @@ namespace mksm_rpg
         if (!cfg().refazerLivre)
             --p.refazer;
         return true;
+    }
+
+    void useAbility(int player, int slot)
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        Player &p = g_state.players[std::clamp(player, 0, 1)];
+        if (g_state.active && slot >= 0 && slot < 2 && p.atalho[slot] >= 0)
+            p.pedido = p.atalho[slot];
+    }
+    const char *abilityName(int ability) { return ability >= 0 && ability < kHabCount ? kHabilidades[ability].nome : ""; }
+    std::vector<int> unlockedAbilities(int player)
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const Player &p = g_state.players[std::clamp(player, 0, 1)];
+        const Arvore &a = arvore();
+        std::vector<int> out;
+        for (size_t n = 0; n < a.nos.size(); ++n)
+            if (a.nos[n].ativa >= 0 && pego(p, static_cast<int>(n)) && std::find(out.begin(), out.end(), a.nos[n].ativa) == out.end())
+                out.push_back(a.nos[n].ativa);
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+    void setAbilitySlot(int player, int slot, int ability)
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        Player &p = g_state.players[std::clamp(player, 0, 1)];
+        if (slot < 0 || slot > 1 || ability < -1 || ability >= kHabCount)
+            return;
+        if (ability >= 0 && p.atalho[1 - slot] == ability) // a mesma no outro botão: troca
+            p.atalho[1 - slot] = p.atalho[slot];
+        p.atalho[slot] = static_cast<int8_t>(ability);
     }
 
     std::vector<std::string> effectSummary(int player)

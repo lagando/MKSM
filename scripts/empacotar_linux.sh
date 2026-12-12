@@ -119,7 +119,9 @@ MODO RPG (opcional, só em jogo novo)
   Single Player ou Ko-op -> personagem -> na escolha de dificuldade, cursor no HARD e aperte L3
   (F2 no teclado): aparece "RPG" ao lado do Hard. O jogo fica sempre no Hard, com inimigos mais fortes.
   Matar inimigos dá XP: o nível aparece acima do "EXP" (no Ko-op, um para cada jogador).
-  Subiu de nível (ou derrotou um chefe): pausa (Select) e R3 (ou F1), aba Árvore: direcional escolhe, X pega o nó.
+  Subiu de nível (ou derrotou um chefe): pausa (Select) e R3 (ou F1), aba Árvore: direcional ou analógico esquerdo
+  escolhe, X pega o nó, analógico direito dá zoom. Algumas pontas dão habilidades ativas: na luta, L3 e R3 usam
+  (o HUD mostra embaixo da barra de vida; a aba RPG escolhe qual vai em cada botão).
   Cada lutador começa na região dele; só se pega um nó ligado a outro já pego. Refazer a árvore: 1 vez por save
   (aba RPG), e mais 1 ao abrir a sala final. No Ko-op, cada jogador abre a janela com o R3 do próprio controle.
   Na tela Load Game, os saves RPG mostram "RPG · Nível N". Um save RPG continua RPG; gravar um jogo normal
