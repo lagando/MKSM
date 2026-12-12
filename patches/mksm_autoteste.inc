@@ -10,7 +10,7 @@
     {
         Arvore a;
         std::string erro;
-        if (!parseArvore(kArvorePadrao, a, erro) || a.nos.size() != 440 || a.regiaoDe[90] != RegFuria || a.regiaoDe[47] != RegPedra)
+        if (!parseArvore(kArvorePadrao, a, erro) || a.nos.size() != 744 || a.regiaoDe[90] != RegFuria || a.regiaoDe[47] != RegPedra)
             return false;
         // arquivos quebrados: recusados com motivo
         const char *ruins[] = {
@@ -73,9 +73,9 @@
             std::fabs(bonusSituacao(sus, 50, 100, 50, 100) - 1.0) > 1e-9 || std::fabs(bonusSituacao(fin, 50, 100, 19, 100) - 1.5) > 1e-9 ||
             std::fabs(bonusSituacao(fin, 50, 100, 20, 100) - 1.0) > 1e-9)
             return false;
-        { // cada notável do meio leva a dois ramos e a ponte liga ao vizinho (de onde veio, dois ramos, a ponte); anel de fora
+        { // cada trecho tem dois caminhos: o notável do meio liga a 2 de onde veio, 4 dos dois ramos e à ponte; anel de fora
             const int meio = noDe(g, "sabx"), anel = noDe(g, "r1a"), ativa = noDe(g, "saaabx");
-            if (meio < 0 || g.nos[meio].viz.size() != 4 || anel < 0 || g.nos[anel].viz.size() != 2 || ativa < 0 || g.nos[ativa].ativa != HabFrenesi)
+            if (meio < 0 || g.nos[meio].viz.size() != 7 || anel < 0 || g.nos[anel].viz.size() != 2 || ativa < 0 || g.nos[ativa].ativa != HabFrenesi)
                 return false;
             Player h; // habilidade em andamento entra nos efeitos: Pele de Ferro, 70% menos dano recebido
             h.ativaAte[HabPeleFerro] = ~0u;

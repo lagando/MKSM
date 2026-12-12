@@ -177,7 +177,7 @@ namespace mksm_rpg
         std::atomic<uint32_t> g_vsync{0}; // contador de vsync do jogo (0x67B79C), copiado a cada quadro: duração das habilidades
 
         // Um perfil por jogador: no co-op cada um tem XP, nível e árvore próprios. POD: vai inteiro no save state.
-        constexpr int kMaxNos = 512;
+        constexpr int kMaxNos = 1024;
         struct Player
         {
             int64_t xpGained = 0;

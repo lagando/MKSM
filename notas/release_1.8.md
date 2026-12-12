@@ -3,7 +3,7 @@
 ## RPG mode
 
 - **Passive skill tree instead of the six attributes:** 1 point per level and 1 more per story boss.
-  - **Size and layout:** 440 nodes in four regions (Blood, Stone, Spirit, Fury). The branches split in two and link into a web, with an outer ring between regions.
+  - **Size and layout:** 744 nodes in four regions (Blood, Stone, Spirit, Fury). The branches split in two and link into a web, with an outer ring between regions. Every stretch has two paths with different stats, so each point offers a choice.
   - **Starting point:** each fighter starts in their own region.
   - **Respec:** once per save, plus once more when you open the final room.
   - **Tree screen:** opens with Select → R3 (or F1). The D-pad or left stick picks a node, and the right stick zooms out to the whole tree. The path you took lights up.
