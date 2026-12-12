@@ -205,6 +205,7 @@ CONFIGURAÇÃO
   Idioma / Language: primeira linha do menu Gráfico (inglês, português ou espanhol; troca os menus e avisos do jogo e as
   telas do RPG). Outro idioma: na pasta idiomas/, copie o en_modelo.txt para <código>.txt (ex.: es.txt) e
   traduza o lado direito das linhas; os textos do jogo entram no mesmo arquivo (números em jogo_original.txt).
+  Falas e narração: preencha o "traducao" em idiomas/falas_pt.json (ou falas_es.json) e abra o jogo de novo.
   PC com placa de vídeo fraca: no menu Gráfico, ponha a Predefinição em "Mínimo".
 
 MODO RPG (opcional, só em jogo novo)

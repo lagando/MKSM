@@ -166,13 +166,271 @@ namespace mksm_idioma
             return ruins;
         }
 
+        // Leitor de JSON pequeno para idiomas/falas_<código>.json (fronteira de confiança: o arquivo é do usuário): objetos,
+        // listas, textos com escapes (\n \" \\ \uXXXX, com pares substitutos), números, true/false/null; até 32 níveis.
+        struct Json
+        {
+            enum Tipo { Nulo, Logico, Numero, Texto, Lista, Objeto } tipo = Nulo;
+            std::string texto; // UTF-8
+            double numero = 0;
+            std::vector<Json> itens;
+            std::vector<std::pair<std::string, Json>> campos;
+            const Json *campo(const char *nome) const
+            {
+                for (const auto &[k, v] : campos)
+                    if (k == nome)
+                        return &v;
+                return nullptr;
+            }
+        };
+        struct LeitorJson
+        {
+            const std::string &s;
+            size_t p = 0;
+            int nivel = 0;
+            void espacos()
+            {
+                while (p < s.size() && (s[p] == ' ' || s[p] == '\t' || s[p] == '\r' || s[p] == '\n'))
+                    ++p;
+            }
+            bool literal(const char *w)
+            {
+                const size_t n = std::strlen(w);
+                if (s.compare(p, n, w) != 0)
+                    return false;
+                p += n;
+                return true;
+            }
+            bool hex4(uint32_t &c)
+            {
+                c = 0;
+                for (int k = 0; k < 4; ++k, ++p)
+                {
+                    const char h = p < s.size() ? s[p] : '\0';
+                    const int d = h >= '0' && h <= '9' ? h - '0' : h >= 'a' && h <= 'f' ? h - 'a' + 10 : h >= 'A' && h <= 'F' ? h - 'A' + 10 : -1;
+                    if (d < 0)
+                        return false;
+                    c = c << 4 | static_cast<uint32_t>(d);
+                }
+                return true;
+            }
+            static void utf8(std::string &o, uint32_t c)
+            {
+                if (c < 0x80)
+                    o += static_cast<char>(c);
+                else if (c < 0x800)
+                    o += static_cast<char>(0xC0 | c >> 6), o += static_cast<char>(0x80 | (c & 0x3F));
+                else if (c < 0x10000)
+                    o += static_cast<char>(0xE0 | c >> 12), o += static_cast<char>(0x80 | (c >> 6 & 0x3F)), o += static_cast<char>(0x80 | (c & 0x3F));
+                else
+                    o += static_cast<char>(0xF0 | c >> 18), o += static_cast<char>(0x80 | (c >> 12 & 0x3F)),
+                        o += static_cast<char>(0x80 | (c >> 6 & 0x3F)), o += static_cast<char>(0x80 | (c & 0x3F));
+            }
+            bool texto(std::string &o)
+            {
+                if (p >= s.size() || s[p] != '"')
+                    return false;
+                for (++p; p < s.size();)
+                {
+                    const char c = s[p++];
+                    if (c == '"')
+                        return true;
+                    if (static_cast<unsigned char>(c) < 0x20)
+                        return false;
+                    if (c != '\\')
+                    {
+                        o += c;
+                        continue;
+                    }
+                    const char e = p < s.size() ? s[p++] : '\0';
+                    uint32_t u = 0, u2 = 0;
+                    switch (e)
+                    {
+                    case '"': case '\\': case '/': o += e; break;
+                    case 'n': o += '\n'; break;
+                    case 't': o += '\t'; break;
+                    case 'r': o += '\r'; break;
+                    case 'b': o += '\b'; break;
+                    case 'f': o += '\f'; break;
+                    case 'u':
+                        if (!hex4(u) || (u >= 0xDC00 && u < 0xE000))
+                            return false;
+                        if (u >= 0xD800 && u < 0xDC00) // par substituto
+                        {
+                            if (!literal("\\u") || !hex4(u2) || u2 < 0xDC00 || u2 >= 0xE000)
+                                return false;
+                            u = 0x10000 + ((u - 0xD800) << 10) + (u2 - 0xDC00);
+                        }
+                        utf8(o, u);
+                        break;
+                    default: return false;
+                    }
+                }
+                return false;
+            }
+            bool valor(Json &v)
+            {
+                espacos();
+                if (p >= s.size() || ++nivel > 32)
+                    return false;
+                bool ok = false;
+                if (s[p] == '{' || s[p] == '[')
+                {
+                    const bool objeto = s[p++] == '{';
+                    v.tipo = objeto ? Json::Objeto : Json::Lista;
+                    espacos();
+                    if (p < s.size() && s[p] == (objeto ? '}' : ']'))
+                        ++p, ok = true;
+                    else
+                        for (;;)
+                        {
+                            Json x;
+                            std::string k;
+                            espacos();
+                            if (objeto && (!texto(k) || (espacos(), p >= s.size() || s[p++] != ':')))
+                                break;
+                            if (!valor(x))
+                                break;
+                            if (objeto)
+                                v.campos.emplace_back(std::move(k), std::move(x));
+                            else
+                                v.itens.push_back(std::move(x));
+                            espacos();
+                            if (p < s.size() && s[p] == ',')
+                            {
+                                ++p;
+                                continue;
+                            }
+                            if (p < s.size() && s[p] == (objeto ? '}' : ']'))
+                                ++p, ok = true;
+                            break;
+                        }
+                }
+                else if (s[p] == '"')
+                    v.tipo = Json::Texto, ok = texto(v.texto);
+                else if (literal("true"))
+                    v.tipo = Json::Logico, v.numero = 1, ok = true;
+                else if (literal("false"))
+                    v.tipo = Json::Logico, ok = true;
+                else if (literal("null"))
+                    ok = true;
+                else if (s[p] == '-' || (s[p] >= '0' && s[p] <= '9'))
+                {
+                    char *fim = nullptr;
+                    v.numero = std::strtod(s.c_str() + p, &fim);
+                    ok = fim != s.c_str() + p, p = static_cast<size_t>(fim - s.c_str()), v.tipo = Json::Numero;
+                }
+                --nivel;
+                return ok;
+            }
+        };
+        bool leJson(const std::string &s, Json &raiz, size_t &parouEm)
+        {
+            LeitorJson l{s};
+            if (s.rfind("\xEF\xBB\xBF", 0) == 0) // BOM do Bloco de Notas
+                l.p = 3;
+            bool ok = l.valor(raiz);
+            l.espacos();
+            ok = ok && l.p == s.size();
+            parouEm = l.p;
+            return ok;
+        }
+        // Latin-1 (a fonte do jogo) -> texto JSON entre aspas, em UTF-8.
+        std::string jsonTexto(const std::string &latin1)
+        {
+            std::string o = "\"";
+            for (const char ch : latin1)
+            {
+                const unsigned char c = static_cast<unsigned char>(ch);
+                if (c == '"' || c == '\\')
+                    o += '\\', o += ch;
+                else if (c == '\n')
+                    o += "\\n";
+                else if (c < 0x20)
+                {
+                    char b[8];
+                    std::snprintf(b, sizeof b, "\\u%04x", c);
+                    o += b;
+                }
+                else
+                    LeitorJson::utf8(o, c);
+            }
+            return o + "\"";
+        }
+
+        // As falas dos personagens ("Nome:" e quebra de linha no começo) e a narração da história: o que fica para quem tiver
+        // os direitos traduzir (idiomas/falas_<código>.json).
+        bool ehFala(uint32_t num, const std::string &t)
+        {
+            static constexpr uint32_t kNarracao[] = {0x16, 0x17, 0x28, 0x29, 0x2a, 0x2b, 0x48, 0x4c, 0xb3, 0xb4, 0xb5, 0xb6, 0xb7};
+            if (std::find(std::begin(kNarracao), std::end(kNarracao), num) != std::end(kNarracao))
+                return true;
+            const size_t dp = t.find(":\n");
+            if (dp == std::string::npos || dp < 2 || dp > 26 || !std::isupper(static_cast<unsigned char>(t[0])))
+                return false;
+            for (size_t k = 1; k < dp; ++k)
+                if (!std::isalpha(static_cast<unsigned char>(t[k])) && !std::strchr(" .'-", t[k]))
+                    return false;
+            return true;
+        }
+
+        // idiomas/falas_<código>.json: aplica as entradas com "traducao" preenchida (as vazias ficam com o original).
+        void carregaFalas(const std::string &texto, Idioma &id, const std::string &origem)
+        {
+            Json raiz;
+            size_t parou = 0;
+            if (!leJson(texto, raiz, parou))
+            {
+                const long linha = 1 + std::count(texto.begin(), texto.begin() + static_cast<long>(std::min(parou, texto.size())), '\n');
+                std::fprintf(stderr, "[idioma] %s: JSON com erro perto da linha %ld; nada dele foi aplicado\n", origem.c_str(), linha);
+                return;
+            }
+            const Json *falas = raiz.campo("falas");
+            if (!falas || falas->tipo != Json::Lista)
+            {
+                std::fprintf(stderr, "[idioma] %s: falta a lista \"falas\"\n", origem.c_str());
+                return;
+            }
+            int usadas = 0;
+            for (const Json &f : falas->itens)
+            {
+                const Json *num = f.campo("numero"), *tr = f.campo("traducao");
+                uint32_t n = 0;
+                if (!tr || tr->tipo != Json::Texto || tr->texto.empty())
+                    continue;
+                const bool ok = num && ((num->tipo == Json::Texto && numeroJogo(num->texto, n)) ||
+                                        (num->tipo == Json::Numero && num->numero >= 0 && num->numero < 65536 && (n = static_cast<uint32_t>(num->numero), true)));
+                if (!ok || tr->texto.size() > 1000)
+                {
+                    if (origem != "autoteste")
+                        std::fprintf(stderr, "[idioma] %s: uma entrada sem \"numero\" válido (ou com texto longo demais) foi ignorada\n", origem.c_str());
+                    continue;
+                }
+                id.jogo[n] = paraJogo(tr->texto), ++usadas;
+            }
+            if (usadas && origem != "autoteste")
+                std::fprintf(stderr, "[idioma] %s: textos traduzidos aplicados: %d\n", origem.c_str(), usadas);
+        }
+
+        bool autotesteJson()
+        {
+            Idioma x;
+            carregaFalas("\xEF\xBB\xBF{\"falas\": [{\"numero\": \"0x1f\", \"original\": \"A\", \"traducao\": \"A\\u00e7\\u00e3o \\\"x\\\"\\nok\"},"
+                         " {\"numero\": 32, \"traducao\": \"\\ud83d\\ude00\"}, {\"numero\": \"0x21\", \"traducao\": \"\"}]}", x, "autoteste");
+            Json lixo;
+            size_t em = 0;
+            return x.jogo.size() == 2 && x.jogo[0x1f] == "A\xE7" "ao \"x\"\nok" && x.jogo[32] == "?" && !leJson("{\"a\": [1,]}", lixo, em) && em == 9 &&
+                   !leJson("[\"\\ud800\"]", lixo, em) && jsonTexto("\xE7\"\n") == "\"\xC3\xA7\\\"\\n\"" && ehFala(5, "Johnny Cage:\nOi") && !ehFala(5, "Nota: x\ny");
+        }
+
         bool autoteste()
         {
             Idioma x;
             return marcadores("Nível %d · %+.1f%% e %s, 25% de vida") == "%d %+.1f %s " && marcadores("50% mais") == "" &&
                    carrega("# c\n@nome = X\nA %d = B %d\nC %d = D %s\nE = \n0x1f = Ação: não\\nsim\n", x, "autoteste") == 2 &&
                    x.nome == "X" && x.t.size() == 1 && x.t["A %d"] == "B %d" && x.jogo[0x1f] == "A\xE7" "ao: nao\nsim" &&
-                   doJogo("A\xE7\n") == "A\xC3\xA7\\n" && paraJogo("l\nã5º") == "l\na5o" && paraJogo("\xE2\x80\x9Cx\xE2\x80\xA6\xE2\x80\x9D") == "\"x...\"";
+                   doJogo("A\xE7\n") == "A\xC3\xA7\\n" && paraJogo("l\nã5º") == "l\na5o" && paraJogo("\xE2\x80\x9Cx\xE2\x80\xA6\xE2\x80\x9D") == "\"x...\"" &&
+                   autotesteJson();
         }
 
         std::filesystem::path pasta() // idiomas/ ao lado do mksm.ini; vazia sem MKSM_INI
@@ -222,6 +480,15 @@ namespace mksm_idioma
                         v.push_back(Idioma{cod, cod, {}, {}}), it = v.end() - 1;
                     carrega(texto, *it, "idiomas/" + n);
                 }
+                for (size_t i = 1; i < v.size(); ++i) // falas e narração traduzidas por quem tem os direitos
+                {
+                    std::ifstream in(dir / ("falas_" + v[i].codigo + ".json"), std::ios::binary);
+                    std::string texto(4 << 20, '\0'); // até 4 MB
+                    in.read(texto.data(), static_cast<std::streamsize>(texto.size()));
+                    texto.resize(static_cast<size_t>(in.gcount()));
+                    if (!texto.empty())
+                        carregaFalas(texto, v[i], "idiomas/falas_" + v[i].codigo + ".json");
+                }
                 return v;
             }();
             return l;
@@ -263,6 +530,42 @@ namespace mksm_idioma
             std::vector<std::pair<uint32_t, uint32_t>> trocados; // número, ponteiro original
             bool original = false;                              // jogo_original.txt já gravado
         } g_jogo;
+
+        // falas_<código>.json para cada idioma menos o inglês: as falas e a narração que ele ainda não tem, com o original e
+        // "traducao" vazia. Só é criado quando não existe: o arquivo de quem está traduzindo nunca é regravado.
+        void gravaFalas(const uint8_t *rd, uint32_t tab, uint32_t n)
+        {
+            const std::filesystem::path dir = pasta();
+            for (size_t i = 1; !dir.empty() && i < lista().size(); ++i)
+            {
+                const Idioma &id = lista()[i];
+                const std::filesystem::path arq = dir / ("falas_" + id.codigo + ".json");
+                std::error_code ec;
+                if (std::filesystem::exists(arq, ec))
+                    continue;
+                std::ofstream out(arq, std::ios::binary);
+                out << "{\n  \"idioma\": " << jsonTexto(id.codigo) << ",\n  \"como_usar\": "
+                    << jsonTexto("Preencha \"traducao\" (vazia, fica o original) e abra o jogo de novo. \\n quebra a linha. Mantenha os "
+                                 "simbolos dos botoes (= ^ ~ * | < > { } ] $ @ #) e os %s/%d. Fill in \"traducao\" and restart the game.")
+                    << ",\n  \"falas\": [";
+                bool primeira = true;
+                for (uint32_t k = 0; k < n; ++k)
+                {
+                    const uint32_t p = rd32(rd, tab + k * 4u);
+                    if (!ponteiroDoJogo(p) || id.jogo.count(k))
+                        continue;
+                    const std::string t = leTexto(rd, p);
+                    if (!ehFala(k, t))
+                        continue;
+                    char num[16];
+                    std::snprintf(num, sizeof num, "0x%x", k);
+                    out << (primeira ? "\n" : ",\n") << "    {\n      \"numero\": \"" << num << "\",\n      \"original\": " << jsonTexto(t)
+                        << ",\n      \"traducao\": \"\"\n    }";
+                    primeira = false;
+                }
+                out << "\n  ]\n}\n";
+            }
+        }
 
         void gravaOriginal(const uint8_t *rd, uint32_t tab, uint32_t n)
         {
@@ -318,7 +621,7 @@ namespace mksm_idioma
             g_jogo.tab = tab, g_jogo.idioma = -1, g_jogo.trocados.clear();
         const int idioma = atual(); // antes de gravar: carrega os idiomas e cria a pasta idiomas/
         if (!g_jogo.original && g_jogo.trocados.empty())
-            gravaOriginal(rd, tab, n), g_jogo.original = true;
+            gravaOriginal(rd, tab, n), gravaFalas(rd, tab, n), g_jogo.original = true;
         if (g_jogo.idioma == idioma)
             return;
         for (const auto &[num, original] : g_jogo.trocados) // volta ao texto do jogo

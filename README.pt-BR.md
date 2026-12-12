@@ -362,6 +362,7 @@ Também mudam os lugares e os mapas, os gritos de MK ("Acabe com ele!"), as dica
 - `jogo_original.txt`: todos os textos do jogo com o número de cada um, tirados do seu jogo (não distribua).
 - **Língua nova:** copie o `en_modelo.txt` para `<código>.txt` (ex.: `fr.txt`), mude o `@nome` e traduza o lado direito das linhas; os textos do jogo entram no mesmo arquivo como `0x<número> = <texto>`. Ela aparece no menu no próximo início.
 - **Corrigir uma língua que já existe:** crie `pt.txt` ou `es.txt` só com as linhas que quiser mudar.
+- **Falas e narração:** o jogo cria `falas_pt.json`, `falas_es.json` (e um para cada língua nova) com as 128 falas e trechos de narração que ficam em inglês: o número, o texto original e um `"traducao"` vazio. Quem tiver os direitos preenche o `"traducao"` e abre o jogo de novo. O arquivo nunca é regravado por cima; se o JSON tiver erro, o log diz a linha e nada dele é aplicado.
 
 <a id="organizacao"></a>
 

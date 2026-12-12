@@ -15,6 +15,7 @@
 ## Language
 
 - **English, Portuguese or Spanish:** the first line of the Graphics menu (R3 or F1) switches the game's menus, Start menu (stats and move list), tutorials, objectives, messages, items and statue texts, and the RPG screens (menu, tree, HUD), between English, Portuguese and Spanish, right away. English is the default. Places, MK callouts, tips, enemy names and credits are translated too. Character dialogue, story narration and move names stay in English, and Portuguese shows ã/õ without the tilde (the game font lacks them; Spanish ñ, ¿ and ¡ work).
+- **Dialogue and narration for translators:** the game writes `idiomas/falas_<code>.json` with the 128 dialogue and narration lines that stay in English (number, original text, empty `"traducao"`). Fill in `"traducao"` and restart: the game uses it. The file is never overwritten.
 - **Translations are text files:** the `idiomas/` folder next to `mksm.ini` has one file per language. To add one, copy `en_modelo.txt` to `<code>.txt` and translate it; game texts go in the same file by number (listed in `jogo_original.txt`). It shows up in the menu with no rebuild.
 
 ## Fighters

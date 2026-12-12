@@ -360,6 +360,7 @@ Places and maps, the MK callouts ("Finish Him!"), loading tips, enemy names and 
 - `jogo_original.txt`: every game text with its number, read from your own game (do not share it).
 - **New language:** copy `en_modelo.txt` to `<code>.txt` (e.g. `fr.txt`), change `@nome` and translate the right side of each line; game texts go in the same file as `0x<number> = <text>`. It shows up in the menu on the next start.
 - **Fix an existing language:** create `pt.txt` or `es.txt` with just the lines you want to change.
+- **Dialogue and narration:** the game creates `falas_pt.json`, `falas_es.json` (and one per new language) with the 128 dialogue and narration lines that stay in English: the number, the original text and an empty `"traducao"`. Whoever holds the rights fills in `"traducao"` and restarts the game. The file is never overwritten; if the JSON has an error, the log names the line and nothing from it is applied.
 
 ## How the repository is organized
 
