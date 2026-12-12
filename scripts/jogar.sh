@@ -42,8 +42,8 @@
 #   GOLPE_64_R1Q=0_R1Q    R1 + quadrado do Shao Kahn = bola de fogo do Liu Kang (os 12 sem golpes já vêm com ela no R1 + bola)
 #   GOLPE_75_R1O=0        desliga a troca de fábrica    um doador por sala; golpe de inimigo emprestado ainda não acerta
 # Frase da 3ª conversa com uma estátua da Warrior Shrine (a que solta a luta): FRASE_LIU, FRASE_GORO, FRASE_KANO,
-#   FRASE_CAGE, FRASE_RAIDEN, FRASE_SONYA. \n quebra a linha (cabem umas 30 letras por linha); acentos saem (a fonte do
-#   jogo não tem); 0 deixa o texto original da estátua.
+#   FRASE_CAGE, FRASE_RAIDEN, FRASE_SONYA. \n quebra a linha (cabem umas 30 letras por linha); acentos saem (menos o til de
+#   ã e õ: a fonte do jogo não tem); 0 deixa o texto original da estátua.
 #   FRASE_RAIDEN=O trovao ecoa pelo templo!\nPrepare-se para lutar!
 # Menu "Gráfico": R3 nos menus, na pausa (Select) e no mapa, ou F1 a qualquer hora. As opções valem na
 # hora (renderizador e thread ao reiniciar) e ficam gravadas neste mksm.ini. F12: painel de depuração.

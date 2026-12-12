@@ -19,4 +19,6 @@ namespace mksm_idioma
     // Textos do jogo (tabela [0x5E3768]) no idioma atual: as entradas traduzidas apontam para cópias em
     // 0x3F00000–0x4000000; o original fica e volta ao trocar. A cada quadro, na thread da janela.
     void aplicaJogo(uint8_t *rdram);
+    // UTF-8 ("\n" escrito quebra a linha) -> bytes da fonte do jogo (Latin-1; ã e õ saem sem o til).
+    std::string paraJogo(const std::string &utf8);
 }

@@ -30,12 +30,13 @@
         constexpr uint32_t kEst = 0xDD800u, kEstMagic = 0x32534B4Du, kDef15 = 0x6FB570u + 15u * 0xAC0u;
         struct Estatua { uint32_t texto; int32_t chefes[6]; const char *chave, *frase; };
         constexpr Estatua kEstatuas[] = {
-            {0x76u, {64, 64, 64}, "FRASE_LIU", "The statue's eyes burn red...\nLagando sends three Shao Kahns\nto defend the shrine!"},
-            {0x77u, {31}, "FRASE_GORO", "The ground trembles...\nLagando sends a Shokan warrior\nto defend the shrine!"},
-            {0x78u, {2, 2, 2, 28, 28, 28}, "FRASE_KANO", "A blade flashes in the dark...\nLagando sends Banshees and\nTarkatas to defend the shrine!"},
-            {0x79u, {71, 86}, "FRASE_CAGE", "The statue cracks a smile...\nLagando sends Johnny Cage\nand his stone double!"},
-            {0x75u, {71, 74, 69}, "FRASE_RAIDEN", "Thunder roars over the shrine!\nRaiden and Lagando send\nEarthrealm warriors for you!"},
-            {0x74u, {74, 74, 74}, "FRASE_SONYA", "Metal fists pound the stone...\nLagando sends three Jax\nto defend the shrine!"}};
+            // frases em português, traduzidas por tr() (a inglesa no mksm_idioma_en.inc); umas 30 letras por linha
+            {0x76u, {64, 64, 64}, "FRASE_LIU", "Olhos vermelhos na estátua...\nLagando manda três Shao Kahn\npara defender o santuário!"},
+            {0x77u, {31}, "FRASE_GORO", "O chão treme...\nLagando manda um Shokan\npara defender o santuário!"},
+            {0x78u, {2, 2, 2, 28, 28, 28}, "FRASE_KANO", "Uma lâmina brilha no escuro...\nLagando manda Banshees e\nTarkatas para o santuário!"},
+            {0x79u, {71, 86}, "FRASE_CAGE", "A estátua dá um sorriso...\nLagando manda o Johnny Cage\ne o sósia de pedra dele!"},
+            {0x75u, {71, 74, 69}, "FRASE_RAIDEN", "O trovão ruge no santuário!\nRaiden e Lagando mandam\nguerreiros da Terra!"},
+            {0x74u, {74, 74, 74}, "FRASE_SONYA", "Punhos de metal batem...\nLagando manda três Jax\npara defender o santuário!"}};
         static_assert(std::size(kEstatuas) <= 8u, "um contador por estátua em +0xA0");
         constexpr const char *kEstatuaGatilhos[] = {"(d)_d_statliu", "(d)_d_statgoro", "(d)_d_statkano", "(d)_d_statcage", "(d)_d_statraid",
                                                      "(d)_d_statsony", "(d)_d_liur2",   "(d)_d_goror2",   "(d)_d_kanor2",   "(d)_d_cager2",
@@ -49,19 +50,12 @@
             const char *p = std::search(a, b, std::boyer_moore_horspool_searcher(nome, nome + n));
             return p == b ? 0u : static_cast<uint32_t>(reinterpret_cast<const uint8_t *>(p) - rdram);
         }
-        // Frase do mksm.ini para a caixa de texto do jogo: "\n" escrito vira quebra de linha, letra acentuada (UTF-8) vira a sem
-        // acento (a fonte do jogo é a americana) e outro caractere fora do ASCII sai; até 0xFF bytes.
+        // Frase (do mksm.ini ou a de fábrica no idioma escolhido) para a caixa de texto do jogo: "\n" escrito quebra a linha e
+        // os acentos saem na fonte do jogo (Latin-1, sem o til de ã e õ: mksm_idioma::paraJogo); até 0xFF bytes.
         std::string fraseJogo(const char *s)
         {
-            static constexpr char kSemAcento[] = "AAAAAAACEEEEIIIIDNOOOOOxOUUUUYTsaaaaaaaceeeeiiiidnooooo/ouuuuyty"; // U+00C0 a U+00FF
-            std::string o;
-            for (const unsigned char *p = reinterpret_cast<const unsigned char *>(s); *p && o.size() < 0xFFu; ++p)
-                if (p[0] == '\\' && p[1] == 'n')
-                    o += '\n', ++p;
-                else if (p[0] == 0xC3u && p[1] >= 0x80u && p[1] <= 0xBFu)
-                    o += kSemAcento[p[1] - 0x80u], ++p;
-                else if ((p[0] >= 0x20u && p[0] < 0x7Fu) || p[0] == '\n')
-                    o += static_cast<char>(p[0]);
+            std::string o = mksm_idioma::paraJogo(s);
+            o.resize(std::min<size_t>(o.size(), 0xFFu));
             return o;
         }
         // A entrada da tabela de textos que aponta para a frase volta ao texto do jogo (se ninguém mudou a tabela).
@@ -236,7 +230,7 @@
                         }
                         wr32(rdram, kEst + 4u, i + 1u), wr32(rdram, kEst + 8u, 300u + 120u * (modelos - 1u));
                         const char *ini = std::getenv(kEstatuas[i].chave);
-                        const std::string frase = fraseJogo(ini && *ini ? ini : kEstatuas[i].frase);
+                        const std::string frase = fraseJogo(ini && *ini ? ini : mksm_idioma::tr(kEstatuas[i].frase));
                         const uint32_t tab = rd32(rdram, 0x5E3768u), ent = tab + texto * 4u;
                         if (!(ini && std::strcmp(ini, "0") == 0) && !frase.empty() && tab >= 0x80000u && ent + 4u < PS2_RAM_SIZE)
                         {

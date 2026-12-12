@@ -196,6 +196,14 @@ Exibir-se = Show Off
 Fúria Desperta = Awakened Fury
 Grito de Guerra = War Cry
 
+# Frases das estátuas da Warrior Shrine (3ª conversa; FRASE_* no mksm.ini troca)
+Olhos vermelhos na estátua...\nLagando manda três Shao Kahn\npara defender o santuário! = The statue's eyes burn red...\nLagando sends three Shao Kahns\nto defend the shrine!
+O chão treme...\nLagando manda um Shokan\npara defender o santuário! = The ground trembles...\nLagando sends a Shokan warrior\nto defend the shrine!
+Uma lâmina brilha no escuro...\nLagando manda Banshees e\nTarkatas para o santuário! = A blade flashes in the dark...\nLagando sends Banshees and\nTarkatas to defend the shrine!
+A estátua dá um sorriso...\nLagando manda o Johnny Cage\ne o sósia de pedra dele! = The statue cracks a smile...\nLagando sends Johnny Cage\nand his stone double!
+O trovão ruge no santuário!\nRaiden e Lagando mandam\nguerreiros da Terra! = Thunder roars over the shrine!\nRaiden and Lagando send\nEarthrealm warriors for you!
+Punhos de metal batem...\nLagando manda três Jax\npara defender o santuário! = Metal fists pound the stone...\nLagando sends three Jax\nto defend the shrine!
+
 # Efeitos dos nós, por extenso
 %+g%% de dano causado = %+g%% damage dealt
 -%g%% de dano recebido = -%g%% damage taken

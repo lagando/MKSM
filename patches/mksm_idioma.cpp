@@ -59,39 +59,41 @@ namespace mksm_idioma
             const size_t a = s.find_first_not_of(" \t\r"), b = s.find_last_not_of(" \t\r");
             return a == std::string::npos ? std::string() : s.substr(a, b - a + 1);
         }
+    }
 
-        // Texto do arquivo (UTF-8, "\n" escrito quebra a linha) -> bytes da fonte do jogo (Latin-1). A fonte tem os
-        // acentos (á é í ó ú â ê ô à ç ü ñ…) menos ã e õ: viram a e o. O que não existe em Latin-1 vira "?".
-        std::string paraJogo(const std::string &v)
+    // Texto do arquivo (UTF-8, "\n" escrito quebra a linha) -> bytes da fonte do jogo (Latin-1). A fonte tem os
+    // acentos (á é í ó ú â ê ô à ç ü ñ…) menos ã e õ: viram a e o. O que não existe em Latin-1 vira "?".
+    std::string paraJogo(const std::string &v)
+    {
+        std::string out;
+        for (size_t i = 0; i < v.size();)
         {
-            std::string out;
-            for (size_t i = 0; i < v.size();)
+            const unsigned char c = static_cast<unsigned char>(v[i]);
+            if (c == '\\' && i + 1 < v.size() && v[i + 1] == 'n')
             {
-                const unsigned char c = static_cast<unsigned char>(v[i]);
-                if (c == '\\' && i + 1 < v.size() && v[i + 1] == 'n')
-                {
-                    out += '\n', i += 2;
-                    continue;
-                }
-                uint32_t cp = c;
-                size_t n = 1;
-                if (c >= 0xF0)
-                    cp = c & 7u, n = 4;
-                else if (c >= 0xE0)
-                    cp = c & 15u, n = 3;
-                else if (c >= 0xC0)
-                    cp = c & 31u, n = 2;
-                else if (c >= 0x80)
-                    cp = '?';
-                for (size_t k = 1; k < n && i + k < v.size(); ++k)
-                    cp = cp << 6 | (static_cast<unsigned char>(v[i + k]) & 0x3Fu);
-                i += n;
-                cp = cp == 0xE3 ? 'a' : cp == 0xF5 ? 'o' : cp == 0xC3 ? 'A' : cp == 0xD5 ? 'O' : cp;
-                out += cp >= 0x20 && cp < 0x100 && cp != 0x7F ? static_cast<char>(cp) : '?';
+                out += '\n', i += 2;
+                continue;
             }
-            return out;
+            uint32_t cp = c;
+            size_t n = 1;
+            if (c >= 0xF0)
+                cp = c & 7u, n = 4;
+            else if (c >= 0xE0)
+                cp = c & 15u, n = 3;
+            else if (c >= 0xC0)
+                cp = c & 31u, n = 2;
+            else if (c >= 0x80)
+                cp = '?';
+            for (size_t k = 1; k < n && i + k < v.size(); ++k)
+                cp = cp << 6 | (static_cast<unsigned char>(v[i + k]) & 0x3Fu);
+            i += n;
+            cp = cp == 0xE3 ? 'a' : cp == 0xF5 ? 'o' : cp == 0xC3 ? 'A' : cp == 0xD5 ? 'O' : cp;
+            out += (cp >= 0x20 || cp == '\n') && cp < 0x100 && cp != 0x7F ? static_cast<char>(cp) : '?';
         }
-
+        return out;
+    }
+    namespace
+    {
         // O contrário, para a lista dos textos originais: Latin-1 -> UTF-8, quebra de linha -> "\n".
         std::string doJogo(const std::string &s)
         {
@@ -107,6 +109,13 @@ namespace mksm_idioma
                     out += static_cast<char>(0xC0 | c >> 6), out += static_cast<char>(0x80 | (c & 0x3F));
             }
             return out;
+        }
+
+        std::string desescapa(std::string s) // "\n" escrito -> quebra de linha (frases das estátuas)
+        {
+            for (size_t p = 0; (p = s.find("\\n", p)) != std::string::npos; ++p)
+                s.replace(p, 2, "\n");
+            return s;
         }
 
         bool numeroJogo(const std::string &k, uint32_t &id)
@@ -145,7 +154,7 @@ namespace mksm_idioma
                         std::fprintf(stderr, "[idioma] %s linha %d ignorada (falta \" = \" ou os %% não batem)\n", origem.c_str(), linha);
                 }
                 else
-                    id.t[k] = v;
+                    id.t[desescapa(k)] = desescapa(v);
             }
             return ruins;
         }
@@ -156,7 +165,7 @@ namespace mksm_idioma
             return marcadores("Nível %d · %+.1f%% e %s, 25% de vida") == "%d %+.1f %s " && marcadores("50% mais") == "" &&
                    carrega("# c\n@nome = X\nA %d = B %d\nC %d = D %s\nE = \n0x1f = Ação: não\\nsim\n", x, "autoteste") == 2 &&
                    x.nome == "X" && x.t.size() == 1 && x.t["A %d"] == "B %d" && x.jogo[0x1f] == "A\xE7" "ao: nao\nsim" &&
-                   doJogo("A\xE7\n") == "A\xC3\xA7\\n";
+                   doJogo("A\xE7\n") == "A\xC3\xA7\\n" && paraJogo("l\nã") == "l\na";
         }
 
         std::filesystem::path pasta() // idiomas/ ao lado do mksm.ini; vazia sem MKSM_INI
