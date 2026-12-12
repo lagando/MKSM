@@ -46,7 +46,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | 🌳 | **Modo RPG com árvore de passivas** | O XP dá níveis e cada nível dá um ponto numa árvore de **744 nós** em quatro regiões (Sangue, Pedra, Espírito, Fúria), inspirada no Path of Exile. Os ramos se dividem e se ligam numa teia, com **dois caminhos para escolher em cada trecho**; nas pontas, chaves que mudam o jeito de jogar. Os inimigos ficam mais fortes a cada chefe. [Detalhes](#modo-rpg-opcional) |
 | ⚡ | **Habilidades ativas no L3 e no R3** | 8 pontas da árvore dão poderes de luta (Frenesi de Sangue, Pele de Ferro, Segundo Fôlego, Grito de Guerra…) que duram alguns segundos e recarregam, com o tempo no HUD. [Lista](#habilidades-ativas) |
 | 🌐 | **Inglês, português e espanhol** | Menus, menu Start, tutoriais, avisos e as telas do RPG trocam de idioma na hora. Outras línguas entram por arquivo de texto, sem recompilar. [Detalhes](#idiomas) |
-| 🥋 | **67 lutadores na história e no Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, as versões Boss do Versus, inimigos da história e personagens cortados, escolhidos com L2/R2 na tela de dificuldade. [Detalhes](#outros-lutadores) |
+| 🥋 | **73 lutadores na história e no Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, as versões Boss do Versus, inimigos da história e personagens cortados, escolhidos com L2/R2 na tela de dificuldade. [Detalhes](#outros-lutadores) |
 | 🗡️ | **Todo lutador joga como os do Versus** | R2 pega cabeça, espada e outros itens e faz o agarrão, L1 abre a fatality, os especiais ficam em R1 + botão e cada um tem a própria lista de golpes no menu Start. |
 | 🗿 | **Lutas secretas nas estátuas** | Na Warrior Shrine, falar três vezes com uma estátua chama Shao Kahn, Jax, Johnny Cage e outros para a luta. |
 | 🔓 | **Versus todo liberado** | E Sub-Zero e Scorpion já na seleção da história. |
@@ -76,7 +76,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Chão, paredes e raios de luz no Goro's Lair | ✅ Como no original (o VIF agora anda na frente da VU1: o jogo manda as cores de cada lote logo depois de começá-lo) |
 | Liu Kang girando parado (uma instrução MMI do R5900 lia o registrador errado) | ✅ Corrigido |
 | Momentos pesados da cutscene (chegada do Raiden) | 🟡 Caem para ~35 quadros/s por alguns segundos, nos dois renderizadores (limite do EE/VU1, N20) |
-| Lutadores | ✅ Os 8 liberados no Versus, e Sub-Zero e Scorpion na seleção da história (`MKSM_VERSUS_TODOS=0` volta às liberações originais); 67 lutadores (Versus, chefes como Shao Kahn, Goro e Shang Tsung, inimigos e personagens cortados) podem ser escolhidos para um jogo novo de história ou Ko-op com **L2/R2** na tela de dificuldade; todos zeram a história (ver [Testes dos lutadores](#testes-dos-lutadores), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
+| Lutadores | ✅ Os 8 liberados no Versus, e Sub-Zero e Scorpion na seleção da história (`MKSM_VERSUS_TODOS=0` volta às liberações originais); 73 lutadores (Versus, chefes como Shao Kahn, Goro e Shang Tsung, inimigos e personagens cortados) podem ser escolhidos para um jogo novo de história ou Ko-op com **L2/R2** na tela de dificuldade; todos zeram a história (ver [Testes dos lutadores](#testes-dos-lutadores), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
 | Tela cheia | ✅ F11 |
 | Janela | ✅ Título "Mortal Kombat Shaolin Monks RPG" e o dragão do ícone do save do jogo como ícone |
 | Ko-op com dois controles | ✅ Cada jogador remapeia os próprios botões (R3 no próprio controle); defesa contínua no direcional para cima do controle 2 |
@@ -139,7 +139,7 @@ Ordem completa da campanha, com o menu inicial antes dela:
 
 ## Testes dos lutadores
 
-Quais lutadores conseguem zerar a história do início ao fim. Todos em 100% (10/12/2026).
+Quais lutadores conseguem zerar a história do início ao fim. Todos em 100% (10/12/2026), menos os bichos Crow e Bat (50%) e os quatro cortados adicionados em 12/12, ainda não testados na história.
 
 | Lutador | Grupo | Zera a história? |
 |---|---|---|
@@ -210,6 +210,12 @@ Quais lutadores conseguem zerar a história do início ao fim. Todos em 100% (10
 | Armor Lion | Outros | ✅ 100% |
 | Homem de terno | Outros | ✅ 100% |
 | Shiva | Outros | ✅ 100% |
+| Crow (corvo) | Bichos | 🟡 50% (funciona no Ko-op se o outro jogador, com um lutador 100%, carregar a história) |
+| Bat (morcego) | Bichos | 🟡 50% (funciona no Ko-op se o outro jogador, com um lutador 100%, carregar a história) |
+| Turban Guard | Cortados | 🟡 testado por cima: carrega, anda e bate; história ainda não testada |
+| Nagiri azul | Cortados | 🟡 testado por cima: carrega, anda e bate; história ainda não testada |
+| Liu Kang prateado | Cortados | 🟡 testado por cima: carrega, anda e bate; história ainda não testada |
+| Tarkata Grunt | Cortados | 🟡 testado por cima: carrega, anda e bate; história ainda não testada |
 
 <a id="requisitos"></a>
 
@@ -288,7 +294,7 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 
 - **Liberados:** os 8 lutadores do Versus (Liu Kang, Kung Lao, Sub-Zero, Scorpion, Baraka, Reptile, Kitana, Johnny Cage), e Sub-Zero e Scorpion na seleção da história (o jogo normalmente os libera depois de zerar com cada monge). `MKSM_VERSUS_TODOS=0` no `mksm.ini` volta às liberações originais.
 - **Como os do Versus:** quem é de fora do Versus pega cabeça, espada e outros itens com o R2 e faz o agarrão (parado e correndo); o L1 com a barra de fatality cheia abre a fatality; os especiais que o R2 ou o L1 escondiam foram para R1 + botão onde o lutador tem vaga (os chefes sem vaga mantêm o R2 + botão: o agarrão deles espera um instante); e a defesa do Kintaro conta como defesa (os tutoriais passam). O agarrão, as fatalities e os golpes de quem não tem golpes próprios vêm do Kung Lao, carregado escondido quando ele não está na partida.
-- **História e Ko-op com outro lutador:** num **jogo novo**, na tela *Select Difficulty*, cada jogador aperta **L2/R2** no próprio controle (**Shift esquerdo/direito** no teclado, jogador 1; segurado, passa sozinho) para escolher um dos 67 lutadores, na ordem da tabela abaixo. A escolha fica no save e não muda depois, para os golpes comprados nunca se misturarem entre personagens. Na história, os especiais são **R1 + um botão**.
+- **História e Ko-op com outro lutador:** num **jogo novo**, na tela *Select Difficulty*, cada jogador aperta **L2/R2** no próprio controle (**Shift esquerdo/direito** no teclado, jogador 1; segurado, passa sozinho) para escolher um dos 73 lutadores, na ordem da tabela abaixo. A escolha fica no save e não muda depois, para os golpes comprados nunca se misturarem entre personagens. Na história, os especiais são **R1 + um botão**.
 
 | Grupo (na ordem da lista) | Lutadores | Situação |
 |---|---|---|
@@ -297,6 +303,8 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 | Só golpes normais | Mileena, Jade, Jax, as versões de história do Versus (Scorpion Boss, Baraka Boss, Reptile Boss, Kitana Boss, Sub-Zero Boss, Johnny Cage Boss), Shadow Priest, Orochi Hellbeast, os inimigos da história (Mercs, Mask Guard, Oni Warlord, Demons, Tarkata, Corpses, Elemental Knight, Living Trees...) e alguns cortados (Shokan, Green Tarkata, Banshee) | Atacam, sem especial; Mileena e Jade se movem perfeitamente; os Corpses explodem e somem |
 | Golpes, mas bugados | Oni (falha ao bater e correr), Female Ninja, Ninja Wraith, Chan Chan, Nagiri Swamp, Oni de Fogo, Oni de Chifre | Atacam, com animação quebrada |
 | Golpes emprestados | Noob Saibot, Smoke, Raiden, Kabal, Sonya, o outro Shang Tsung, Ermac (do Versus), Burning Monk, Order of Light Monk, Armor Lion, homem de terno, Shiva | Sem golpes próprios: quadrado, triângulo e bola do Kung Lao, com os combos dele, e os especiais dele em R1 + quadrado, triângulo e bola (desde a 1.5; antes só andavam) |
+| Bichos | Crow (corvo), Bat (morcego) | Voam e atacam como os inimigos; sozinhos não passam a história: use no Ko-op, com o outro jogador num lutador 100% |
+| Cortados, pouco testados | Turban Guard (sai amarelado, sem textura), Nagiri azul, Liu Kang prateado, Tarkata Grunt | Carregam, andam e batem na sala do tutorial; a história ainda não foi jogada com eles |
 
 - **Ko-op: recomendado que um dos jogadores use um dos 4 clássicos** (Liu Kang, Kung Lao, Sub-Zero ou Scorpion). Alguns trechos da história pedem Brutality ou Multality, que só esses quatro fazem com certeza.
 - **Portões de Multality e Brutality:** quem não tem Multality ou Brutality (Johnny Cage e outros) passa pelos portões "faça uma Multality/Brutality" digitando as setas; o jogo cancela o golpe, mas o portão abre.

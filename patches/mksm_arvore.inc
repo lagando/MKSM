@@ -1614,10 +1614,10 @@ liga r3b saaaax
 liga sabbbx r4a
 liga r4a r4b
 liga r4b esaaax
-lutador 0 82 83 66 14 28 56 52 55 54 8 9 16 10 sangue
-lutador 74 47 57 81 58 64 15 36 33 37 31 30 86 43 42 5 26 19 11 pedra
-lutador 1 72 68 85 53 70 88 69 62 63 27 2 76 77 17 20 18 29 23 espirito
-lutador 89 67 90 75 84 65 59 71 73 7 24 34 12 13 6 furia
+lutador 0 82 83 66 14 28 56 52 55 54 8 9 16 10 44 38 sangue
+lutador 74 47 57 81 58 64 15 36 33 37 31 30 86 43 42 5 26 19 11 25 pedra
+lutador 1 72 68 85 53 70 88 69 62 63 27 2 76 77 17 20 18 29 23 41 espirito
+lutador 89 67 90 75 84 65 59 71 73 7 24 34 12 13 6 35 87 furia
 )ARV";
 
         enum TipoNo : uint8_t { NoPequeno, NoNotavel, NoChave, NoEntrada };

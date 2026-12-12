@@ -192,6 +192,10 @@ golpes do Kung Lao = Kung Lao's moves
 golpes do Kung Lao · meio bugado = Kung Lao's moves · a bit buggy
 cortado · golpes do Kung Lao = cut · Kung Lao's moves
 cortada · golpes do Kung Lao = cut · Kung Lao's moves
+bicho · no Ko-op, com outro lutador = creature · in Ko-op, with another fighter
+cortado · golpes, pouco testado = cut · moves, barely tested
+Nagiri azul = Blue Nagiri
+Liu Kang prateado = Silver Liu Kang
 
 # Habilidades ativas
 Frenesi de Sangue = Blood Frenzy

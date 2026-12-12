@@ -33,6 +33,10 @@ Ninja Wraith = Ninja Espectro
 Burning Monk = Monge em Chamas
 Order of Light Monk = Monge da Ordem da Luz
 Armor Lion = Leão de Armadura
+Crow = Corvo
+Turban Guard = Guarda de Turbante
+Tarkata Grunt = Soldado Tarkata
+Bat = Morcego
 
 # Textos do jogo
 0x0 = = Sair

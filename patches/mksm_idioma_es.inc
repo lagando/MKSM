@@ -177,6 +177,10 @@ golpes do Kung Lao = golpes de Kung Lao
 golpes do Kung Lao · meio bugado = golpes de Kung Lao · algo de fallos
 cortado · golpes do Kung Lao = cortado · golpes de Kung Lao
 cortada · golpes do Kung Lao = cortado · golpes de Kung Lao
+bicho · no Ko-op, com outro lutador = bestia · en Ko-op, con otro luchador
+cortado · golpes, pouco testado = cortado · golpes, poco probado
+Nagiri azul = Nagiri azul
+Liu Kang prateado = Liu Kang plateado
 Frenesi de Sangue = Frenesí de Sangre
 Lâmina Faminta = Hoja Hambrienta
 Pele de Ferro = Piel de Hierro
@@ -332,6 +336,10 @@ Ninja Wraith = Ninja Espectro
 Burning Monk = Monje en Llamas
 Order of Light Monk = Monje de la Orden de la Luz
 Armor Lion = León con Armadura
+Crow = Cuervo
+Turban Guard = Guardia de Turbante
+Tarkata Grunt = Soldado Tarkata
+Bat = Murciélago
 
 # Textos del juego
 0x0 = = Salir

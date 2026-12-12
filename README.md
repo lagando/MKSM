@@ -46,7 +46,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | 🌳 | **RPG mode with a passive skill tree** | XP gives levels and each level gives a point in a **744-node** tree across four regions (Blood, Stone, Spirit, Fury), inspired by Path of Exile. Branches split and link into a web, with **two paths to choose from on every stretch**; keystones at the ends change how you play. Enemies get stronger with each boss. [Details](#rpg-mode-optional) |
 | ⚡ | **Active skills on L3 and R3** | 8 tree ends give fighting powers (Blood Frenzy, Iron Skin, Second Wind, War Cry…) that last a few seconds and recharge, with the timer on the HUD. [List](#active-skills) |
 | 🌐 | **English, Portuguese and Spanish** | Menus, the Start menu, tutorials, messages and the RPG screens switch language on the spot. More languages come from a text file, with no rebuild. [Details](#languages) |
-| 🥋 | **67 fighters in the story and Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, the Boss versions of the Versus fighters, story enemies and cut characters, picked with L2/R2 on the difficulty screen. [Details](#other-fighters) |
+| 🥋 | **73 fighters in the story and Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, the Boss versions of the Versus fighters, story enemies and cut characters, picked with L2/R2 on the difficulty screen. [Details](#other-fighters) |
 | 🗡️ | **Every fighter plays like the Versus ones** | R2 picks up heads, swords and other items and does the grab, L1 starts a fatality, specials sit on R1 + button, and each one has their own move list in the Start menu. |
 | 🗿 | **Secret statue fights** | In the Warrior Shrine, talking to a statue three times calls Shao Kahn, Jax, Johnny Cage and others to fight. |
 | 🔓 | **Whole Versus roster unlocked** | Plus Sub-Zero and Scorpion right away in the story select. |
@@ -77,7 +77,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Liu Kang spinning while standing (an R5900 MMI instruction read the wrong register) | ✅ Fixed |
 | Heavy cutscene moments (Raiden arriving) | 🟡 Drop to ~35 frames/s for a few seconds, with both renderers (EE/VU1 limit, N20) |
 | RPG mode (levels, passive tree and active skills) | 🟡 Implemented, Single Player and Ko-op, with the level and an XP bar on the HUD in the game's style (see [RPG mode](#rpg-mode-optional)); balance still being tested |
-| Fighters | ✅ All 8 unlocked in Versus, and Sub-Zero and Scorpion in the story character select (`MKSM_VERSUS_TODOS=0` restores the original unlocks); 67 fighters (Versus, bosses such as Shao Kahn, Goro and Shang Tsung, enemies and cut characters) can be picked for a new story or Ko-op game with **L2/R2** on the difficulty screen; all of them beat the story (see [Fighter testing](#fighter-testing), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
+| Fighters | ✅ All 8 unlocked in Versus, and Sub-Zero and Scorpion in the story character select (`MKSM_VERSUS_TODOS=0` restores the original unlocks); 73 fighters (Versus, bosses such as Shao Kahn, Goro and Shang Tsung, enemies and cut characters) can be picked for a new story or Ko-op game with **L2/R2** on the difficulty screen; all of them beat the story (see [Fighter testing](#fighter-testing), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
 | Fullscreen | ✅ F11 |
 | Window | ✅ Titled "Mortal Kombat Shaolin Monks RPG", with the dragon from the game's save icon |
 | Ko-op with two controllers | ✅ Each player remaps their own buttons (R3 on their own controller); held block on up on controller 2's D-pad |
@@ -139,7 +139,7 @@ Extra and optional areas (visited while exploring; only the Warrior Shrine teste
 
 ## Fighter testing
 
-Which fighters can finish the story start to finish. All of them at 100% (12/10/2026).
+Which fighters can finish the story start to finish. All of them at 100% (12/10/2026), except the creatures Crow and Bat (50%) and the four cut fighters added on 12/12, not yet tested through the story.
 
 | Fighter | Group | Beats the story? |
 |---|---|---|
@@ -210,6 +210,12 @@ Which fighters can finish the story start to finish. All of them at 100% (12/10/
 | Armor Lion | Others | ✅ 100% |
 | Man in a suit | Others | ✅ 100% |
 | Shiva | Others | ✅ 100% |
+| Crow | Creatures | 🟡 50% (works in Ko-op if the other player, on a 100% fighter, carries the story) |
+| Bat | Creatures | 🟡 50% (works in Ko-op if the other player, on a 100% fighter, carries the story) |
+| Turban Guard | Cut | 🟡 quick test: loads, walks and attacks; story not tested yet |
+| Blue Nagiri | Cut | 🟡 quick test: loads, walks and attacks; story not tested yet |
+| Silver Liu Kang | Cut | 🟡 quick test: loads, walks and attacks; story not tested yet |
+| Tarkata Grunt | Cut | 🟡 quick test: loads, walks and attacks; story not tested yet |
 
 ## Requirements
 
@@ -286,7 +292,7 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 
 - **Unlocked:** all 8 Versus fighters (Liu Kang, Kung Lao, Sub-Zero, Scorpion, Baraka, Reptile, Kitana, Johnny Cage), and Sub-Zero and Scorpion in the story character select (the game normally unlocks them after finishing the story with each monk). `MKSM_VERSUS_TODOS=0` in `mksm.ini` restores the original unlocks.
 - **Like the Versus fighters:** fighters outside the Versus roster pick up heads, swords and other items with R2 and do the grab (standing and running); L1 with a full fatality bar starts a fatality; specials that R2 or L1 used to hide moved to R1 + button where the fighter has a free slot (bosses without one keep R2 + button: their grab waits a moment); and Kintaro's block counts as a block (tutorials pass). The grab, the fatalities and the attacks of those without moves of their own borrow Kung Lao, loaded in the background when he is not in the game.
-- **Story and Ko-op with another fighter:** on a **new game**, on the *Select Difficulty* screen, each player presses **L2/R2** on their own controller (**left/right Shift** on the keyboard for player 1) (held, it keeps scrolling) to pick one of 67 fighters, in the order of the table below. The choice is saved with the game and can't be changed afterwards, so bought moves never mix between characters. In the story, specials are **R1 + a button**.
+- **Story and Ko-op with another fighter:** on a **new game**, on the *Select Difficulty* screen, each player presses **L2/R2** on their own controller (**left/right Shift** on the keyboard for player 1) (held, it keeps scrolling) to pick one of 73 fighters, in the order of the table below. The choice is saved with the game and can't be changed afterwards, so bought moves never mix between characters. In the story, specials are **R1 + a button**.
 
 | Group (in list order) | Fighters | Status |
 |---|---|---|
@@ -295,6 +301,8 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 | Normal attacks only | Mileena, Jade, Jax, the story versions of the Versus fighters (Scorpion Boss, Baraka Boss, Reptile Boss, Kitana Boss, Sub-Zero Boss, Johnny Cage Boss), Shadow Priest, Orochi Hellbeast, the story enemies (Mercs, Mask Guard, Oni Warlord, Demons, Tarkata, Corpses, Elemental Knight, Living Trees...) and some cut characters (Shokan, Green Tarkata, Banshee) | They attack, no specials; Mileena and Jade move perfectly; the Corpses explode and vanish |
 | Attacks, but buggy | Oni (glitches when attacking on the run), Female Ninja, Ninja Wraith, Chan Chan, Nagiri Swamp, Fire Oni, Horned Oni | They attack, with broken animation |
 | Borrowed attacks | Noob Saibot, Smoke, Raiden, Kabal, Sonya, the other Shang Tsung, Ermac (Versus), Burning Monk, Order of Light Monk, Armor Lion, the man in a suit, Shiva | No attacks of their own: Kung Lao's Square, Triangle and Circle with his combos, and his R1 + Square/Triangle/Circle specials (from 1.5; before, they only walked) |
+| Creatures | Crow, Bat | Fly and attack like the enemies; alone they can't finish the story: play them in Ko-op, with the other player on a 100% fighter |
+| Cut, barely tested | Turban Guard (shows up yellowish, untextured), Blue Nagiri, Silver Liu Kang, Tarkata Grunt | Load, walk and attack in the tutorial room; the story has not been played with them yet |
 
 - **Ko-op: we recommend one player uses one of the 4 classics** (Liu Kang, Kung Lao, Sub-Zero or Scorpion). Some parts of the story ask for a Brutality or Multality, which only those four are sure to do.
 - **Multality and Brutality gates:** a fighter without a Multality or Brutality (Johnny Cage and others) gets past the "perform a Multality/Brutality" gates by entering the arrows; the game cancels the move but the gate opens.
