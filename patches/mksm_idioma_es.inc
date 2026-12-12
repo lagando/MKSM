@@ -1,7 +1,8 @@
 // Tabela espanhola (mksm_idioma.cpp): telas do runtime ("<português> = <espanhol>") e textos do jogo ("0x<número> =
 // <texto>", só a tradução). Também gravada como idiomas/es_modelo.txt ao lado do mksm.ini.
 const char *const kEspanol = R"IDI(# Español: pantallas del RPG y textos del juego (menús, avisos, objetos, tutoriales, objetivos,
-# estatuas y lista de golpes del menú Start). Los diálogos de los personajes y la narración quedan en inglés.
+# estatuas, lista de golpes del menú Start, lugares, consejos, enemigos y créditos). Quedan en inglés los diálogos de los
+# personajes, la narración de la historia y los nombres de los golpes.
 # Para cambiar o completar: crea idiomas/es.txt con las líneas que quieras (números y textos originales en
 # idiomas/jogo_original.txt). Mantén los símbolos de botón (= ^ ~ * | < > { } ]) y los %s/%d; \n corta la línea.
 @nome = Español
@@ -299,6 +300,33 @@ Ativa (L3/R3): 8 s com 50% mais dano; recarga 45 s = Activa (L3/R3): 8 s con 50%
 Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogadores no Ko-op; recarga 60 s = Activa (L3/R3): 10 s con +25% de daño y 20% menos daño recibido, para los dos jugadores en Ko-op; recarga 60 s
 
 # Textos del juego
+# Enemigos en el panel de luchador
+Shadow Priest = Sacerdote de las Sombras
+Orochi Hellbeast = Bestia Infernal Orochi
+Red Dragon Merc = Mercenario del Dragón Rojo
+Mask Guard = Guardia Enmascarado
+Black Dragon Merc = Mercenario del Dragón Negro
+Oni Warlord = Señor de la Guerra Oni
+Demon Captain = Capitán Demonio
+Demon General = General Demonio
+Demon Archer = Arquero Demonio
+Demon Handler = Domador Demonio
+Stone Johnny Cage = Johnny Cage de Piedra
+Bloody Skeleton = Esqueleto Sangriento
+Putrid Corpse = Cadáver Pútrido
+Undead Corpse = Cadáver No Muerto
+Elemental Knight = Caballero Elemental
+Brother of Shadow = Hermano de la Sombra
+Green Tarkata = Tarkata Verde
+Living Tree Arms = Brazos del Árbol Viviente
+Living Tree Mouth = Boca del Árbol Viviente
+Female Ninja = Ninja Mujer
+Ninja Wraith = Ninja Espectro
+Burning Monk = Monje en Llamas
+Order of Light Monk = Monje de la Orden de la Luz
+Armor Lion = León con Armadura
+
+# Textos del juego
 0x0 = = Salir
 0x1 = ^ Recoger
 0x2 = Desbloqueaste nuevo arte conceptual
@@ -309,7 +337,7 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0xc = ¡Excelente! Si necesitas más ayuda,\npulsa el botón START para más\ninformación.
 0xd = Debes hacer una Fatality\npara abrir las puertas.
 0xe = Salto largo\nMantén $ + =
-0xf = Solo quien presente una ofrenda\npuede entrar en el Warrior Shrine.
+0xf = Solo quien presente una ofrenda\npuede entrar en el Santuario de los Guerreros.
 0x11 = Una estatua llena de energía maligna\nbloquea el camino. Necesitarás el\nFist of Ruin para romperla.
 0x18 = *   ataques rápidos.\n~   ataques lanzadores.\n|   ataques fuertes.\n^   agarres.
 0x19 = Ataques corriendo\nMientras corres, pulsa cualquier botón\nde ataque.
@@ -320,19 +348,29 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x1e = Kombate con armas\n ^ recoge el arma.
 0x1f = Si te lanzan al aire\no te derriban,\npulsa = para\nrecuperarte rápido.
 0x20 = Los peligros del escenario pueden\n ayudarte o perjudicarte. Lanza a estos\n enemigos al aire para ensartarlos\n en los pinchos, pero cuidado de no caer en ellos.
-0x2c = TEST YOUR MIGHT\nPulsa los botones de ataque para llenar la barra.\n @ o $ confirma.
-0x2d = Debilita a Kitana para meterla en el\naparato... Cuidado con los asesinos\nde Outworld: si pueden, intentarán\nliberarla.
-0x2e = ¡Derrota a los asesinos de Outworld!\nAlgunas trampas de la arena\npueden servir...
+0x2c = PON A PRUEBA TU FUERZA\nPulsa los botones de ataque para llenar la barra.\n @ o $ confirma.
+0x2d = Debilita a Kitana para meterla en el\naparato... Cuidado con los asesinos\ndel Mundo Exterior: si pueden, intentarán\nliberarla.
+0x2e = ¡Derrota a los asesinos del Mundo Exterior!\nAlgunas trampas de la arena\npueden servir...
 0x2f = ¡Impide que Mileena y Jade liberen\na Kitana antes de que se rompa\nel hechizo!
 0x30 = +1 al contador de portales
 0x31 = Tu salud se restauró por completo
 0x32 = ¡Obtuviste escalar paredes!\nUsa tu nueva habilidad para salir\ndel alcantarillado.
 0x33 = ¡Rompe la parte débil de la columna con\nel Fist of Ruin!
+0x34 = Guarida de Goro
+0x35 = Academia Wu Shi
+0x36 = Monasterio
+0x37 = Bosque Viviente
+0x38 = Inframundo
+0x39 = Tierra Baldía
+0x3a = Tumbas de las Almas
+0x3b = Fundición
 0x3c = ^ Activar
+0x3d = Monasterio Maligno
 0x43 = Vacío.
 0x44 = ^ Interactuar
 0x49 = ¡Excelente!
 0x4b = Devolviste el Medallón de Hielo de Sub-Zero
+0x53 = Monasterio Maligno
 0x54 = NUEVA HABILIDAD: ¡obtuviste\ncorrer por la pared! Ve hacia\nuna pared y usa $.
 0x55 = Mataste a una Banshee
 0x56 = Un guerrero con suficientes victorias\nde torneo puede pasar.
@@ -352,19 +390,26 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x68 = Los guardias de adelante tienen la\nllave del único portal de esta isla.\n¡Derrótalos!
 0x69 = ¡Ahora! Golpea al enemigo con el\n aturdidor de fatality.       @
 0x6a = ¡Ahora! ¡Ensarta a Baraka con\ntu espada!
-0x6b = ¡Otra vez! Ensarta a Baraka y\nFinish Him!
+0x6b = ¡Otra vez! Ensarta a Baraka y\n¡acaba con él!
 0x6c = ¡Obtuviste el doble salto! Pulsa = en el aire.
 0x6d = ¡Obtuviste el salto en pared!\nPulsa = junto a\nuna pared para saltar desde ella.
 0x6e = DEBES bloquear para avanzar\n # fija y bloquea.
-0x74 = Una estatua de la guerrera\nde Earthrealm Sonya Blade.
+0x6f = = Bosque\nViviente
+0x70 = = Tumbas de las Almas
+0x71 = = Academia\nWu Shi
+0x72 = = La Fundición
+0x73 = = Monasterio\nMaligno
+0x74 = Una estatua de la guerrera\ndel Reino de la Tierra, Sonya Blade.
 0x75 = El Dios del Trueno, Raiden, en piedra.
-0x76 = El Campeón de Earthrealm, Liu Kang.
+0x76 = El Campeón del Reino de la Tierra, Liu Kang.
 0x77 = El temible Príncipe de los Shokan, Goro.
-0x78 = Kano, el brutal criminal de Earthrealm.
-0x79 = Una estatua increíblemente real\ndel guerrero y actor\n de Earthrealm, Johnny Cage.
+0x78 = Kano, el brutal criminal del Reino de la Tierra.
+0x79 = Una estatua increíblemente real\ndel guerrero y actor\n del Reino de la Tierra, Johnny Cage.
 0x7a = Un luchador misterioso...
 0x7b = Esta estatua parece distinta\n a las otras del santuario...
 0x7c = ¡La estatua empieza a temblar!
+0x7d = = Mundo Exterior
+0x7e = = Isla de\nTsung
 0x7f = Esto podría ayudar a derribar la barrera.
 0x80 = Desbloqueaste una nueva película
 0x81 = Desbloqueaste una nueva arena de Versus
@@ -374,9 +419,17 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x85 = Obtuviste una mejora de salud
 0x86 = Encontraste una Fatality oculta
 0x87 = Desbloqueaste el modo Supervivencia
+0x88 = ¡Tostado!
 0x89 = Necesito algo afilado para soltar las\ndefensas.
 0x8a = ¡Obtuviste el salto en pared!\nPulsa = junto a una pared para saltar desde ella
+0x8b = = Tierra Baldía
+0x8c = = El Portal
+0x8d = = Inframundo
 0x8e = Obtuviste una victoria de torneo\n por derrotar a este oponente.
+0x8f = Pon a prueba tu fuerza
+0x90 = ¡Prepárate!
+0x91 = Victoria perfecta
+0x92 = El Pozo de la Muerte
 0x93 = Las escamas de esta parte de la serpiente\n parecen más débiles que el resto...
 0x97 = Esta puerta está cerrada por un aparato de tortura.
 0x98 = Antes guardiana de las tumbas,\nesta criatura ahora descansa.
@@ -403,6 +456,8 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0xad = Nivel 18
 0xae = Nivel 19
 0xaf = Nivel 20
+0xb8 = = Muelle de la Tierra Baldía
+0xb9 = = Entrada del\nCastillo
 0xba = Una pila de cuerpos bloquea esta entrada.
 0xbb = ¡Obtuviste el doble salto!\nSaltar en lo alto del salto\nte lleva más alto.
 0xbc = Jax dejó algo\n para ayudar contra Shao Kahn...
@@ -412,26 +467,29 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0xc0 = Reptile desbloqueado (Versus).
 0xc1 = Kitana desbloqueada (Versus).
 0xc2 = Johnny Cage desbloqueado (Versus).
-0xc3 = Nueva arena en Versus: Goro's Lair.
-0xc4 = Nueva arena en Versus: The Warrior Shrine.
-0xc5 = Nueva arena en Versus: Wu Shi Arena.
-0xc6 = Nueva arena en Versus: The Wastelands.
-0xc7 = Nueva arena en Versus: The Tower.
-0xc8 = Nueva arena en Versus: The Dead Pool.
-0xc9 = Nueva arena en Versus: The Kombat Tomb.
-0xca = Nueva arena en Versus: The Living Forest.
-0xcb = Nueva arena en Versus: The Kombat Crag.
+0xc3 = Nueva arena en Versus: Guarida de Goro.
+0xc4 = Nueva arena en Versus: Santuario de los Guerreros.
+0xc5 = Nueva arena en Versus: Arena Wu Shi.
+0xc6 = Nueva arena en Versus: Tierras Baldías.
+0xc7 = Nueva arena en Versus: La Torre.
+0xc8 = Nueva arena en Versus: Pozo de la Muerte.
+0xc9 = Nueva arena en Versus: Tumba del Kombate.
+0xca = Nueva arena en Versus: Bosque Viviente.
+0xcb = Nueva arena en Versus: Risco del Kombate.
 0xcc = Desbloqueaste nuevo arte de arena.
 0xcd = Desbloqueaste nuevo Kontent
 0xce = Desbloqueaste los comandos de una Fatality
 0xcf = Desbloqueaste a Scorpion\nen el modo historia
 0xd0 = Desbloqueaste a Sub-Zero\nen el modo historia
-0xd1 = Necesitarás una habilidad de la\nWu Shi Academy para llegar arriba
+0xd1 = Necesitarás una habilidad de la\nAcademia Wu Shi para llegar arriba
 0xd2 = Fatality en equipo
-0xd3 = Presentaste una ofrenda al\nWarrior Shrine...
-0xd4 = Tu ofrenda fue aceptada. Puedes\nentrar en el Warrior Shrine.
+0xd3 = Presentaste una ofrenda al\nSantuario de los Guerreros...
+0xd4 = Tu ofrenda fue aceptada. Puedes\nentrar en el Santuario de los Guerreros.
 0xd5 = El contrapeso de esta puerta está escondido\nen otra parte de las tumbas.
+0xd6 = = Pozo de la\nMuerte
+0xd7 = = Guarida de\nReptile
 0xd8 = Necesitarás un aliado para resolver este acertijo
+0xd9 = = Monasterio Maligno
 0xda = Corre directo a la pared y pulsa\n$ para subirla corriendo
 0xdb = Corre hacia la pared en diagonal\ny pulsa $ para\ncorrer por ella.
 0xdc = ` controla la cámara. Pulsa el stick\nderecho para cambiar el modo: cerca,\nnormal y panorámica.
@@ -453,6 +511,53 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0xec = Necesitarás balancearte en barras\npara entrar en esta zona
 0xed = Necesitarás escalar paredes\npara entrar en esta zona
 0xee = Selección espejo desbloqueada.
+0xef = Solo Smoke sabe jugar MK2.
+0xf0 = ¿Has visto al Conejo?
+0xf3 = Encuentra a Mustapha
+0xf4 = ¿Puedes encontrar a Noob? Revela secretos
+0xf5 = Usa el barrido de Sonya
+0xf6 = ¿Has visto al Conejo?
+0xf7 = Cuéntaselo a tus amigos
+0xf8 = Transformaciones de Kano.
+0xf9 = 10.000.000 si destruyes a Sdrawde Lhup.
+0xfa = Algunos árboles son más útiles que otros
+0xfb = ¡Sonya puede ser liberada!
+0xfc = ¿Dónde está Kano?
+0xfd = Kabal dice muchas gracias
+0xfe = Smoke te revelará mucho.
+0xff = ¿Modo Maratón de Jefes?
+0x100 = Romper objetos revela algunos secretos.
+0x101 = ¿Por qué Liu Kang tiene hambre?
+0x102 = ¿Sabes todo lo que hace el Sombrero?
+0x103 = Compra la Bicycle Kick
+0x105 = Pide ayuda a Ermac
+0x106 = A veces tu enemigo es tu amigo
+0x107 = Multality de Sub-Zero: { { ? { ~
+0x108 = Escucha a Raiden con atención
+0x109 = Mira hacia arriba para encontrar secretos
+0x10a = Corre por la pared en la Tierra Baldía
+0x10b = ¿Alimentaste TODOS los árboles del bosque?
+0x10c = Encuentra a Quan Chi y todo se sabrá
+0x10d = Encuentra más secretos en el Foso
+0x10e = ¿Dónde está Kenshi? ¿Por qué es ciego?
+0x10f = Algunos secretos están en el modo Versus
+0x110 = ¿Quién más es jugable?
+0x111 = ¿De dónde salió Noob?
+0x112 = Cuéntaselo a tus amigos - por segunda vez
+0x113 = ¿Rompiste el candelabro de Goro?
+0x114 = Baraka es jugable en el modo Versus
+0x115 = ¿Quién gana? ¿Stryker o Cyrax?
+0x117 = Usa el movimiento Torpedo
+0x118 = Los monjes Shaolin ayudan
+0x119 = ¿Ves al pingüino invisible?
+0x11a = Noob ha salido del juego
+0x11b = Usa los pinchos
+0x11c = Necesitarás un arma grande al final
+0x11d = ¿Por dónde se va al Pozo de la Muerte?
+0x11e = ¿Qué revelarán las catapultas?
+0x11f = No hay conocimiento que no sea poder
+0x120 = Libera a la princesa Melewski
+0x121 = Necesitas ayudar a Jax
 0x122 = ¡Excelente!\nSi necesitas más ayuda, pulsa\n START para más información.
 0x123 = Multality\nPulsa START para abrir el menú del juego.\nVe a la sección de fatalities\npara ver las multalities que conoces.
 0x124 = ¡Excelente!\nSi necesitas más ayuda, pulsa\n START para más información.
@@ -468,18 +573,51 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x12f = Corre directo a la pared y\ntira de $ para subirla corriendo
 0x130 = Corre hacia la pared en diagonal\ny tira de $ para\ncorrer por ella.
 0x131 = Las paredes de aspecto distinto se pueden escalar.\nAl tocarlas, el jugador se agarra\na la pared y sube. El botón de salto\nsalta desde la pared para atacar.\n= junto a la pared
+0x132 = Los Tejados
+0x133 = El Portal
+0x134 = Las Cascadas de Hielo
+0x135 = El Foso
+0x136 = Arena de Shao Kahn
+0x137 = La Armería
+0x138 = Guarida de Goro
+0x139 = El Santuario de los Guerreros
+0x13a = Arena Wu Shi
+0x13b = Las Tierras Baldías
+0x13c = La Torre
+0x13d = El Pozo de la Muerte
+0x13e = La Tumba del Kombate
+0x13f = El Bosque Viviente
+0x140 = El Risco del Kombate
+0x141 = Guarida de Goro
+0x142 = Academia Wu Shi
+0x143 = Monasterio
+0x144 = Bosque Viviente
+0x145 = Inframundo
+0x146 = Tierra Baldía
+0x147 = Tumbas de las Almas
+0x148 = Fundición
 0x14a = PULSA SELECT PARA EMPEZAR
 0x14b = PULSA SELECT PARA TERMINAR
 0x14c = PULSA SELECT PARA PARAR
 0x15a = Reacción en cadena
 0x15b = Enemigos muertos
 0x15c = Golpes
+0x15d = Combo aéreo
 0x15e = Suelo
 0x15f = Golpes en Ko-op
 0x160 = Bonificación de XP
 0x161 = Un jugador
 0x162 = Dos jugadores
 0x16e = = Cambia la dificultad
+0x172 = Tumbas
+0x173 = Tierra Baldía
+0x174 = Fundición
+0x176 = Bosque
+0x177 = Inframundo
+0x178 = Monasterio Maligno
+0x17b = ¡Luchen!
+0x17c = ¡Acaba con él!
+0x17d = ¡Acaba con ella!
 0x17e = %s GANA
 0x17f = EMPATE
 0x180 = Continuar
@@ -518,15 +656,15 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x1b1 = Juego completado:
 0x1b2 = Habilidades de plataforma
 0x1b3 = Coleccionables
-0x1b4 = Vista de Outworld\n Elige un nivel y pulsa = para ver su mapa.
-0x1b5 = Soul Tombs\n Objetivo: destruye las Soul Chambers para encontrar a Baraka.
-0x1b6 = Wasteland\n Objetivo: colabora con Sub-Zero para encontrar a Goro.
-0x1b7 = Foundry\n Objetivo: forja un arma para llegar a la arena de Shao Kahn.
-0x1b8 = Goro's Lair\n Objetivo: escapa de la isla.
-0x1b9 = Wu-Shi Academy\n Objetivo: salva la academia del ejército tarkatano.
-0x1ba = Living Forest\n Objetivo: alimenta a los árboles vivos para encontrar a Reptile.
-0x1bb = Netherrealm\n Objetivo: encuentra y derrota a Scorpion.
-0x1bc = Portal y Evil Monastery\n Objetivo: explora Outworld.
+0x1b4 = Vista del Mundo Exterior\n Elige un nivel y pulsa = para ver su mapa.
+0x1b5 = Tumbas de las Almas\n Objetivo: destruye las Cámaras de las Almas para encontrar a Baraka.
+0x1b6 = Tierra Baldía\n Objetivo: colabora con Sub-Zero para encontrar a Goro.
+0x1b7 = Fundición\n Objetivo: forja un arma para llegar a la arena de Shao Kahn.
+0x1b8 = Guarida de Goro\n Objetivo: escapa de la isla.
+0x1b9 = Academia Wu Shi\n Objetivo: salva la academia del ejército tarkatano.
+0x1ba = Bosque Viviente\n Objetivo: alimenta a los árboles vivos para encontrar a Reptile.
+0x1bb = Inframundo\n Objetivo: encuentra y derrota a Scorpion.
+0x1bc = Portal y Monasterio Maligno\n Objetivo: explora el Mundo Exterior.
 0x1bf = Aún sin mejorar
 0x1c0 = Misión cumplida
 0x1c1 = Partidas guardadas
@@ -571,7 +709,7 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x1e9 = Agarre corriendo
 0x1ea = Ataque rápido aéreo
 0x1eb = Ataque fuerte aéreo
-0x1ec = Juggle aéreo
+0x1ec = Combo aéreo
 0x1ed = Agarre aéreo
 0x1ee = Ataques que el luchador hace en el suelo
 0x1ef = * Ataques rápidos básicos
@@ -586,7 +724,7 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x1f8 = Ataques que el luchador hace en el aire
 0x1f9 = * (En el aire) Ataques rápidos aéreos
 0x1fa = | (En el aire) Ataques fuertes aéreos
-0x1fb = ~ (En el aire) Juggles aéreos
+0x1fb = ~ (En el aire) Combos aéreos
 0x1fc = ^ (En el aire) Agarres aéreos
 0x1fd = Los ataques básicos del luchador
 0x1fe = Ataques especiales del luchador
@@ -861,15 +999,15 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x415 = Blade Inferno.\nLiu Kang y Kung Lao dañan a los enemigos en un área\na su alrededor.\n$ + ^ hacia Liu Kang.
 0x416 = Shaolin Spin\nSub-Zero y su aliado luchan juntos y cubren una gran\nárea alrededor.\n$ + ^ hacia el aliado.
 0x41a = Shaolin Spin\nScorpion y su aliado luchan juntos y cubren una gran área alrededor.\nAgarra a tu aliado con $+^.
-0x51d = Misión de Smoke 1\n(Soul Tombs)\nDerriba las paredes de las Soul\nTombs para encontrar la fatality oculta
-0x51e = Misión de Smoke 2\n(Wu-shi Academy)\nDestruye las barreras malignas para encontrar el Warrior Shrine.
-0x51f = Misión de Smoke 3\n(Soul Tombs)\nHaz 3 sacrificios en la sala de tortura.
+0x51d = Misión de Smoke 1\n(Tumbas de las Almas)\nDerriba las paredes de las Tumbas\nde las Almas para encontrar la fatality oculta
+0x51e = Misión de Smoke 2\n(Academia Wu Shi)\nDestruye las barreras malignas para encontrar el Santuario de los Guerreros.
+0x51f = Misión de Smoke 3\n(Tumbas de las Almas)\nHaz 3 sacrificios en la sala de tortura.
 0x526 = Enemy Manipulation ($ + ^):\nAgarra al enemigo para usarlo\ncomo escudo humano\no lanzarlo a un peligro.
 0x52f = Agarre corriendo (^ mientras corres):\nUsa el cuerpo de un enemigo para\ndañar a otros con un agarre corriendo.
 0x54c = Multiplicador de EXP: multiplica la experiencia\nganada al matar. Sube con\ncada 10 golpes de combo o enemigo muerto.
 0x54e = Enemy Manipulation ($ + ^): agarra\nal enemigo para usarlo como\nescudo humano o lanzarlo a un\npeligro.
 0x557 = Agarre corriendo (^ mientras corres):\nUsa el cuerpo de un enemigo para dañar\na otros con un agarre corriendo.
-0x55b = Clay Soldiers: romper el\nescudo de los Clay Soldiers con un ataque\nfuerte hace la pelea más fácil.
+0x55b = Soldados de Arcilla: romper el\nescudo de los Soldados de Arcilla con un ataque\nfuerte hace la pelea más fácil.
 0x55e = Ataque en salto largo: durante un\nsalto largo ($ + =), pulsa un ataque\ny el luchador atacará.
 0x565 = Esquivas: puedes esquivar\nlos ataques\ntirando y manteniendo #\ny pulsando =
 0x574 = Escalar paredes
@@ -953,6 +1091,7 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x5d1 = Sangre
 0x5d3 = Invertido
 0x5d4 = Control de cámara
+0x5d6 = Fijar
 0x5d7 = Opciones
 0x5d8 = Estadísticas
 0x5d9 = Ataques\nrápidos
@@ -962,6 +1101,7 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x5dd = Ataques\nfuertes
 0x5de = Salto/\nEsquiva
 0x5df = Control\nde cámara
+0x5e0 = Mover
 0x5e1 = Comando de Fatality\nControl del minimapa
 0x5e2 = < > { } Navegar
 0x5e4 = Arte conceptual
@@ -970,9 +1110,92 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x5e7 = Banda sonora
 0x5e8 = Kréditos
 0x5e9 = Jugador       Nivel     Progreso   Tiempo
+0x5ea = Vacío             ---             -          -
 0x5eb = > Siguiente
 0x5ec = < Anterior
 0x5ed = ¿Ver la demostración?
+0x5f0 = Productor Ejecutivo y\nDirector Creativo
+0x5f1 = Directores de Arte
+0x5f2 = Productor
+0x5f4 = Director Técnico
+0x5f5 = Productor Asociado
+0x5f6 = Productor Asistente
+0x5f7 = Equipo Mortal Kombat - Los Ángeles
+0x5f8 = Diseñadores Principales
+0x5f9 = Diseñador de Dos Jugadores
+0x5fa = Diseñadores de Niveles
+0x5fb = Diseñador de Cámara
+0x5fc = Programador Principal
+0x5fd = Programador del Sistema Gráfico
+0x5fe = Programadores del Juego
+0x5ff = Programadores de Sistemas
+0x600 = Programación Adicional
+0x601 = Artista Principal de Personajes
+0x602 = Artista de Personajes
+0x603 = Artista Principal de Escenarios
+0x604 = Conceptos de Escenarios
+0x605 = Arte de los Menús
+0x606 = Animador Principal
+0x607 = Animadores
+0x608 = Implementación de Audio y Vídeo
+0x609 = Apoyo a la Producción
+0x60a = Administrador de Sistemas
+0x60b = Probadores
+0x60c = Gerente de Oficina
+0x60d = Director Técnico
+0x60e = Director de Arte
+0x60f = Director de Producción
+0x610 = Director de Operaciones
+0x611 = Jefe del Estudio
+0x612 = Equipo Mortal Kombat - Chicago
+0x613 = Captura de Movimiento y Animaciones
+0x614 = Jefe de Audio
+0x615 = Música, Efectos y Voces
+0x616 = Audio Adicional
+0x617 = Música de la Cinemática de Apertura
+0x618 = Soporte Técnico Adicional
+0x619 = Renderizados
+0x61a = Apoyo Adicional de Arte
+0x61b = Gerente de Cinemáticas
+0x61c = Director de Cinemáticas
+0x61d = Gráficos y Animación de Cinemáticas
+0x61e = Historia de
+0x61f = Apoyo a la Historia
+0x620 = Apoyo Adicional a la Producción
+0x621 = Apoyo a la Localización
+0x622 = Voces
+0x623 = Inglés
+0x624 = Español
+0x625 = Francés
+0x626 = Italiano
+0x627 = Alemán
+0x628 = Actores de Captura de Movimiento
+0x629 = Director de Desarrollo de Producción - Arte
+0x62a = Control de Calidad - San Diego
+0x62b = Director de Control de Calidad
+0x62c = Gerente de Control de Calidad
+0x62d = Supervisor de Control de Calidad
+0x62e = Analista de Producto Principal
+0x62f = Analistas de Normas Técnicas
+0x630 = Analistas de Producto
+0x631 = Supervisores de Localización
+0x632 = Analistas de Localización
+0x633 = Control de Calidad - Chicago
+0x634 = Supervisor de Control de Calidad de Chicago
+0x635 = Diseño y Producción Gráfica
+0x636 = Dirección de Midway
+0x637 = Jefe del Estudio de Chicago
+0x638 = Marketing y Relaciones con los Medios
+0x639 = Departamento Legal de Midway
+0x63a = Medios Creativos
+0x63b = Agradecimientos
+0x63c = Programador Principal de Xbox
+0x63d = Programador de Dos Jugadores
+0x63e = Artistas de Escenarios
+0x63f = Diseñador de Secretos y Menús
+0x640 = Diseño Adicional de Enemigos/Personajes
+0x641 = Diseño Adicional de Efectos
+0x642 = Coordinación Internacional
 0x64a = Cámara: cerca
 0x64b = Cámara: normal
 0x64c = Cámara: panorámica
@@ -1012,4 +1235,33 @@ Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogador
 0x679 = Imposible
 0x67a = Imposible
 0x67b = Imposible
+0x680 = SOLDADO DE ARCILLA
+0x684 = ESQUELETO SANGRIENTO
+0x685 = MERCENARIO DEL DRAGÓN NEGRO
+0x686 = CAPITÁN DEMONIO
+0x687 = GENERAL DEMONIO
+0x688 = ARQUERO DEMONIO
+0x689 = DOMADOR DEMONIO
+0x68c = MERCENARIO DEL DRAGÓN ROJO
+0x68d = HERMANO DE LA SOMBRA
+0x68e = CADÁVER PÚTRIDO
+0x68f = CABALLERO ELEMENTAL
+0x692 = CADÁVER AHORCADO
+0x696 = GUARDIA ENMASCARADO
+0x697 = SACERDOTE DE LAS SOMBRAS
+0x699 = CADÁVER NO MUERTO
+0x69a = BESTIA INFERNAL OROCHI
+0x6a0 = SEÑOR DE LA GUERRA ONI
+0x6a4 = ALAS GIGANTES
+0x6a5 = CUERVO
+0x6a6 = BOCA DEL ÁRBOL VIVIENTE
+0x6a7 = BRAZOS DEL ÁRBOL VIVIENTE
+0x6a8 = MURCIÉLAGO
+0x6a9 = SERPIENTE
+0x6aa = CALAVERA
+0x6ae = SERPIENTE ÁCIDA
+0x6c8 = MONJE EN LLAMAS
+0x6c9 = MONJE DE LA ORDEN DE LA LUZ
+0x6cc = PTERODÁCTILO
+0x6d2 = JOHNNY CAGE DE PIEDRA
 )IDI";
