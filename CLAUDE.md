@@ -17,6 +17,7 @@
 11. **[`PLANO_ONLINE.md`](PLANO_ONLINE.md):** Ko-op pela internet: lockstep P2P (os dois rodam o jogo e trocam só os botões), começando por medir o determinismo (O1).
 12. **[`PLANO_ARVORE.md`](PLANO_ARVORE.md):** árvore de passivas do RPG inspirada no Path of Exile (substitui os 6 atributos), habilidades únicas e dificuldade que cresce.
 13. **[`PLANO_WINDOWS.md`](PLANO_WINDOWS.md):** desempenho do Windows: o que já foi feito, medidas e tarefas W1–W9 (as lutas ainda ~20% atrás do Linux).
+14. **[`PLANO_KLEBER.md`](PLANO_KLEBER.md):** o Kleber, personagem 3D do usuário: primeiro o visual no corpo do Homem de Terno (ou Goro 2º, ou Kabal), depois animações e ataques novos.
 10. **[`ESTADO.md`](ESTADO.md):** resumo do estado, o mais novo no topo. Notas da próxima versão em [`notas/`](notas/).
 
 **Mantenha o `ARQUITETURA.md` atualizado:** se você mudar threads, locks, o caminho de um quadro, interfaces ou descobrir uma armadilha nova, atualize a seção certa no mesmo commit.

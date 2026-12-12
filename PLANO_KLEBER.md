@@ -1,0 +1,67 @@
+# Plano: o Kleber, personagem novo em 3D
+
+Pedido do usuário (12/12): pôr no jogo o **Kleber**, um personagem 3D dele. Primeiro com o visual (modelo e textura) no lugar de um lutador que já existe; depois com animações e ataques novos.
+
+Formato dos outros planos: tarefas na ordem, cada uma com o que fazer, como verificar e quando está pronta. Nada do jogo vai para o git (`CLAUDE.md`, "Legal"): extratores e conversores entram, arquivos tirados do WAD ficam fora. O modelo, as texturas e as animações do Kleber são do usuário e podem entrar.
+
+## 1. Em qual corpo o Kleber entra
+
+A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada no WAD de um lutador que já existe. Na ordem do usuário:
+
+| Ordem | Corpo | Número | O que ele tem hoje | Bom | Ruim |
+|---|---|---|---|---|---|
+| 1ª | **Homem de Terno** | 6 | 1 animação própria; usa os golpes do Kung Lao, mas no corpo dele ficam de braços abertos (as animações do Kung Lao não tocam nesse esqueleto); nome no HUD "MAN IN SUIT" | ninguém sente falta dele; humano, do tamanho de um lutador | sem golpes que acertem: o Kleber só luta depois das animações novas (§4 e §5) |
+| 2ª | **Goro (outro)** | 57 | golpes e especiais próprios (`0x5E8..0x607`), dano 1,5× na história, fica parado de braços abertos | luta desde o primeiro dia: só o visual muda | esqueleto de 4 braços e ocupa 2 vagas de modelo (não cabe em salas como a Warrior Shrine); um Kleber de 2 braços nesse esqueleto precisa de pesos que ignorem os braços de baixo |
+| 3ª | **Kabal** | 73 | 2 animações próprias; usa os golpes do Kung Lao e zera a história (100%) | esqueleto humano em que as animações do Kung Lao tocam: luta desde o primeiro dia com os golpes dele | o Kabal some da lista (ou vira o Kleber) |
+
+**Decisão de partida:** seguir a ordem do usuário (Homem de Terno). A K0 confere se o esqueleto dele aceita o modelo do Kleber; se não, passa para o Goro (outro) e depois para o Kabal, sem refazer o que já valeu (WAD, texturas, conversor).
+
+## 2. O que já se sabe
+
+- **Pacotes:** cada lutador é um conjunto de entradas do `GAMEDATA.WAD` (7 pedaços de 400 MB, formato "PWF ", entradas comprimidas em EWDF; `MODDING.md` §8). A fase pede o pacote com `func_3195F8` (`PLANO_PERSONAGENS.md`, "Banco e carga").
+- **Animações:** cada lutador tem uma faixa contígua na tabela de animações (`0x62EEA8 + n×0x370`); registro de `0x70` bytes em `rd32(0x6B3008) + anim×4`, índice no banco em `0x6C8A28`, quadros em `rd32(0x6B3004) + posição×8` (`PLANO_PERSONAGENS.md`, "Registrar animação de outro lutador").
+- **Golpes:** nó de `0x38` bytes: `+0x00` animação, `+0x08` condições, `+0x14` botão, `+0x24` próximo nó; já enxertamos nós em listas (Jade, os sem golpes).
+- **Acerto do golpe (12/12, Shiva):** no registro da animação, `+0x1C` traz a janela de quadros do acerto (os dois bytes de cima: fim e começo), `+0x58` a parte do corpo que bate (0x0e/0x0b mãos, 0x16/0x17 pés), `+0x64` e `+0x04` marcam golpe. As animações da Shiva não têm esses dados, e é por isso que não acertam. Fazer a Shiva acertar (`PLANO_PERSONAGENS.md`, "Shiva") é a receita dos ataques do Kleber.
+- **Nome no HUD:** texto do jogo `0x67c + número do lutador`, já trocável pelo sistema de idiomas (`ARQUITETURA.md`, "Idioma"): "KLEBER" no lugar de "MAN IN SUIT" é uma linha.
+- **Desenho:** o personagem é desenhado pela VU1 a partir de pacotes do VIF (vértices, pesos e matrizes dos ossos); o runtime já passa por esse caminho (`ps2_vu1_jit.cpp`, `gs_*`).
+
+## 3. O que o usuário entrega
+
+- **Modelo:** FBX, GLB ou OBJ, com esqueleto humano, idealmente já ligado (pesos) a um esqueleto parecido com o do corpo escolhido. Tamanho de PS2: ~3.000 a 5.000 triângulos.
+- **Texturas:** PNG; vão virar 256×256 ou menores, com paleta de 16 ou 256 cores (formato do GS).
+- **Depois (§4):** animações no mesmo esqueleto (Blender: uma ação por golpe) e, para cada golpe, quais quadros acertam e com que parte do corpo.
+
+## 4. Tarefas
+
+- [ ] **K0 Ferramenta do WAD** (`scripts/wad.py`, já prevista em `MODDING.md` §8): `list` (tabela), `extract ID` (com a descompressão EWDF, reimplementando `0x466690`/`0x4667F8`) e `replace ID arquivo` (acrescenta no fim e regrava a entrada). Conferir se o jogo checa o `WADCRC.BIN` (`FreeWadCRCBuffer`) e, se checar, atualizar ou desligar no runtime.
+  - *Verificar:* extrair e reinserir uma entrada sem mudar nada → o jogo abre igual; trocar uma textura de menu por outra visível.
+  - *Pronta quando:* uma entrada trocada aparece no jogo, sem travar, nos dois sistemas.
+- [ ] **K1 Achar as entradas do corpo escolhido:** logar os pedidos do `Async_DataLoad`/`func_3195F8` ao carregar o Homem de Terno (6) como jogador (`MKSM_SALA=0x61 MKSM_LUTADOR=6`): quais arquivos são o modelo, as texturas e as animações. Repetir com o Goro 57 e o Kabal 73 para ter as três opções mapeadas.
+  - *Pronta quando:* a lista de entradas de cada um, com tamanho e tipo, está anotada aqui.
+- [ ] **K2 Formato da textura:** decodificar as texturas do pacote (formatos do GS: PSMT8/PSMT4 com CLUT, tamanhos) e escrever o conversor PNG → textura do jogo.
+  - *Verificar:* trocar a textura do Homem de Terno por uma de teste (xadrez colorido) e ver no jogo.
+  - *Pronta quando:* **o Homem de Terno aparece com a textura do Kleber** (primeiro marco pedido pelo usuário).
+- [ ] **K3 Formato do modelo:** decodificar a malha (pacotes do VIF para a VU1: posições, normais, UVs, pesos e índices dos ossos, divisão em lotes) e o esqueleto (quantos ossos, hierarquia, pose de referência).
+  - *Verificar:* exportar o modelo original do Homem de Terno para OBJ/GLB e abrir no Blender com o esqueleto certo.
+  - *Pronta quando:* o original sai e volta (reimportado no formato do jogo) sem mudar o desenho.
+- [ ] **K4 Conversor do Kleber:** GLB/FBX do usuário → formato do jogo, casando os ossos do Kleber com os do corpo escolhido (tabela de nomes), reduzindo triângulos e pesos ao limite da VU1 e gerando as texturas da K2.
+  - *Verificar:* o Kleber no jogo, andando e apanhando com as animações do corpo; sem pedaços esticados.
+  - *Pronta quando:* **o Kleber joga a sala do tutorial e uma fase inteira** sem travar; se o esqueleto do Homem de Terno não servir, refazer a K1–K4 no Goro (outro) ou no Kabal (§1).
+- [ ] **K5 Nome e lista:** "KLEBER" no HUD (linha `0x67c + número` nas tabelas de idioma) e no painel de escolha (`kFighters`, `ps2_runtime.cpp`), com a região da árvore do RPG.
+  - *Pronta quando:* o painel e o HUD mostram Kleber nas três línguas.
+- [ ] **K6 Ataques com o que já existe:** enquanto as animações novas não chegam, ligar aos botões do Kleber animações que toquem no esqueleto dele, com os dados de acerto escritos no registro (receita da Shiva, §2).
+  - *Verificar:* contar no `hookDamage` os acertos no Oni da sala do tutorial (defender antes com L2: lá ninguém acerta sem defender).
+  - *Pronta quando:* quadrado, triângulo e bola acertam.
+- [ ] **K7 Formato da animação:** decodificar o banco de quadros (rotação/posição por osso e por quadro, compressão) e exportar uma animação original para o Blender.
+  - *Pronta quando:* uma animação sai e volta sem mudar o movimento no jogo.
+- [ ] **K8 Animações novas do Kleber:** conversor das ações do Blender → banco do jogo, **substituindo** animações que o corpo já tem (mesmo número; os nós de golpe e a memória do pacote não mudam). Só depois, se precisar, acrescentar números novos (faixa da tabela, registros de `0x70` e espaço no pacote).
+  - *Verificar:* cada animação nova toca no botão dela, com o tempo certo.
+  - *Pronta quando:* **o Kleber tem os golpes dele**, acertando (dados de acerto da K6) e sem animação quebrada.
+- [ ] **K9 Especiais e efeitos** (projétil, fogo, agarrão próprio): depois de tudo, um por vez, a partir dos especiais que o corpo já tem.
+
+## 5. Riscos
+
+- **Formato sem documentação:** o modelo e as animações são do motor da Paradox/Midway; a K3 e a K7 são engenharia reversa sem garantia de prazo.
+- **Esqueleto diferente:** o Kleber precisa caber no esqueleto do corpo (mesmos ossos). Um modelo com ossos a mais ou proporções muito diferentes pede ajuste no Blender antes.
+- **Memória:** o pacote novo não pode passar do tamanho do original sem mexer na área de memória do jogador (`ARQUITETURA.md`, tabela de áreas em `0x64E998`).
+- **Distribuição:** o conversor entra no git; o pacote convertido do Kleber depende de arquivos do jogo e é montado na máquina de cada um, como o resto (o zip compila a partir da ISO do usuário).
