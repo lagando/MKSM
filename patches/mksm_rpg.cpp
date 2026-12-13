@@ -1493,6 +1493,10 @@ namespace mksm_rpg
             {
                 const uint32_t o = 0x5E3780u + k * 0x33C0u, anim = rd32(rdram, o + 0x24u), q = rd32(rdram, o + 0x1Cu);
                 const bool shiva = (rd32(rdram, o + 0x1E0Cu) >> 16) == 23u;
+                // Parada: a espera do jogador vem de 0x4E8388 + jogador×4 (o início da faixa dela, 0x3B3, de pé e reta; a tabela de
+                // 0x62EEA8 não muda a espera, medido em 12/12). 0x3BB é um laço de 64 quadros com as pernas afastadas, em base de luta.
+                if (const uint32_t espera = 0x4E8388u + (k - 1u) * 4u; shiva && rd32(rdram, espera) == 0x3B3u)
+                    wr32(rdram, espera, 0x3BBu);
                 const GolpeShiva *g = nullptr;
                 for (const auto &gs : kGolpesShiva)
                     if (shiva && gs.anim == anim)

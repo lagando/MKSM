@@ -31,7 +31,7 @@
 - **All 67 original fighters at 100%** in the README's fighter table.
 - **Two creatures added, Crow and Bat (50%):** pick them with L2/R2 on the difficulty screen. They work in Ko-op when the other player, on a 100% fighter, carries the story.
 - **Four cut fighters added (quick test only):** Turban Guard, Blue Nagiri, Silver Liu Kang and Tarkata Grunt load, walk and attack; the story has not been played with them yet.
-- **Shiva has her own attacks:** Square, Triangle and Circle use her own animations (a punch, a two-handed strike and a kick) instead of Kung Lao's, which left her standing with open arms. Her animations were cut without the per-frame events that tell the game which limb hits; the runtime now adds those events, so her attacks hit. She has no combos or specials yet.
+- **Shiva has her own attacks:** Square, Triangle and Circle use her own animations (a punch, a two-handed strike and a kick) instead of Kung Lao's, which left her standing with open arms. Her animations were cut without the per-frame events that tell the game which limb hits; the runtime now adds those events, so her attacks hit. Her standing pose is now a fighting stance instead of standing stiff. She has no combos or specials yet.
 - **Real names above the health bar:** cut fighters that showed "NULL" now show their name, in English, Portuguese and Spanish.
 
 ## Performance
