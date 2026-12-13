@@ -1456,7 +1456,8 @@ namespace mksm_rpg
         // (0x3BD) e o andar (0x3B5) ficaram bons, e o quadrado 0x3C1, o triângulo 0x3B4 e as paradas 0x3B3 e 0x3BB, que quase
         // não mexem, ficaram ruins. As que mexem: 0x3BD–0x3C0, 0x3C3, 0x3C5–0x3C8 (medido pelos pontos, 12/12).
         constexpr GolpeShiva kGolpesShiva[] = {{0x3BDu, 18u, 34u, 0x7Eu},     {0x3BEu, 10u, 26u, 0x7E7Eu}, {0x3BFu, 10u, 40u, 0x7E7Eu},
-                                               {0x3C0u, 6u, 20u, 0x7E7Eu},    {0x3C1u, 3u, 16u, 0x7E00u},  {0x3B4u, 8u, 18u, 0x7E00u}};
+                                               {0x3C0u, 6u, 20u, 0x7E7Eu},    {0x3C1u, 3u, 16u, 0x7E00u},  {0x3B4u, 8u, 18u, 0x7E00u},
+                                               {0x3C3u, 6u, 40u, 0x7E7Eu},    {0x3C8u, 6u, 70u, 0x7E7Eu}};
         // Animação de cada botão e da parada; o mksm.ini troca sem recompilar (SHIVA_Q, SHIVA_T, SHIVA_O, SHIVA_PARADA, com
         // números da faixa dela, 0x3B3–0x3C8). A que não está na tabela acima acerta nos quadros 4–30 com braços e pernas.
         uint32_t animShiva(const char *chave, uint32_t padrao)
@@ -1472,9 +1473,12 @@ namespace mksm_rpg
             uint32_t padrao;
         };
         constexpr BotaoShiva kBotoesShiva[] = {{0x80u, "SHIVA_Q", 0x3BEu}, {0x10u, "SHIVA_T", 0x3C0u}, {0x20u, "SHIVA_O", 0x3BDu}};
+        // Com R1 (pedido do usuário, 13/12: outras animações dela): 0x3BF (pés no alto, longa), 0x3C8 (braço longe no quadro 42),
+        // 0x3C3 (pés sobem nos quadros 18–26). 0x3C7 é uma queda e 0x3C6 é a parada.
+        constexpr BotaoShiva kBotoesShivaR1[] = {{0x80u, "SHIVA_R1Q", 0x3BFu}, {0x10u, "SHIVA_R1T", 0x3C8u}, {0x20u, "SHIVA_R1O", 0x3C3u}};
         // Nos nós emprestados da Shiva (bloco 23) ficam só quadrado, triângulo e bola, com as animações dela e sem a sublista de
         // combo (os golpes e especiais do Kung Lao não tocam no corpo dela: ela fica de braços abertos), cada um também com R1
-        // (pedido do usuário, 13/12: R1 + botão faz o mesmo golpe), na frente dos sem R1.
+        // (kBotoesShivaR1), na frente dos sem R1.
         uint32_t nosShiva(uint8_t *rdram, uint32_t base, uint32_t n, uint32_t next)
         {
             uint8_t nos[3][0x38];
@@ -1497,6 +1501,9 @@ namespace mksm_rpg
             {
                 std::memcpy(rdram + base + i * 0x38u, nos[i], 0x38);
                 wr32(rdram, base + i * 0x38u + 0x8u, rd32(rdram, base + i * 0x38u + 0x8u) | 0x10000u); // R1
+                for (const auto &g : kBotoesShivaR1)
+                    if (rd32(rdram, base + i * 0x38u + 0x14u) == g.botao)
+                        wr32(rdram, base + i * 0x38u, animShiva(g.chave, g.padrao));
                 std::memcpy(rdram + base + (k + i) * 0x38u, nos[i], 0x38);
             }
             for (uint32_t i = 0; i < 2 * k; ++i)
@@ -1518,10 +1525,10 @@ namespace mksm_rpg
                 if (const uint32_t espera = 0x4E8388u + (k - 1u) * 4u, e = rd32(rdram, espera); shiva && e != parada && e >= 0x3B3u && e <= 0x3C8u)
                     wr32(rdram, espera, parada);
                 // golpe: a animação de um dos botões, com a janela da tabela (ou 4–30, braços e pernas)
-                static GolpeShiva outro[3];
+                static GolpeShiva outro[6];
                 const GolpeShiva *g = nullptr;
-                for (uint32_t i = 0; shiva && !g && i < 3; ++i)
-                    if (animShiva(kBotoesShiva[i].chave, kBotoesShiva[i].padrao) == anim)
+                for (uint32_t i = 0; shiva && !g && i < 6; ++i)
+                    if (const BotaoShiva &bs = i < 3 ? kBotoesShiva[i] : kBotoesShivaR1[i - 3]; animShiva(bs.chave, bs.padrao) == anim)
                     {
                         outro[i] = {anim, 4u, 30u, 0x7E7Eu};
                         g = &outro[i];
@@ -1615,7 +1622,8 @@ namespace mksm_rpg
                     for (uint32_t j = 0; j < 2; ++j)
                     {
                         const int32_t block = static_cast<int16_t>(rd32(rdram, 0x5E6B40u + j * 0x33C0u + 0x1E0Cu) >> 16);
-                        if (!objs[j] || !foraVersus(block)) continue;
+                        // a Shiva não: os golpes do Kung Lao não tocam no corpo dela, e os R1 dela (0x3BF, 0x3C3) a tiram do chão
+                        if (!objs[j] || !foraVersus(block) || block == 23) continue;
                         const uint32_t e = 0x5CCF88u + static_cast<uint32_t>(block) * 0x6Cu + 0xCu, atual = rd32(rdram, e);
                         if (atual != ar && (onlyEmptyNodes(rdram, atual) || (atual < PS2_RAM_SIZE && rd32(rdram, atual) == 0x1C1u)))
                             wr32(rdram, e, ar);
