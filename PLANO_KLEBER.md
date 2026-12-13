@@ -21,7 +21,7 @@ A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada n
 - **Pacotes:** cada lutador é um conjunto de entradas do `GAMEDATA.WAD` (7 pedaços de 400 MB, formato "PWF ", entradas comprimidas em EWDF; `MODDING.md` §8). A fase pede o pacote com `func_3195F8` (`PLANO_PERSONAGENS.md`, "Banco e carga").
 - **Animações:** cada lutador tem uma faixa contígua na tabela de animações (`0x62EEA8 + n×0x370`); registro de `0x70` bytes em `rd32(0x6B3008) + anim×4`, índice no banco em `0x6C8A28`, quadros em `rd32(0x6B3004) + posição×8` (`PLANO_PERSONAGENS.md`, "Registrar animação de outro lutador").
 - **Golpes:** nó de `0x38` bytes: `+0x00` animação, `+0x08` condições, `+0x14` botão, `+0x24` próximo nó; já enxertamos nós em listas (Jade, os sem golpes).
-- **Acerto do golpe (12/12, Shiva):** no registro da animação, `+0x1C` traz a janela de quadros do acerto (os dois bytes de cima: fim e começo), `+0x58` a parte do corpo que bate (0x0e/0x0b mãos, 0x16/0x17 pés), `+0x64` e `+0x04` marcam golpe. As animações da Shiva não têm esses dados, e é por isso que não acertam. Fazer a Shiva acertar (`PLANO_PERSONAGENS.md`, "Shiva") é a receita dos ataques do Kleber.
+- **Acerto do golpe (12/12, Shiva):** o acerto vem dos **eventos da animação** (comandos por quadro no interpretador `func_345B10`): definição do golpe, `0x6F` e `0xAB`/`0xAC` acendendo e apagando os membros que batem em `+0x248` do controle do lutador. As animações da Shiva não têm esses eventos; o runtime os injeta nos quadros certos (`golpesShiva`, `mksm_rpg.cpp`), e ela acerta. É a receita dos ataques do Kleber (K6, K8): animação nova + eventos injetados (ou gravados no banco, quando a K7 decifrar o formato).
 - **Nome no HUD:** texto do jogo `0x67c + número do lutador`, já trocável pelo sistema de idiomas (`ARQUITETURA.md`, "Idioma"): "KLEBER" no lugar de "MAN IN SUIT" é uma linha.
 - **Desenho:** o personagem é desenhado pela VU1 a partir de pacotes do VIF (vértices, pesos e matrizes dos ossos); o runtime já passa por esse caminho (`ps2_vu1_jit.cpp`, `gs_*`).
 
@@ -55,7 +55,7 @@ A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada n
   - *Pronta quando:* **o Kleber joga a sala do tutorial e uma fase inteira** sem travar; se o esqueleto do Homem de Terno não servir, refazer a K1–K4 no Goro (outro) ou no Kabal (§1).
 - [ ] **K5 Nome e lista:** "KLEBER" no HUD (linha `0x67c + número` nas tabelas de idioma) e no painel de escolha (`kFighters`, `ps2_runtime.cpp`), com a região da árvore do RPG.
   - *Pronta quando:* o painel e o HUD mostram Kleber nas três línguas.
-- [ ] **K6 Ataques com o que já existe:** enquanto as animações novas não chegam, ligar aos botões do Kleber animações que toquem no esqueleto dele, com os dados de acerto escritos no registro (receita da Shiva, §2).
+- [ ] **K6 Ataques com o que já existe:** enquanto as animações novas não chegam, ligar aos botões do Kleber animações que toquem no esqueleto dele, com os dados de acerto escritos no registro (receita da Shiva, §2: eventos injetados como em `golpesShiva`).
   - *Verificar:* contar no `hookDamage` os acertos no Oni da sala do tutorial (defender antes com L2: lá ninguém acerta sem defender).
   - *Pronta quando:* quadrado, triângulo e bola acertam.
 - [ ] **K7 Formato da animação:** decodificar o banco de quadros (rotação/posição por osso e por quadro, compressão) e exportar uma animação original para o Blender.

@@ -517,14 +517,14 @@ namespace mksm_rpg
             return b.bt && s[1] == '\0';
         }
         constexpr const char *kBotoes[9] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O"};
-        // Trocas de fábrica, valem sem a chave no mksm.ini: nos 12 sem golpes (que usam os do Kung Lao), R1 + bola é a bola de fogo do
+        // Trocas de fábrica, valem sem a chave no mksm.ini: nos 11 sem golpes (que usam os do Kung Lao; a Shiva tem os dela, golpesShiva), R1 + bola é a bola de fogo do
         // Liu Kang (golpe à distância) no lugar do giro do Kung Lao, que fica ruim em alguns corpos (pedido do usuário, 03/12; antes,
         // 02/12, a Sonya tinha golpes do Jax, mas golpe de inimigo emprestado de quem foi carregado escondido não acerta: o do Versus
         // acerta. PLANO_AJUSTES.md A4 e A5). R1 + quadrado e R1 + triângulo ficam os do Kung Lao.
         struct TrocaPadrao { int32_t recebe; const char *botao, *valor; };
         constexpr TrocaPadrao kTrocasPadrao[] = {{53, "R1O", "0_R1Q"}, {70, "R1O", "0_R1Q"}, {72, "R1O", "0_R1Q"}, {73, "R1O", "0_R1Q"},
                                                  {75, "R1O", "0_R1Q"}, {63, "R1O", "0_R1Q"}, {85, "R1O", "0_R1Q"}, {76, "R1O", "0_R1Q"},
-                                                 {77, "R1O", "0_R1Q"}, {5, "R1O", "0_R1Q"},  {6, "R1O", "0_R1Q"},  {23, "R1O", "0_R1Q"}};
+                                                 {77, "R1O", "0_R1Q"}, {5, "R1O", "0_R1Q"},  {6, "R1O", "0_R1Q"}};
         uint32_t trocasDe(int32_t f, Troca out[9])
         {
             uint32_t n = 0;
@@ -1440,6 +1440,95 @@ namespace mksm_rpg
                     if (const uint32_t leaf = rd32(rdram, fat + 0x30u + 4u * c); leaf && !(leaf & 3u))
                         wr32(rdram, leaf + 0x2Cu, 1u);
         }
+        // Golpes da Shiva (23): as animações dela, cortadas, não têm os eventos de golpe que as dos outros lutadores têm (o
+        // interpretador func_345B10 roda os comandos de cada quadro; medido em 12/12 no quadrado do Liu Kang, animação 0xDF:
+        // no quadro do golpe, 0x6F grava +0x4A no registro da animação (sem ele não há dano), 0x8E/0x92/0x91/0x90/0x82/0x85/
+        // 0x94/0x95 definem o golpe por grupo e 0xAB acende os membros 9, 10 e 11 em +0x248; o teste de acerto (func_302220)
+        // só olha os membros acesos; dois quadros depois, 0xAC apaga).
+        // Sem eles a máscara fica zerada e nada acerta. Aqui os mesmos comandos entram nos quadros certos das animações dela.
+        PS2Runtime::RecompiledFunction g_evento = nullptr;
+        struct GolpeShiva
+        {
+            uint32_t anim, ini, fim, membros;
+        };
+        // Animações escolhidas pelos pontos de golpe (0x624290 + (obj+0x68 − 1)×0x420; medido em 12/12): 0x3C1 estica a mão
+        // no quadro 9, 0x3B4 avança as duas mãos nos quadros 10–16, 0x3BD levanta o pé nos 22–39. Pontos: 1–3 e 4–6 pernas,
+        // 9–11 e 12–14 braços; acender os dois braços no quadrado acertou 9 vezes no tutorial contra 2 com um só.
+        struct BotaoShiva
+        {
+            uint32_t botao, anim;
+        };
+        constexpr BotaoShiva kBotoesShiva[] = {{0x80u, 0x3C1u}, {0x10u, 0x3B4u}, {0x20u, 0x3BDu}};
+        // Janela do acerto (quadros) e membros acesos (bits de pontos de golpe) de cada uma.
+        constexpr GolpeShiva kGolpesShiva[] = {{0x3C1u, 3u, 16u, 0x7E00u}, {0x3B4u, 8u, 18u, 0x7E00u}, {0x3BDu, 18u, 34u, 0x7Eu}};
+        // Nos nós emprestados da Shiva (bloco 23) ficam só quadrado, triângulo e bola, com as animações dela e sem a sublista de
+        // combo: os golpes e especiais do Kung Lao não tocam no corpo dela (ela fica de braços abertos).
+        uint32_t nosShiva(uint8_t *rdram, uint32_t base, uint32_t n, uint32_t next)
+        {
+            uint32_t k = 0;
+            for (uint32_t i = 0; i < n; ++i)
+            {
+                const uint32_t at = base + i * 0x38u, b = rd32(rdram, at + 0x14u);
+                if (rd32(rdram, at + 0x8u) & ~0xF00u)
+                    continue;
+                for (const auto &g : kBotoesShiva)
+                    if (b == g.botao)
+                    {
+                        const uint32_t dst = base + k++ * 0x38u;
+                        if (dst != at)
+                            std::memmove(rdram + dst, rdram + at, 0x38);
+                        wr32(rdram, dst, g.anim), wr32(rdram, dst + 0x20u, 0u);
+                    }
+            }
+            for (uint32_t i = 0; i < k; ++i)
+                wr32(rdram, base + i * 0x38u + 0x24u, i + 1 < k ? base + (i + 1) * 0x38u : next);
+            return k;
+        }
+        void golpesShiva(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            static uint32_t ultA[3] = {}, ultQ[3] = {}, aceso[3] = {};
+            if (!g_evento)
+                return;
+            for (uint32_t k = 1; k <= 2; ++k)
+            {
+                const uint32_t o = 0x5E3780u + k * 0x33C0u, anim = rd32(rdram, o + 0x24u), q = rd32(rdram, o + 0x1Cu);
+                const bool shiva = (rd32(rdram, o + 0x1E0Cu) >> 16) == 23u;
+                const GolpeShiva *g = nullptr;
+                for (const auto &gs : kGolpesShiva)
+                    if (shiva && gs.anim == anim)
+                        g = &gs;
+                const bool mesma = g && ultA[k] == anim && q >= ultQ[k];
+                const auto evento = [&](uint32_t op, uint64_t arg) {
+                    const R5900Context keep = *ctx;
+                    ctx->r[4] = _mm_set_epi64x(0, o), ctx->r[5] = _mm_set_epi64x(0, op), ctx->r[6] = _mm_set_epi64x(0, static_cast<int64_t>(arg));
+                    ctx->r[7] = _mm_set_epi64x(0, anim), ctx->r[8] = _mm_set_epi64x(0, q);
+                    g_evento(rdram, ctx, runtime);
+                    *ctx = keep;
+                };
+                const auto membros = [&](uint32_t op, uint32_t m) {
+                    for (uint32_t b = 0; b < 32; ++b)
+                        if (m >> b & 1u)
+                            evento(op, b);
+                };
+                if (aceso[k] && (!g || !mesma || q >= g->fim)) // fim da janela, ou a animação trocou no meio
+                    membros(0xACu, aceso[k]), aceso[k] = 0;
+                if (g && !aceso[k] && q >= g->ini && q < g->fim && !(mesma && ultQ[k] >= g->ini))
+                {
+                    // definição do golpe, igual à do quadrado do Liu Kang (grupos 0x0001 e 0x0004; dano 10)
+                    static const uint64_t def[][2] = {{0xB3, 5}, {0x6F, 5},
+                                                      {0x8E, 0x0000080001000052ull}, {0x8E, 0x0000200001000055ull}, {0x8E, 0x0000400001000054ull}, {0x8E, 0x0000100001000053ull},
+                                                      {0x92, 0x0000080001ffffffull}, {0x91, 0x0000080001000032ull}, {0x90, 0x0000080001000190ull}, {0x82, 0x0000080001000001ull},
+                                                      {0x8E, 0x0000080004000048ull}, {0x8E, 0x000020000400004bull}, {0x8E, 0x000040000400004aull}, {0x8E, 0x0000100004000049ull},
+                                                      {0x85, 0x000008000400000aull}, {0x94, 0x0000080004000032ull}, {0x95, 0x0000080004000001ull}, {0x92, 0x0000080004fffff7ull},
+                                                      {0x91, 0x0000080004000032ull}, {0x90, 0x0000080004000190ull}, {0x82, 0x0000080004000001ull}};
+                    for (const auto &d : def)
+                        evento(static_cast<uint32_t>(d[0]), d[1]);
+                    membros(0xABu, g->membros), aceso[k] = g->membros;
+                }
+                ultA[k] = anim, ultQ[k] = q;
+            }
+        }
+
         void hookFrame(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             {
@@ -1728,8 +1817,9 @@ namespace mksm_rpg
                             const uint32_t nk = klOk ? copyBorrowedNodes(rdram, kl, base + nb * 0x38u, next, 0x2000u / 0x38u - nb, skip, nskip) : 0u;
                             for (uint32_t i = 0; i < nb; ++i)
                                 wr32(rdram, base + i * 0x38u + 0x24u, i + 1 < nb ? base + (i + 1) * 0x38u : nk ? base + nb * 0x38u : next);
-                            wr32(rdram, after + 0x24u, nb + nk ? base : next);
-                            feito[j] = nb + nk ? sig : 0u;
+                            const uint32_t tot = block == 23 ? nosShiva(rdram, base, nb + nk, next) : nb + nk;
+                            wr32(rdram, after + 0x24u, tot ? base : next);
+                            feito[j] = tot ? sig : 0u;
                         }
                         else if (!ok && ligado)
                             wr32(rdram, after + 0x24u, resto()), feito[j] = 0u;
@@ -2123,6 +2213,7 @@ namespace mksm_rpg
                     }
                 }
             }
+            golpesShiva(rdram, ctx, runtime); // fora da trava: os eventos podem chamar o dano (hookDamage)
             if (g_religarEstatuas) // fora da trava: liga de novo os gatilhos das estátuas (activatetrigger com os valores do roteiro)
             {
                 g_religarEstatuas = false;
@@ -2482,6 +2573,7 @@ namespace mksm_rpg
         replace(runtime, 0x128630u, hookFat, g_origFat);
         replace(runtime, 0x1285C8u, hookFatOver, g_origFatOver);
         replace(runtime, 0x284FE0u, hookDamage, g_origDamage);
+        g_evento = runtime.lookupFunction(0x345B10u);
         replace(runtime, 0x183978u, hookFrame, g_origFrame);
         replace(runtime, 0x3069A0u, hookAfterPoints, g_origAfterPoints);
         replace(runtime, 0x17BB50u, hookBarGain, g_origBarGain);
