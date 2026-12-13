@@ -1451,38 +1451,57 @@ namespace mksm_rpg
         {
             uint32_t anim, ini, fim, membros;
         };
-        // Animações escolhidas pelos pontos de golpe (0x624290 + (obj+0x68 − 1)×0x420; medido em 12/12): 0x3C1 estica a mão
-        // no quadro 9, 0x3B4 avança as duas mãos nos quadros 10–16, 0x3BD levanta o pé nos 22–39. Pontos: 1–3 e 4–6 pernas,
-        // 9–11 e 12–14 braços; acender os dois braços no quadrado acertou 9 vezes no tutorial contra 2 com um só.
+        // Janela do acerto (quadros) e pontos de golpe acesos de cada animação dela (pontos em 0x624290 + (obj+0x68 − 1)×0x420;
+        // 1–3 e 4–6 pernas, 9–11 e 12–14 braços). Ficam boas na tela as que mexem o corpo: no teste do usuário (13/12) a bola
+        // (0x3BD) e o andar (0x3B5) ficaram bons, e o quadrado 0x3C1, o triângulo 0x3B4 e as paradas 0x3B3 e 0x3BB, que quase
+        // não mexem, ficaram ruins. As que mexem: 0x3BD–0x3C0, 0x3C3, 0x3C5–0x3C8 (medido pelos pontos, 12/12).
+        constexpr GolpeShiva kGolpesShiva[] = {{0x3BDu, 18u, 34u, 0x7Eu},     {0x3BEu, 10u, 26u, 0x7E7Eu}, {0x3BFu, 10u, 40u, 0x7E7Eu},
+                                               {0x3C0u, 6u, 20u, 0x7E7Eu},    {0x3C1u, 3u, 16u, 0x7E00u},  {0x3B4u, 8u, 18u, 0x7E00u}};
+        // Animação de cada botão e da parada; o mksm.ini troca sem recompilar (SHIVA_Q, SHIVA_T, SHIVA_O, SHIVA_PARADA, com
+        // números da faixa dela, 0x3B3–0x3C8). A que não está na tabela acima acerta nos quadros 4–30 com braços e pernas.
+        uint32_t animShiva(const char *chave, uint32_t padrao)
+        {
+            const char *v = std::getenv(chave);
+            const uint32_t a = v ? static_cast<uint32_t>(std::strtoul(v, nullptr, 0)) : 0u;
+            return a >= 0x3B3u && a <= 0x3C8u ? a : padrao;
+        }
         struct BotaoShiva
         {
-            uint32_t botao, anim;
+            uint32_t botao;
+            const char *chave;
+            uint32_t padrao;
         };
-        constexpr BotaoShiva kBotoesShiva[] = {{0x80u, 0x3C1u}, {0x10u, 0x3B4u}, {0x20u, 0x3BDu}};
-        // Janela do acerto (quadros) e membros acesos (bits de pontos de golpe) de cada uma.
-        constexpr GolpeShiva kGolpesShiva[] = {{0x3C1u, 3u, 16u, 0x7E00u}, {0x3B4u, 8u, 18u, 0x7E00u}, {0x3BDu, 18u, 34u, 0x7Eu}};
+        constexpr BotaoShiva kBotoesShiva[] = {{0x80u, "SHIVA_Q", 0x3BEu}, {0x10u, "SHIVA_T", 0x3C0u}, {0x20u, "SHIVA_O", 0x3BDu}};
         // Nos nós emprestados da Shiva (bloco 23) ficam só quadrado, triângulo e bola, com as animações dela e sem a sublista de
-        // combo: os golpes e especiais do Kung Lao não tocam no corpo dela (ela fica de braços abertos).
+        // combo (os golpes e especiais do Kung Lao não tocam no corpo dela: ela fica de braços abertos), cada um também com R1
+        // (pedido do usuário, 13/12: R1 + botão faz o mesmo golpe), na frente dos sem R1.
         uint32_t nosShiva(uint8_t *rdram, uint32_t base, uint32_t n, uint32_t next)
         {
+            uint8_t nos[3][0x38];
             uint32_t k = 0;
-            for (uint32_t i = 0; i < n; ++i)
+            for (uint32_t i = 0; i < n && k < 3; ++i)
             {
                 const uint32_t at = base + i * 0x38u, b = rd32(rdram, at + 0x14u);
                 if (rd32(rdram, at + 0x8u) & ~0xF00u)
                     continue;
                 for (const auto &g : kBotoesShiva)
-                    if (b == g.botao)
+                    if (b == g.botao && k < 3)
                     {
-                        const uint32_t dst = base + k++ * 0x38u;
-                        if (dst != at)
-                            std::memmove(rdram + dst, rdram + at, 0x38);
-                        wr32(rdram, dst, g.anim), wr32(rdram, dst + 0x20u, 0u);
+                        std::memcpy(nos[k], rdram + at, 0x38);
+                        const uint32_t anim = animShiva(g.chave, g.padrao), zero = 0u;
+                        std::memcpy(nos[k], &anim, 4), std::memcpy(nos[k] + 0x20, &zero, 4);
+                        ++k;
                     }
             }
             for (uint32_t i = 0; i < k; ++i)
-                wr32(rdram, base + i * 0x38u + 0x24u, i + 1 < k ? base + (i + 1) * 0x38u : next);
-            return k;
+            {
+                std::memcpy(rdram + base + i * 0x38u, nos[i], 0x38);
+                wr32(rdram, base + i * 0x38u + 0x8u, rd32(rdram, base + i * 0x38u + 0x8u) | 0x10000u); // R1
+                std::memcpy(rdram + base + (k + i) * 0x38u, nos[i], 0x38);
+            }
+            for (uint32_t i = 0; i < 2 * k; ++i)
+                wr32(rdram, base + i * 0x38u + 0x24u, i + 1 < 2 * k ? base + (i + 1) * 0x38u : next);
+            return 2 * k;
         }
         void golpesShiva(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
@@ -1493,14 +1512,23 @@ namespace mksm_rpg
             {
                 const uint32_t o = 0x5E3780u + k * 0x33C0u, anim = rd32(rdram, o + 0x24u), q = rd32(rdram, o + 0x1Cu);
                 const bool shiva = (rd32(rdram, o + 0x1E0Cu) >> 16) == 23u;
-                // Parada: a espera do jogador vem de 0x4E8388 + jogador×4 (o início da faixa dela, 0x3B3, de pé e reta; a tabela de
-                // 0x62EEA8 não muda a espera, medido em 12/12). 0x3BB é um laço de 64 quadros com as pernas afastadas, em base de luta.
-                if (const uint32_t espera = 0x4E8388u + (k - 1u) * 4u; shiva && rd32(rdram, espera) == 0x3B3u)
-                    wr32(rdram, espera, 0x3BBu);
+                // Parada: a espera do jogador vem de 0x4E8388 + jogador×4 (o início da faixa dela, 0x3B3, de pé e reta); a tabela de
+                // 0x62EEA8 não muda a espera (medido em 12/12). 0x3C6: laço de 164 quadros, um braço baixo e os pés juntos.
+                static const uint32_t parada = animShiva("SHIVA_PARADA", 0x3C6u);
+                if (const uint32_t espera = 0x4E8388u + (k - 1u) * 4u, e = rd32(rdram, espera); shiva && e != parada && e >= 0x3B3u && e <= 0x3C8u)
+                    wr32(rdram, espera, parada);
+                // golpe: a animação de um dos botões, com a janela da tabela (ou 4–30, braços e pernas)
+                static GolpeShiva outro[3];
                 const GolpeShiva *g = nullptr;
-                for (const auto &gs : kGolpesShiva)
-                    if (shiva && gs.anim == anim)
-                        g = &gs;
+                for (uint32_t i = 0; shiva && !g && i < 3; ++i)
+                    if (animShiva(kBotoesShiva[i].chave, kBotoesShiva[i].padrao) == anim)
+                    {
+                        outro[i] = {anim, 4u, 30u, 0x7E7Eu};
+                        g = &outro[i];
+                        for (const auto &gs : kGolpesShiva)
+                            if (gs.anim == anim)
+                                g = &gs;
+                    }
                 const bool mesma = g && ultA[k] == anim && q >= ultQ[k];
                 const auto evento = [&](uint32_t op, uint64_t arg) {
                     const R5900Context keep = *ctx;
@@ -1519,12 +1547,13 @@ namespace mksm_rpg
                 if (g && !aceso[k] && q >= g->ini && q < g->fim && !(mesma && ultQ[k] >= g->ini))
                 {
                     // definição do golpe, igual à do quadrado do Liu Kang (grupos 0x0001 e 0x0004; dano 10)
-                    static const uint64_t def[][2] = {{0xB3, 5}, {0x6F, 5},
+                    static const uint64_t def[][2] = {{0xB3, 5}, {0x72, 7}, {0x72, 0x000200004dbdfe03ull}, {0x72, 7}, {0x72, 0x000100004dbcfe03ull}, {0x6F, 5},
                                                       {0x8E, 0x0000080001000052ull}, {0x8E, 0x0000200001000055ull}, {0x8E, 0x0000400001000054ull}, {0x8E, 0x0000100001000053ull},
                                                       {0x92, 0x0000080001ffffffull}, {0x91, 0x0000080001000032ull}, {0x90, 0x0000080001000190ull}, {0x82, 0x0000080001000001ull},
                                                       {0x8E, 0x0000080004000048ull}, {0x8E, 0x000020000400004bull}, {0x8E, 0x000040000400004aull}, {0x8E, 0x0000100004000049ull},
                                                       {0x85, 0x000008000400000aull}, {0x94, 0x0000080004000032ull}, {0x95, 0x0000080004000001ull}, {0x92, 0x0000080004fffff7ull},
-                                                      {0x91, 0x0000080004000032ull}, {0x90, 0x0000080004000190ull}, {0x82, 0x0000080004000001ull}};
+                                                      {0x91, 0x0000080004000032ull}, {0x90, 0x0000080004000190ull}, {0x82, 0x0000080004000001ull},
+                                                      {0x57, 1}, {0x12F, 0x12}}; // 0x72, 0x57 e 0x12F: som e efeito do impacto
                     for (const auto &d : def)
                         evento(static_cast<uint32_t>(d[0]), d[1]);
                     membros(0xABu, g->membros), aceso[k] = g->membros;
