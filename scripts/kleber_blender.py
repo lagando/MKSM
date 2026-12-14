@@ -25,12 +25,14 @@ ALTURA = 1.80  # metros; ajustar à altura do corpo do Homem de Terno quando a K
 COM_ARMA = "--com-arma" in sys.argv
 COTAS = {"tronco": 2600 if COM_ARMA else 3700, "pe_e": 300, "pe_d": 300, "mao_e": 350, "mao_d": 350, "arma": 1100 if COM_ARMA else 0}
 # cores provisórias (sem as texturas): RGB
-PROVISORIAS = {"corpo": (0.80, 0.62, 0.22), "cabeca": (0.72, 0.42, 0.20), "olhos": (0.95, 0.95, 0.95),
+# metal mais escuro e gasto (pedido do usuário, 14/12: "mais escuro", "metal mais gasto", "contraste")
+PROVISORIAS = {"corpo": (0.50, 0.36, 0.13), "cabeca": (0.42, 0.20, 0.10), "olhos": (0.95, 0.95, 0.95),
                "maos": (0.95, 0.95, 0.95), "pes": (0.15, 0.15, 0.15), "arma": (0.25, 0.25, 0.27), "madeira": (0.45, 0.25, 0.10)}
 # metal e rugosidade por parte (sem as texturas *_Metallic/*_Roughness): o corpo e a ponta da bala são metal
 METAL = {"corpo": (1.0, 0.32), "cabeca": (1.0, 0.28), "olhos": (0.0, 0.35), "maos": (0.0, 0.55), "pes": (0.3, 0.45),
          "arma": (0.9, 0.4), "madeira": (0.0, 0.6)}
 ATLAS = (512, 256)
+CONTRASTE = 1.35  # depois de assar (pedido do usuário: "contraste mais")
 
 
 def args():
@@ -124,6 +126,71 @@ def metal_de(nome):
     return METAL["madeira"] if ("madeira" in nome or nome.startswith("cabo")) else METAL["arma"]
 
 
+def metal_gasto(arv, bsdf, cor, rugoso):
+    """Metal de verdade, gasto: brilho desigual, riscos, sujeira, fendas escuras e quinas polidas (tudo procedural; o
+    Cycles assa no atlas). Escalas pensadas para o atlas de 512×256 (detalhe menor que ~2 px some)."""
+    n = arv.nodes
+    lk = arv.links.new
+    coord = n.new("ShaderNodeTexCoord")
+    # brilho desigual: trechos foscos e polidos
+    ruido = n.new("ShaderNodeTexNoise")
+    ruido.inputs["Scale"].default_value, ruido.inputs["Detail"].default_value = 6.0, 8.0
+    lk(coord.outputs["Object"], ruido.inputs["Vector"])
+    rug = n.new("ShaderNodeMapRange")
+    rug.inputs["To Min"].default_value, rug.inputs["To Max"].default_value = rugoso - 0.12, rugoso + 0.35
+    lk(ruido.outputs["Fac"], rug.inputs["Value"])
+    # riscos: ruído esticado num eixo vira linhas finas
+    mapa = n.new("ShaderNodeMapping")
+    mapa.inputs["Scale"].default_value = (2.0, 2.0, 60.0)
+    mapa.inputs["Rotation"].default_value = (0.3, 0.6, 0.0)
+    lk(coord.outputs["Object"], mapa.inputs["Vector"])
+    risco = n.new("ShaderNodeTexNoise")
+    risco.inputs["Scale"].default_value, risco.inputs["Detail"].default_value = 3.0, 2.0
+    lk(mapa.outputs["Vector"], risco.inputs["Vector"])
+    linhas = n.new("ShaderNodeMapRange")
+    linhas.inputs["From Min"].default_value, linhas.inputs["From Max"].default_value = 0.62, 0.70
+    lk(risco.outputs["Fac"], linhas.inputs["Value"])
+    rug_final = n.new("ShaderNodeMath")
+    rug_final.operation = "SUBTRACT"
+    lk(rug.outputs["Result"], rug_final.inputs[0])
+    lk(linhas.outputs["Result"], rug_final.inputs[1])
+    rug_final.use_clamp = True
+    lk(rug_final.outputs["Value"], bsdf.inputs["Roughness"])
+    # sujeira em manchas grandes + fendas (oclusão) escurecem; quinas (pointiness) clareiam
+    suja = n.new("ShaderNodeTexNoise")
+    suja.inputs["Scale"].default_value, suja.inputs["Detail"].default_value = 2.5, 6.0
+    lk(coord.outputs["Object"], suja.inputs["Vector"])
+    manchas = n.new("ShaderNodeMapRange")
+    manchas.inputs["From Min"].default_value, manchas.inputs["From Max"].default_value = 0.4, 0.65
+    manchas.inputs["To Min"].default_value, manchas.inputs["To Max"].default_value = 0.45, 1.0
+    lk(suja.outputs["Fac"], manchas.inputs["Value"])
+    ao = n.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = 0.08
+    geo = n.new("ShaderNodeNewGeometry")
+    quina = n.new("ShaderNodeMapRange")
+    quina.inputs["From Min"].default_value, quina.inputs["From Max"].default_value = 0.5, 0.56
+    quina.inputs["To Min"].default_value, quina.inputs["To Max"].default_value = 1.0, 1.6
+    lk(geo.outputs["Pointiness"], quina.inputs["Value"])
+    base = n.new("ShaderNodeRGB")
+    base.outputs[0].default_value = (*cor, 1.0)
+    m1 = n.new("ShaderNodeMix")
+    m1.data_type, m1.blend_type = "RGBA", "MULTIPLY"
+    m1.inputs["Factor"].default_value = 1.0
+    lk(base.outputs[0], m1.inputs["A"])
+    lk(manchas.outputs["Result"], m1.inputs["B"])
+    m2 = n.new("ShaderNodeMix")
+    m2.data_type, m2.blend_type = "RGBA", "MULTIPLY"
+    m2.inputs["Factor"].default_value = 1.0
+    lk(m1.outputs["Result"], m2.inputs["A"])
+    lk(ao.outputs["AO"], m2.inputs["B"])
+    m3 = n.new("ShaderNodeMix")
+    m3.data_type, m3.blend_type = "RGBA", "MULTIPLY"
+    m3.inputs["Factor"].default_value = 1.0
+    lk(m2.outputs["Result"], m3.inputs["A"])
+    lk(quina.outputs["Result"], m3.inputs["B"])
+    lk(m3.outputs["Result"], bsdf.inputs["Base Color"])
+
+
 def pintar(o, texturas):
     """Material único: as texturas de cor, metal e rugosidade, ou a cor e o metal provisórios."""
     nome = material_de(o)
@@ -149,6 +216,8 @@ def pintar(o, texturas):
         c = cor_provisoria(o)
         bsdf.inputs["Base Color"].default_value = (*c, 1.0)
         mat.diffuse_color = (*c, 1.0)  # a cor que a prévia (Workbench) mostra
+        if metal >= 0.9 and not textura(texturas, nome, "roughness"):
+            metal_gasto(arv, bsdf, c, rugoso)
     o.data.materials.clear()
     o.data.materials.append(mat)
     return img is not None
@@ -196,6 +265,16 @@ def escalar(partes):
     return s
 
 
+def contraste(img, k):
+    """Contraste em volta do cinza médio, nos pixels do atlas (o que o jogo mostra)."""
+    px = list(img.pixels)
+    for i in range(0, len(px), 4):
+        for c in range(3):
+            px[i + c] = min(1.0, max(0.0, (px[i + c] - 0.5) * k + 0.5))
+    img.pixels = px
+    img.save()
+
+
 def iluminar():
     """Céu em degradê (claro em cima, escuro embaixo) para o metal ter o que refletir, e um sol de cima e da frente."""
     mundo = bpy.data.worlds.new("ceu")
@@ -205,17 +284,17 @@ def iluminar():
     coord = arv.nodes.new("ShaderNodeTexCoord")
     sep = arv.nodes.new("ShaderNodeSeparateXYZ")
     rampa = arv.nodes.new("ShaderNodeValToRGB")
-    rampa.color_ramp.elements[0].position, rampa.color_ramp.elements[0].color = 0.35, (0.08, 0.07, 0.06, 1)
-    rampa.color_ramp.elements[1].position, rampa.color_ramp.elements[1].color = 0.75, (1.0, 0.97, 0.9, 1)
+    rampa.color_ramp.elements[0].position, rampa.color_ramp.elements[0].color = 0.45, (0.02, 0.02, 0.02, 1)
+    rampa.color_ramp.elements[1].position, rampa.color_ramp.elements[1].color = 0.62, (1.0, 0.96, 0.88, 1)
     mapa = arv.nodes.new("ShaderNodeMapRange")
     mapa.inputs["From Min"].default_value, mapa.inputs["From Max"].default_value = -1.0, 1.0
     arv.links.new(coord.outputs["Generated"], sep.inputs[0])
     arv.links.new(sep.outputs["Z"], mapa.inputs["Value"])
     arv.links.new(mapa.outputs["Result"], rampa.inputs["Fac"])
     arv.links.new(rampa.outputs["Color"], arv.nodes["Background"].inputs["Color"])
-    arv.nodes["Background"].inputs["Strength"].default_value = 1.2
+    arv.nodes["Background"].inputs["Strength"].default_value = 0.9
     sol = bpy.data.objects.new("sol_luz", bpy.data.lights.new("sol_luz", "SUN"))
-    sol.data.energy = 3.0
+    sol.data.energy = 4.5
     sol.rotation_euler = (math.radians(50), 0, math.radians(20))
     bpy.context.scene.collection.objects.link(sol)
 
@@ -253,6 +332,7 @@ def assar(partes, saida):
     img.filepath_raw = caminho
     img.file_format = "PNG"
     img.save()
+    contraste(img, CONTRASTE)
     # material final de cada parte: só o atlas assado (sem luz: o jogo acende do jeito dele)
     for o in partes:
         final = bpy.data.materials.new(f"atlas_{o.name}")
