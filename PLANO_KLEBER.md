@@ -43,7 +43,7 @@ O usuário põe os arquivos em `kleber/` (instruções em `kleber/LEIA.md`) e ro
 | Triângulos | 108.766 | ~3.000–5.000 |
 | Esqueleto e pesos | nenhum (uma animação "Take 001") | o do corpo do jogo |
 | Texturas | 28 de cor (`BaseColor`) + normal, rugosidade, metal e AO (PBR); **não vieram junto** | um atlas de 512×256, 256 cores |
-| Tamanho no arquivo | 3,9 cm de altura (o conversor ajusta) | altura do corpo do jogo |
+| Tamanho no arquivo | 3,9 cm de altura | **tamanho de um humano** (pedido do usuário, 14/12): o conversor escala para a altura do corpo do Homem de Terno no jogo |
 
 **Consequências para o plano:**
 - **Esqueleto (K3b) fica mais simples:** sem pesos suaves. Cada peça segue um osso inteira (o corpo e a cabeça no tronco, cada pé num pé, cada mão numa mão, o AK numa mão), como um personagem de membros soltos. As animações humanas do corpo do jogo movem pés e mãos, e o corpo da bala acompanha o tronco.
