@@ -225,17 +225,18 @@ Formato "PWF " [lido; parte vem da decodificação do OGmidway, conferida aqui]:
 0x20  entrada[7139]          8 bytes cada; ID do arquivo = índice + 30
 ```
 
-- **Entrada comprimida (bit 63 = 1), 2959 entradas** [conferida na entrada 35, a do bug do `BGEZ`]:
+- **Entrada comprimida (bit 63 = 1), 2959 entradas** [medido em 14/12 com `scripts/wad.py`, todas leram]:
   - bits 0–21: setor do início (× 0x800 = offset no arquivo lógico);
-  - bits 22–34: tamanho comprimido;
-  - bits 41–62: tamanho de saída alinhado.
-  - O payload é **EWDF**, descomprimido por `0x466690`/`0x4667F8`; não é zlib puro.
-  - Ex.: ID 35 = `0x803AA0026D400028` → offset `0x14000`, 2485 bytes comprimidos, saída `0x1D50`.
-  - Os offsets crescem em ordem, o que confirma o campo de setor.
-  - **Atenção:** algumas entradas têm razão de compressão alta demais (ex. 6376 → 727049 bytes). A unidade do tamanho comprimido pode ser outra em parte dos casos [hipótese].
+  - bits 22–40 (19 bits): tamanho do EWDF inteiro + 8. **O jogo trava no boot se não bater** (a carga fica esperando): ao trocar uma entrada, grave o tamanho novo;
+  - bits 41–62: tamanho do buffer de saída (um pouco acima do descomprimido; o dado novo não pode passar dele).
+  - **EWDF:** `"EWDF"`, tamanho descomprimido (u32), tamanho do cabeçalho (u32), um valor de 32 bits (não é CRC32 dos dados nem é conferido: trocar o conteúdo com ele igual funciona) e o fim do nome do arquivo (`nt.P2N`, `bin`), depois **DEFLATE puro** (`zlib` com `wbits=-15`; o `0x466690` monta as tabelas de Huffman fixas). O jogo aceita o DEFLATE do `zlib` nível 9.
+  - Ex.: ID 35 = `0x803AA0026D400028` → offset `0x14000`, EWDF de 2477 bytes (+8 = 2485), saída `0x1D50` (descomprimido `0x1D49`).
+  - Tipos (fim do nome): 964 `.WAD` (WAD dentro do WAD), 694 `.P2N`, 613 `.bin`, 324 `.DAT`/`.dat`, 120 `.rtt`, 109 `.mtr`, 61 `.DT2`.
 - **Entrada simples (bit 63 = 0), 4180 entradas** [lido, plausível]: 32 bits baixos = offset em bytes; 32 bits altos = tamanho em bytes. Ex.: `0x1000000A7800` → `0xA7800`, 4096 bytes.
-- O offset lógico ÷ `0x19000000` dá o pedaço (0 = `.WAD`, 1 = `.WAE`, …) e o resto dá a posição dentro dele.
-- **Ferramenta a criar:** `scripts/wad.py` com `list` (tabela), `extract ID` (com descompressão EWDF, reimplementando `0x466690`) e `replace ID arquivo`. O `replace` acrescenta no fim e regrava a entrada, assim não precisa refazer o arquivo inteiro. Depois disso, testar se o `WADCRC.BIN` reclama.
+- O offset lógico ÷ `0x19000000` dá o pedaço (0 = `.WAD`, 1 = `.WAE`, …) e o resto dá a posição dentro dele (os pedaços têm tamanhos diferentes; o `.WAI` tem 55 MB).
+- **Ferramenta:** `scripts/wad.py list|extract|replace` (`PLANO_KLEBER.md` K0). O `replace` monta uma pasta `extraido_mod/` com links para o jogo e cópias só do `.WAD` (índice) e do pedaço da entrada; o dado novo vai **no lugar** da entrada (tem de caber até a próxima). **Acrescentar no fim de um pedaço não funciona:** o runtime acha o arquivo de cada setor pelo layout da ISO, e o fim do `.WAJ` é o começo do `MIDWAY.SFD`.
+- **`WADCRC.BIN`** (7139 × 4 bytes, um valor por entrada; não é CRC32 dos dados): não é conferido no boot (zerar o da entrada 31 não mudou nada).
+- **`.P2N` (textura):** cabeçalho de `0x80` bytes: `"P2N"`, largura em `+0x10`, altura em `+0x14`, bits por pixel em `+0x18` (8), tamanho dos pixels em `+0x24`, tamanho da paleta em `+0x28` (`0x400`, 256 cores RGBA, alfa 0–`0x80`), tamanho total em `+0x40`; a paleta vem em `0x80` e os pixels depois. A 31 é a fonte do menu (256×256); pintar a paleta de vermelho deixou o "PRESS START" vermelho (14/12).
 
 ## 9. Vídeos
 
