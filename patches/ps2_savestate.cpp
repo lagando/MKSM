@@ -24,6 +24,7 @@
 #include <fstream>
 #include <mutex>
 #include <sstream>
+#include "online/mksm_determinismo.h"
 #include <vector>
 
 #if defined(_WIN32)
@@ -654,6 +655,7 @@ namespace
         std::ostringstream text;
         text << "carregado " << path.string() << " ram=" << std::hex << SaveStateAccess::ramHash(rt);
         std::fprintf(stderr, "[savestate] %s\n", text.str().c_str());
+        mksm_det::carregou(); // medidor de determinismo: as leituras recomeçam do 0
         return true;
     }
 }

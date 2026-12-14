@@ -1649,7 +1649,7 @@ index d0fc95d..d180aa9 100644
                      return fmt::format("// NOP operation, no action needed for VU0");
                  case VU0_S2_VRNEXT:
 diff --git a/ps2xRuntime/CMakeLists.txt b/ps2xRuntime/CMakeLists.txt
-index 589d768..71d0e94 100644
+index 589d768..b83ddb0 100644
 --- a/ps2xRuntime/CMakeLists.txt
 +++ b/ps2xRuntime/CMakeLists.txt
 @@ -11,7 +11,7 @@ option(PS2X_ENABLE_RUNNER_PCH "Precompile the heavy runtime headers for ps2Entry
@@ -1702,7 +1702,7 @@ index 589d768..71d0e94 100644
      src/lib/ps2_iop_host.cpp
      src/lib/ps2_memory.cpp
      src/lib/ps2_pad.cpp
-@@ -390,12 +399,27 @@ add_library(ps2_runtime STATIC
+@@ -390,12 +399,28 @@ add_library(ps2_runtime STATIC
      src/lib/ps2_vfs.cpp
      src/lib/ps2_runtime.cpp
      src/lib/ps2_vif1_interpreter.cpp
@@ -1714,6 +1714,7 @@ index 589d768..71d0e94 100644
      src/lib/games_database.cpp
 +    src/lib/mksm_rpg.cpp
 +    src/lib/mksm_idioma.cpp
++    src/lib/online/mksm_determinismo.cpp
 +    src/lib/ps2_savestate.cpp
  )
  
@@ -1730,7 +1731,7 @@ index 589d768..71d0e94 100644
  if(PS2X_ENABLE_RUNTIME_LOGS)
      target_compile_definitions(ps2_runtime PUBLIC
          PS2_RUNTIME_LOGS=1
-@@ -462,6 +486,20 @@ else()
+@@ -462,6 +487,20 @@ else()
      )
  endif()
  
@@ -1751,7 +1752,7 @@ index 589d768..71d0e94 100644
  if(PS2X_ENABLE_RUNNER_UNITY_BUILD)
      set_target_properties(ps2EntryRunner PROPERTIES
          UNITY_BUILD ON
-@@ -507,6 +545,87 @@ target_include_directories(ps2_runtime PUBLIC
+@@ -507,6 +546,87 @@ target_include_directories(ps2_runtime PUBLIC
  )
  
  target_link_libraries(ps2_runtime PUBLIC ps2_host_backend ffmpeg ps2_iop)
@@ -1839,7 +1840,7 @@ index 589d768..71d0e94 100644
  target_link_libraries(ps2EntryRunner
      PRIVATE
      ps2_runtime
-@@ -591,6 +710,58 @@ if(PS2X_IS_ANDROID)
+@@ -591,6 +711,58 @@ if(PS2X_IS_ANDROID)
      target_sources(ps2EntryRunner PRIVATE src/lib/ps2_android_runtime.cpp)
  endif()
  
@@ -2868,7 +2869,7 @@ index e1be7d2..4736fab 100644
 +    }
 +}
 diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/CD.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/CD.cpp
-index 56a978e..5aae5a8 100644
+index 56a978e..0a6586b 100644
 --- a/ps2xRuntime/src/lib/Kernel/Stubs/CD.cpp
 +++ b/ps2xRuntime/src/lib/Kernel/Stubs/CD.cpp
 @@ -1,3 +1,6 @@
@@ -2937,7 +2938,19 @@ index 56a978e..5aae5a8 100644
              setReturnS32(ctx, 1); // command accepted/success
              return;
          }
-@@ -637,6 +680,8 @@ namespace ps2_stubs
+@@ -517,7 +560,10 @@ namespace ps2_stubs
+             return;
+         }
+ 
+-        std::time_t now = std::time(nullptr);
++        // MKSM_RELOGIO=<segundos desde 1970>: hora fixa (medidor de determinismo e modo online, PLANO_ONLINE.md §3 item 3:
++        // o jogo guarda a hora, e duas rodadas com o mesmo controle divergiam só por ela).
++        static const char *fixo = std::getenv("MKSM_RELOGIO");
++        std::time_t now = fixo && *fixo ? static_cast<std::time_t>(std::strtoll(fixo, nullptr, 10)) : std::time(nullptr);
+         std::tm localTm{};
+ #ifdef _WIN32
+         localtime_s(&localTm, &now);
+@@ -637,6 +683,8 @@ namespace ps2_stubs
  
          g_cdStreamingLbn = resolvedEntry.baseLbn;
          g_cdStreamingEndLbn = resolvedEntry.baseLbn + resolvedEntry.sectors;
@@ -2946,7 +2959,7 @@ index 56a978e..5aae5a8 100644
          if (shouldTrace)
          {
              RUNTIME_LOG("[sceCdSearchFile:ok] path=\"" << sanitizeForLog(path)
-@@ -987,3 +1032,9 @@ namespace ps2_stubs
+@@ -987,3 +1035,9 @@ namespace ps2_stubs
          setReturnS32(ctx, 1);
      }
  }
@@ -3811,7 +3824,7 @@ index bbf7edf..0c3e8fb 100644
      void notifyMpegCdStreamEof(PS2Runtime *runtime = nullptr);
      void sceMpegFlush(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
 diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/MemoryCard.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/MemoryCard.cpp
-index 564d873..c3ab4e2 100644
+index 564d873..5ef590b 100644
 --- a/ps2xRuntime/src/lib/Kernel/Stubs/MemoryCard.cpp
 +++ b/ps2xRuntime/src/lib/Kernel/Stubs/MemoryCard.cpp
 @@ -1,5 +1,7 @@
@@ -3822,7 +3835,18 @@ index 564d873..c3ab4e2 100644
  
  namespace ps2_stubs
  {
-@@ -478,6 +480,12 @@ namespace ps2_stubs
+@@ -286,6 +288,10 @@ namespace ps2_stubs
+ 
+         void writeMcDateTime(SceMcStDateTime &out, std::time_t value)
+         {
++            // MKSM_RELOGIO (hora fixa, como no sceCdReadClock): as datas dos arquivos do cartão também, senão duas rodadas iguais
++            // divergem pela data em que a anterior gravou o cartão (medidor de determinismo, PLANO_ONLINE.md O1).
++            if (static const char *fixo = std::getenv("MKSM_RELOGIO"); fixo && *fixo)
++                value = static_cast<std::time_t>(std::strtoll(fixo, nullptr, 10));
+             std::tm tm{};
+             if (!localtimeSafeMc(&value, &tm))
+             {
+@@ -478,6 +484,12 @@ namespace ps2_stubs
          }
      }
  
@@ -3835,7 +3859,7 @@ index 564d873..c3ab4e2 100644
      MemoryCardDebugSnapshot getMemoryCardDebugSnapshot()
      {
          MemoryCardDebugSnapshot snapshot{};
-@@ -1068,6 +1076,8 @@ namespace ps2_stubs
+@@ -1068,6 +1080,8 @@ namespace ps2_stubs
              }
              else
              {
@@ -3844,7 +3868,7 @@ index 564d873..c3ab4e2 100644
                  const size_t bytesRead = std::fread(dst, 1u, static_cast<size_t>(size), it->second.file);
                  result = std::ferror(it->second.file) ? kMcResultDeniedPermit : static_cast<int32_t>(bytesRead);
                  if (std::ferror(it->second.file))
-@@ -1272,6 +1282,8 @@ namespace ps2_stubs
+@@ -1272,6 +1286,8 @@ namespace ps2_stubs
          const uint8_t *src = (size > 0) ? getConstMemPtr(rdram, srcAddr) : nullptr;
  
          int32_t result = kMcResultNoEntry;
@@ -3853,7 +3877,7 @@ index 564d873..c3ab4e2 100644
          {
              std::lock_guard<std::mutex> lock(g_mcStateMutex);
              auto it = g_mcFiles.find(fd);
-@@ -1294,6 +1306,8 @@ namespace ps2_stubs
+@@ -1294,6 +1310,8 @@ namespace ps2_stubs
                  if (!std::ferror(it->second.file))
                  {
                      std::fflush(it->second.file);
@@ -3862,7 +3886,7 @@ index 564d873..c3ab4e2 100644
                  }
                  else
                  {
-@@ -1303,6 +1317,8 @@ namespace ps2_stubs
+@@ -1303,6 +1321,8 @@ namespace ps2_stubs
  
              setMcCommandResultLocked(kMcCmdWrite, result);
          }
@@ -3871,7 +3895,7 @@ index 564d873..c3ab4e2 100644
          setReturnS32(ctx, 0);
      }
  
-@@ -1530,3 +1546,27 @@ namespace ps2_stubs
+@@ -1530,3 +1550,27 @@ namespace ps2_stubs
          setReturnS32(ctx, 1);
      }
  }
@@ -7058,10 +7082,10 @@ index 37b6a4d..6a6a46c 100644
  
      return 0;
 diff --git a/ps2xRuntime/src/lib/ps2_pad.cpp b/ps2xRuntime/src/lib/ps2_pad.cpp
-index 8590f14..9b3156f 100644
+index 8590f14..1c5e9c3 100644
 --- a/ps2xRuntime/src/lib/ps2_pad.cpp
 +++ b/ps2xRuntime/src/lib/ps2_pad.cpp
-@@ -1,6 +1,22 @@
+@@ -1,6 +1,23 @@
 +#include <algorithm>
 +#include <cassert>
 +#include <chrono>
@@ -7070,6 +7094,7 @@ index 8590f14..9b3156f 100644
  #include "ps2_host_backend.h"
 +#include "ps2_pad_bindings.h"
 +#include "mksm_rpg.h"
++#include "online/mksm_determinismo.h"
 +#include <cstdio>
 +#include <cstdlib>
  #include <cstring>
@@ -7084,7 +7109,7 @@ index 8590f14..9b3156f 100644
  
  namespace
  {
-@@ -25,7 +41,58 @@ namespace
+@@ -25,7 +42,58 @@ namespace
      constexpr uint16_t PAD_L2 = 0x0100u;
  }
  
@@ -7144,7 +7169,7 @@ index 8590f14..9b3156f 100644
  {
      if (!data || size < 32)
          return false;
-@@ -37,88 +104,165 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
+@@ -37,88 +105,166 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
      data[3] = 0xFF;
      data[4] = data[5] = data[6] = data[7] = kPadStickCenter;
  
@@ -7258,7 +7283,8 @@ index 8590f14..9b3156f 100644
 +    // Test harness (see ARQUITETURA.md §6): timed holds and taps, and stopping MKSM_AUTO_PAD.
 +    static const auto diagStart = std::chrono::steady_clock::now();
 +    static uint64_t port0Reads = 0u;
-+    if (port == 0) ++port0Reads;
++    if (port == 0 && mksm_det::zeraLeituras()) port0Reads = 0u;
++    if (port == 0) mksm_det::quadro(++port0Reads); // medidor de determinismo (PLANO_ONLINE.md, O1)
 +    // MKSM_PAD_CLOCK=reads: the script's seconds count the game's pad reads (50 per "second")
 +    // instead of host time, so the taps land on the same game frames however fast the host runs.
 +    static const bool readsClock = [] { const char *v = std::getenv("MKSM_PAD_CLOCK"); return v && std::strcmp(v, "reads") == 0; }();
@@ -7373,7 +7399,7 @@ index 8590f14..9b3156f 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..e987af0 100644
+index 45cb9d2..9bbdc51 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7387,18 +7413,19 @@ index 45cb9d2..e987af0 100644
  #include "ps2_log.h"
  #include "ps2_stubs.h"
  #include "ps2_syscalls.h"
-@@ -6,6 +12,10 @@
+@@ -6,6 +12,11 @@
  #include "ps2_runtime_macros.h"
  #include "runtime/gs/gs_frontend.h"
  #include "runtime/ee_scheduler.h"
 +#include "runtime/ps2_perf.h"
 +#include "ps2_pad_bindings.h"
 +#include "mksm_rpg.h"
++#include "online/mksm_determinismo.h"
 +#include "mksm_idioma.h"
  #include "ThreadNaming.h"
  #include "Kernel/Stubs/Audio.h"
  #include "Kernel/Stubs/GS.h"
-@@ -14,8 +24,12 @@
+@@ -14,8 +25,12 @@
  #include "ps2_iop_host.h"
  #include "ps2x/iop/iop_subsystem.h"
  
@@ -7411,7 +7438,7 @@ index 45cb9d2..e987af0 100644
  #include <fstream>
  #include <algorithm>
  #include <array>
-@@ -27,6 +41,10 @@
+@@ -27,6 +42,10 @@
  #include <unordered_map>
  #include <sstream>
  
@@ -7422,7 +7449,7 @@ index 45cb9d2..e987af0 100644
  namespace ps2_stubs
  {
      void resetSifState();
-@@ -90,7 +108,13 @@ namespace
+@@ -90,7 +109,13 @@ namespace
      constexpr uint32_t kGuestHeapDefaultBase = 0x00100000u;
      constexpr uint32_t kGuestHeapDefaultAlignment = 16u;
      constexpr uint32_t kGuestHeapSafetyPad = 0x1000u;
@@ -7437,7 +7464,7 @@ index 45cb9d2..e987af0 100644
  
      constexpr uint32_t COP0_CAUSE_EXCCODE_MASK = 0x0000007Cu;
      constexpr uint32_t COP0_CAUSE_BD = 0x80000000u;
-@@ -107,7 +131,34 @@ namespace
+@@ -107,7 +132,34 @@ namespace
          bool wrapped = false;
      };
  
@@ -7473,7 +7500,7 @@ index 45cb9d2..e987af0 100644
  
      bool computeFileCrc32(const std::string &path, uint32_t &crcOut)
      {
-@@ -153,7 +204,7 @@ namespace
+@@ -153,7 +205,7 @@ namespace
  
      void pushDispatchPc(uint32_t pc)
      {
@@ -7482,7 +7509,7 @@ index 45cb9d2..e987af0 100644
          h.pcs[h.next] = pc;
          h.next = (h.next + 1u) % static_cast<uint32_t>(h.pcs.size());
          if (h.next == 0u)
-@@ -164,7 +215,7 @@ namespace
+@@ -164,7 +216,7 @@ namespace
  
      std::string formatDispatchHistory()
      {
@@ -7491,7 +7518,7 @@ index 45cb9d2..e987af0 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +424,1465 @@ namespace
+@@ -373,10 +425,1465 @@ namespace
      }
  }
  
@@ -8959,7 +8986,7 @@ index 45cb9d2..e987af0 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1893,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +1894,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -8984,7 +9011,7 @@ index 45cb9d2..e987af0 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1909,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +1910,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -9012,7 +9039,7 @@ index 45cb9d2..e987af0 100644
          return;
      }
  
-@@ -450,13 +1950,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +1951,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -9049,7 +9076,7 @@ index 45cb9d2..e987af0 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +1988,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +1989,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -9085,7 +9112,7 @@ index 45cb9d2..e987af0 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +2027,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +2028,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -9094,7 +9121,7 @@ index 45cb9d2..e987af0 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +2049,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +2050,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -9105,7 +9132,7 @@ index 45cb9d2..e987af0 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +2075,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +2076,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -9115,7 +9142,7 @@ index 45cb9d2..e987af0 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +2215,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +2216,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -9211,7 +9238,7 @@ index 45cb9d2..e987af0 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2300,75 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2301,76 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -9259,6 +9286,7 @@ index 45cb9d2..e987af0 100644
 +            }).detach();
  #endif
 -        SetTargetFPS(60);
++        mksm_det::registra(m_memory.getRDRAM(), m_memory.getScratchpad(), m_memory.getIOPRAM()); // PLANO_ONLINE.md, O1
 +        // Test harness: PS2X_DUMP_RAM_AT="70,74" writes ram_<s>.bin (32 MB) and vu1_<s>.bin at those seconds.
 +        if (const char *dumpAt = std::getenv("PS2X_DUMP_RAM_AT"))
 +        {
@@ -9289,7 +9317,7 @@ index 45cb9d2..e987af0 100644
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2604,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2606,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -9300,7 +9328,7 @@ index 45cb9d2..e987af0 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3846,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +3848,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -9312,7 +9340,7 @@ index 45cb9d2..e987af0 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +3997,16 @@ void PS2Runtime::run()
+@@ -2360,13 +3999,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9329,7 +9357,7 @@ index 45cb9d2..e987af0 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4028,63 @@ void PS2Runtime::run()
+@@ -2388,9 +4030,63 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -9394,7 +9422,7 @@ index 45cb9d2..e987af0 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4095,257 @@ void PS2Runtime::run()
+@@ -2401,25 +4097,257 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9666,7 +9694,7 @@ index 45cb9d2..e987af0 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4356,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4358,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -9875,7 +9903,7 @@ index 45cb9d2..e987af0 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4574,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4576,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }
