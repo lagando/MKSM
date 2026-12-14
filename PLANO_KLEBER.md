@@ -31,6 +31,10 @@ A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada n
 - **Texturas:** PNG; vão virar 256×256 ou menores, com paleta de 16 ou 256 cores (formato do GS).
 - **Depois (§4):** animações no mesmo esqueleto (Blender: uma ação por golpe) e, para cada golpe, quais quadros acertam e com que parte do corpo.
 
+## 3b. Receber o modelo (pronto em 14/12)
+
+O usuário põe os arquivos em `kleber/` (instruções em `kleber/LEIA.md`) e roda `python3 scripts/kleber_avaliar.py kleber/<arquivo>`: lê GLB, glTF e OBJ (só numpy e Pillow; FBX passa pelo Blender), mostra triângulos, tamanho, eixo de cima, esqueleto, pesos, animações e texturas, compara com o alvo (~5.000 triângulos, atlas de 512×256) e grava as texturas e uma prévia de frente e de lado para conferir a pose. Testado com um GLB montado (boneco em T, textura embutida) e um OBJ.
+
 ## 4. Tarefas
 
 - [x] **K0 Ferramenta do WAD** (14/12): `scripts/wad.py list|extract|replace`; o EWDF é DEFLATE puro (`zlib`), e a troca vai numa pasta `extraido_mod/` (links + cópias só do `.WAD` e do pedaço), no lugar da entrada, com o tamanho novo no índice (bits 22–40; sem ele o jogo trava no boot). O `WADCRC.BIN` não é conferido. **Prova:** a paleta da fonte do menu (entrada 31, `.P2N`) pintada de vermelho deixou o "PRESS START" vermelho. **Limite:** o dado novo tem de caber no espaço da entrada original (até a próxima) e no buffer de saída do índice; maior que isso pede mexer no layout (`MODDING.md` §8). Formato `.P2N` no `MODDING.md` §8. Tarefa original: (`scripts/wad.py`, já prevista em `MODDING.md` §8): `list` (tabela), `extract ID` (com a descompressão EWDF, reimplementando `0x466690`/`0x4667F8`) e `replace ID arquivo` (acrescenta no fim e regrava a entrada). Conferir se o jogo checa o `WADCRC.BIN` (`FreeWadCRCBuffer`) e, se checar, atualizar ou desligar no runtime.
