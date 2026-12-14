@@ -26,11 +26,12 @@ COM_ARMA = "--com-arma" in sys.argv
 COTAS = {"tronco": 2600 if COM_ARMA else 3700, "pe_e": 300, "pe_d": 300, "mao_e": 350, "mao_d": 350, "arma": 1100 if COM_ARMA else 0}
 # cores provisórias (sem as texturas): RGB
 # metal mais escuro e gasto (pedido do usuário, 14/12: "mais escuro", "metal mais gasto", "contraste")
-PROVISORIAS = {"corpo": (0.50, 0.36, 0.13), "cabeca": (0.42, 0.20, 0.10), "olhos": (0.95, 0.95, 0.95),
-               "maos": (0.95, 0.95, 0.95), "pes": (0.15, 0.15, 0.15), "arma": (0.25, 0.25, 0.27), "madeira": (0.45, 0.25, 0.10)}
+PROVISORIAS = {"corpo": (0.50, 0.36, 0.13), "cabeca": (0.42, 0.20, 0.10), "olhos": (0.035, 0.035, 0.04),
+               "maos": (0.50, 0.36, 0.13), "pes": (0.15, 0.15, 0.15), "arma": (0.25, 0.25, 0.27), "madeira": (0.45, 0.25, 0.10)}
 # metal e rugosidade por parte (sem as texturas *_Metallic/*_Roughness): o corpo e a ponta da bala são metal
-METAL = {"corpo": (1.0, 0.32), "cabeca": (1.0, 0.28), "olhos": (0.0, 0.35), "maos": (0.0, 0.55), "pes": (0.3, 0.45),
+METAL = {"corpo": (1.0, 0.32), "cabeca": (1.0, 0.28), "olhos": (1.0, 0.18), "maos": (1.0, 0.34), "pes": (0.3, 0.45),
          "arma": (0.9, 0.4), "madeira": (0.0, 0.6)}
+# 14/12 (usuário): as mãos com o mesmo metal gasto do corpo e os olhos em preto metálico (antes brancos e foscos)
 ATLAS = (512, 256)
 CONTRASTE = 1.35  # depois de assar (pedido do usuário: "contraste mais")
 
