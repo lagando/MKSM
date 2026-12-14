@@ -1,9 +1,10 @@
 """Prepara o modelo do Kleber para o PS2 no Blender, sem tela (PLANO_KLEBER.md K3b/K4).
 
-uso: blender -b --python scripts/kleber_blender.py -- <modelo.fbx|.obj|.glb> <saída.glb> [pasta das texturas]
+uso: blender -b --python scripts/kleber_blender.py -- <modelo.fbx|.obj|.glb> <saída.glb> [pasta das texturas] [--com-arma]
 
 1. Importa e junta as peças por osso do corpo do jogo: tronco (corpo, cabeça, olhos), pé e mão de cada lado e a arma
-   (vai para a mão mais perto dela). Cada parte segue um osso inteira (o Kleber não tem pesos; PLANO_KLEBER.md §3b).
+   (vai para a mão mais perto dela; sem --com-arma ela sai, e os triângulos dela vão para o corpo: pedido do usuário,
+   14/12). Cada parte segue um osso inteira (o Kleber não tem pesos; PLANO_KLEBER.md §3b).
 2. Reduz cada parte a uma cota de triângulos (~5.000 no total, Decimate).
 3. Escala para a altura de um humano (ALTURA, pedido do usuário) com os pés no chão e o centro em x=y=0.
 4. Cor: com a pasta das texturas, usa os *_BaseColor.png dos materiais; sem ela, cores provisórias por parte.
@@ -17,14 +18,15 @@ import bpy
 import mathutils
 
 ALTURA = 1.80  # metros; ajustar à altura do corpo do Homem de Terno quando a K3 medir
-COTAS = {"tronco": 2600, "pe_e": 300, "pe_d": 300, "mao_e": 350, "mao_d": 350, "arma": 1100}
+COM_ARMA = "--com-arma" in sys.argv
+COTAS = {"tronco": 2600 if COM_ARMA else 3700, "pe_e": 300, "pe_d": 300, "mao_e": 350, "mao_d": 350, "arma": 1100 if COM_ARMA else 0}
 # cores provisórias (sem as texturas): RGB
 PROVISORIAS = {"corpo": (0.80, 0.62, 0.22), "cabeca": (0.72, 0.42, 0.20), "olhos": (0.95, 0.95, 0.95),
                "maos": (0.95, 0.95, 0.95), "pes": (0.15, 0.15, 0.15), "arma": (0.25, 0.25, 0.27), "madeira": (0.45, 0.25, 0.10)}
 
 
 def args():
-    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    a = [x for x in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if x != "--com-arma"]
     if len(a) < 2:
         sys.exit(__doc__)
     return a[0], a[1], a[2] if len(a) > 2 else None
@@ -190,6 +192,9 @@ def main():
     malhas = importar(modelo)
     grupos = classificar(malhas)
     com_textura = sum(pintar(o, texturas) for o in malhas)
+    if not COM_ARMA:
+        for o in grupos.pop("arma"):
+            bpy.data.objects.remove(o, do_unlink=True)
     partes = []
     for nome, objs in grupos.items():
         if objs:
