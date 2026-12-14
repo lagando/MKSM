@@ -7,8 +7,12 @@ uso: blender -b --python scripts/kleber_blender.py -- <modelo.fbx|.obj|.glb> <sa
    14/12). Cada parte segue um osso inteira (o Kleber não tem pesos; PLANO_KLEBER.md §3b).
 2. Reduz cada parte a uma cota de triângulos (~5.000 no total, Decimate).
 3. Escala para a altura de um humano (ALTURA, pedido do usuário) com os pés no chão e o centro em x=y=0.
-4. Cor: com a pasta das texturas, usa os *_BaseColor.png dos materiais; sem ela, cores provisórias por parte.
-5. Exporta um GLB com uma malha por parte (nomes = parte) e grava uma prévia de frente e de lado (<saída>_previa.png).
+4. Material: com a pasta das texturas, usa os *_BaseColor, *_Metallic e *_Roughness.png de cada material; sem ela,
+   cores provisórias e metal por parte (METAL).
+5. Metal no PS2 (pedido do usuário, 14/12: "o metallic shader"): o PS2 não calcula metal nem reflexo na hora, então o
+   Cycles assa luz, brilho e reflexo (céu em degradê + sol) num atlas só de 512×256 (<saída>_atlas.png), com os UVs
+   das partes reempacotados juntos. O brilho fica parado no corpo (não muda com a câmera), como em muitos jogos de PS2.
+6. Exporta um GLB com uma malha por parte (nomes = parte), já com o atlas, e prévias de frente e de lado.
 """
 import math
 import os
@@ -23,6 +27,10 @@ COTAS = {"tronco": 2600 if COM_ARMA else 3700, "pe_e": 300, "pe_d": 300, "mao_e"
 # cores provisórias (sem as texturas): RGB
 PROVISORIAS = {"corpo": (0.80, 0.62, 0.22), "cabeca": (0.72, 0.42, 0.20), "olhos": (0.95, 0.95, 0.95),
                "maos": (0.95, 0.95, 0.95), "pes": (0.15, 0.15, 0.15), "arma": (0.25, 0.25, 0.27), "madeira": (0.45, 0.25, 0.10)}
+# metal e rugosidade por parte (sem as texturas *_Metallic/*_Roughness): o corpo e a ponta da bala são metal
+METAL = {"corpo": (1.0, 0.32), "cabeca": (1.0, 0.28), "olhos": (0.0, 0.35), "maos": (0.0, 0.55), "pes": (0.3, 0.45),
+         "arma": (0.9, 0.4), "madeira": (0.0, 0.6)}
+ATLAS = (512, 256)
 
 
 def args():
@@ -99,22 +107,44 @@ def cor_provisoria(o):
     return PROVISORIAS["arma"]
 
 
+def textura(texturas, nome, tipo):
+    """O PNG <...nome...>_<tipo>.png da pasta das texturas (nome do material sem "_")."""
+    if not texturas:
+        return None
+    for f in sorted(os.listdir(texturas)):
+        if f.lower().endswith(f"_{tipo}.png") and nome.replace("_", "") in f.lower().replace("_", ""):
+            return bpy.data.images.load(os.path.join(texturas, f), check_existing=True)
+    return None
+
+
+def metal_de(nome):
+    for chave, v in METAL.items():
+        if chave in nome:
+            return v
+    return METAL["madeira"] if ("madeira" in nome or nome.startswith("cabo")) else METAL["arma"]
+
+
 def pintar(o, texturas):
-    """Material único com a textura de cor, ou a cor provisória."""
+    """Material único: as texturas de cor, metal e rugosidade, ou a cor e o metal provisórios."""
     nome = material_de(o)
-    img = None
-    if texturas:
-        for f in os.listdir(texturas):
-            if f.lower().endswith("_basecolor.png") and nome.replace("_", "") in f.lower().replace("_", ""):
-                img = bpy.data.images.load(os.path.join(texturas, f), check_existing=True)
-                break
+    img = textura(texturas, nome, "basecolor")
     mat = bpy.data.materials.new(f"k_{nome}")
     mat.use_nodes = True
-    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    arv = mat.node_tree
+    bsdf = arv.nodes["Principled BSDF"]
+    metal, rugoso = metal_de(nome)
+    bsdf.inputs["Metallic"].default_value = metal
+    bsdf.inputs["Roughness"].default_value = rugoso
+    for tipo, entrada in (("metallic", "Metallic"), ("roughness", "Roughness")):
+        if im := textura(texturas, nome, tipo):
+            im.colorspace_settings.name = "Non-Color"
+            t = arv.nodes.new("ShaderNodeTexImage")
+            t.image = im
+            arv.links.new(t.outputs["Color"], bsdf.inputs[entrada])
     if img:
-        t = mat.node_tree.nodes.new("ShaderNodeTexImage")
+        t = arv.nodes.new("ShaderNodeTexImage")
         t.image = img
-        mat.node_tree.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+        arv.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
     else:
         c = cor_provisoria(o)
         bsdf.inputs["Base Color"].default_value = (*c, 1.0)
@@ -166,10 +196,88 @@ def escalar(partes):
     return s
 
 
+def iluminar():
+    """Céu em degradê (claro em cima, escuro embaixo) para o metal ter o que refletir, e um sol de cima e da frente."""
+    mundo = bpy.data.worlds.new("ceu")
+    bpy.context.scene.world = mundo
+    mundo.use_nodes = True
+    arv = mundo.node_tree
+    coord = arv.nodes.new("ShaderNodeTexCoord")
+    sep = arv.nodes.new("ShaderNodeSeparateXYZ")
+    rampa = arv.nodes.new("ShaderNodeValToRGB")
+    rampa.color_ramp.elements[0].position, rampa.color_ramp.elements[0].color = 0.35, (0.08, 0.07, 0.06, 1)
+    rampa.color_ramp.elements[1].position, rampa.color_ramp.elements[1].color = 0.75, (1.0, 0.97, 0.9, 1)
+    mapa = arv.nodes.new("ShaderNodeMapRange")
+    mapa.inputs["From Min"].default_value, mapa.inputs["From Max"].default_value = -1.0, 1.0
+    arv.links.new(coord.outputs["Generated"], sep.inputs[0])
+    arv.links.new(sep.outputs["Z"], mapa.inputs["Value"])
+    arv.links.new(mapa.outputs["Result"], rampa.inputs["Fac"])
+    arv.links.new(rampa.outputs["Color"], arv.nodes["Background"].inputs["Color"])
+    arv.nodes["Background"].inputs["Strength"].default_value = 1.2
+    sol = bpy.data.objects.new("sol_luz", bpy.data.lights.new("sol_luz", "SUN"))
+    sol.data.energy = 3.0
+    sol.rotation_euler = (math.radians(50), 0, math.radians(20))
+    bpy.context.scene.collection.objects.link(sol)
+
+
+def assar(partes, saida):
+    """UVs das partes juntos num atlas e o Cycles assa luz + metal + reflexo nele (o que o PS2 mostra)."""
+    cena = bpy.context.scene
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in partes:
+        o.select_set(True)
+        o.data.uv_layers.new(name="atlas")
+        o.data.uv_layers.active = o.data.uv_layers["atlas"]
+    bpy.context.view_layer.objects.active = partes[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.03)
+    bpy.ops.uv.pack_islands(margin=0.02)  # com menos, a cor das mãos e dos olhos vazava em pontinhos no corpo
+    bpy.ops.object.mode_set(mode="OBJECT")
+    img = bpy.data.images.new("kleber_atlas", *ATLAS)
+    for o in partes:
+        for mat in o.data.materials:
+            arv = mat.node_tree
+            no = arv.nodes.new("ShaderNodeTexImage")
+            no.image = img
+            uv = arv.nodes.new("ShaderNodeUVMap")
+            uv.uv_map = "atlas"
+            arv.links.new(uv.outputs["UV"], no.inputs["Vector"])
+            arv.nodes.active = no
+    cena.render.engine = "CYCLES"
+    cena.cycles.device = "CPU"
+    cena.cycles.samples = 64
+    cena.render.bake.margin = 6
+    bpy.ops.object.bake(type="COMBINED")
+    caminho = f"{saida}_atlas.png"
+    img.filepath_raw = caminho
+    img.file_format = "PNG"
+    img.save()
+    # material final de cada parte: só o atlas assado (sem luz: o jogo acende do jeito dele)
+    for o in partes:
+        final = bpy.data.materials.new(f"atlas_{o.name}")
+        final.use_nodes = True
+        arv = final.node_tree
+        bsdf = arv.nodes["Principled BSDF"]
+        t = arv.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        uv = arv.nodes.new("ShaderNodeUVMap")
+        uv.uv_map = "atlas"
+        arv.links.new(uv.outputs["UV"], t.inputs["Vector"])
+        arv.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 1.0
+        o.data.materials.clear()
+        o.data.materials.append(final)
+        for k in [u.name for u in o.data.uv_layers if u.name != "atlas"]:
+            o.data.uv_layers.remove(o.data.uv_layers[k])
+    return caminho
+
+
 def previa(saida):
     cena = bpy.context.scene
     cena.render.engine = "BLENDER_WORKBENCH"
-    cena.display.shading.color_type = "MATERIAL"
+    cena.display.shading.color_type = "TEXTURE"
+    cena.display.shading.light = "FLAT"  # o atlas já tem a luz assada
     cena.render.resolution_x, cena.render.resolution_y = 480, 640
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cena.collection.objects.link(cam)
@@ -206,6 +314,8 @@ def main():
     s = escalar(partes)
     print(f"[kleber] escala x{s:.2f} para {ALTURA} m; total {sum(triangulos(o) for o in partes)} triângulos; "
           f"peças com textura: {com_textura} de {len(malhas)}{' (cores provisórias)' if not com_textura else ''}")
+    iluminar()
+    print(f"[kleber] atlas assado: {assar(partes, os.path.splitext(saida)[0])}")
     bpy.ops.object.select_all(action="DESELECT")
     for o in partes:
         o.select_set(True)
