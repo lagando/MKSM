@@ -36,9 +36,25 @@ A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada n
 - [x] **K0 Ferramenta do WAD** (14/12): `scripts/wad.py list|extract|replace`; o EWDF é DEFLATE puro (`zlib`), e a troca vai numa pasta `extraido_mod/` (links + cópias só do `.WAD` e do pedaço), no lugar da entrada, com o tamanho novo no índice (bits 22–40; sem ele o jogo trava no boot). O `WADCRC.BIN` não é conferido. **Prova:** a paleta da fonte do menu (entrada 31, `.P2N`) pintada de vermelho deixou o "PRESS START" vermelho. **Limite:** o dado novo tem de caber no espaço da entrada original (até a próxima) e no buffer de saída do índice; maior que isso pede mexer no layout (`MODDING.md` §8). Formato `.P2N` no `MODDING.md` §8. Tarefa original: (`scripts/wad.py`, já prevista em `MODDING.md` §8): `list` (tabela), `extract ID` (com a descompressão EWDF, reimplementando `0x466690`/`0x4667F8`) e `replace ID arquivo` (acrescenta no fim e regrava a entrada). Conferir se o jogo checa o `WADCRC.BIN` (`FreeWadCRCBuffer`) e, se checar, atualizar ou desligar no runtime.
   - *Verificar:* extrair e reinserir uma entrada sem mudar nada → o jogo abre igual; trocar uma textura de menu por outra visível.
   - *Pronta quando:* uma entrada trocada aparece no jogo, sem travar, nos dois sistemas.
-- [ ] **K1 Achar as entradas do corpo escolhido:** logar os pedidos do `Async_DataLoad`/`func_3195F8` ao carregar o Homem de Terno (6) como jogador (`MKSM_SALA=0x61 MKSM_LUTADOR=6`): quais arquivos são o modelo, as texturas e as animações. Repetir com o Goro 57 e o Kabal 73 para ter as três opções mapeadas.
+- [x] **K1 Achar as entradas do corpo escolhido** (14/12): leituras do CD na sala do tutorial (`MKSM_SALA=0x61`) com cada corpo, convertidas em entradas do WAD e comparadas com as do Liu Kang. Cada corpo é um bloco de entradas seguidas:
+
+  | Corpo | Entradas | `…LES.WAD` | `…ES.WAD` (texturas) | `…PS2.bin` (modelo) | tabelas | `…nim.rtt` (animações) | extras |
+  |---|---|---|---|---|---|---|---|
+  | Homem de Terno (6) | 5977–5984 | 5977 (15 KB, WAD interno de 22 arquivos) | 5980 (144 KB) | 5981 (206 KB) | 5982 (544 B), 5983 (1736 B) | 5984 (44 KB) | — |
+  | Kabal (73) | 6647–6654 | 6647 (sem compressão, 2560 B) | 6650 (156 KB) | 6651 (307 KB) | 6652, 6653 | 6654 (22 KB) | — |
+  | Goro 2º (57) | 6487–6496 | 6487 (9,6 KB) | 6490 (167 KB) | 6491 (338 KB) | — | 6494 (805 KB) | `…ERG.DT2` 6492, `…ERG.DAT` 6493, `bin` 6495, `oro_sf.dat` 6496, e 6919 (sem compressão, 240 KB) |
+
+  O `…ES.WAD` do Homem de Terno é um WAD interno (mesmo cabeçalho "PWF ", setor `0x80`, entradas simples) com 2 texturas P2N: o atlas do corpo, 512×256 (paletó, mãos, rosto, cabelo, óculos), e uma de 128×64. O modelo (`…PS2.bin`) começa com `"2EMP"` e tem floats (K3).
+  Tarefa original: **K1 Achar as entradas do corpo escolhido:** logar os pedidos do `Async_DataLoad`/`func_3195F8` ao carregar o Homem de Terno (6) como jogador (`MKSM_SALA=0x61 MKSM_LUTADOR=6`): quais arquivos são o modelo, as texturas e as animações. Repetir com o Goro 57 e o Kabal 73 para ter as três opções mapeadas.
   - *Pronta quando:* a lista de entradas de cada um, com tamanho e tipo, está anotada aqui.
-- [ ] **K2 Formato da textura:** decodificar as texturas do pacote (formatos do GS: PSMT8/PSMT4 com CLUT, tamanhos) e escrever o conversor PNG → textura do jogo.
+- [x] **K2 Formato da textura** (14/12, com textura de teste): `scripts/p2n.py png|p2n` converte P2N ↔ PNG (paleta CSM1, alfa 0–`0x80`; o PNG é reduzido a 256 cores). **Prova:** o atlas do Homem de Terno trocado por um xadrez colorido (WAD interno 5980 remontado e regravado com o `wad.py`) apareceu no corpo dele, andando e lutando. **Falta, do usuário:** a textura do Kleber. Como a malha dele é outra, a textura dele só serve junto com o modelo (K4); para ver o Kleber com o corpo do Homem de Terno antes disso, seria preciso pintar a textura no mapeamento do atlas do terno (`textura_terno_original.png`). Comando:
+
+  ```
+  python3 scripts/wad.py extract extraido_full 5980 terno.wad    # e separar as texturas do WAD interno
+  python3 scripts/p2n.py png textura.p2n textura.png
+  python3 scripts/p2n.py p2n nova.png textura.p2n nova.p2n
+  ```
+  Tarefa original: **K2 Formato da textura:** decodificar as texturas do pacote (formatos do GS: PSMT8/PSMT4 com CLUT, tamanhos) e escrever o conversor PNG → textura do jogo.
   - *Verificar:* trocar a textura do Homem de Terno por uma de teste (xadrez colorido) e ver no jogo.
   - *Pronta quando:* **o Homem de Terno aparece com a textura do Kleber** (primeiro marco pedido pelo usuário).
 - [ ] **K3 Formato do modelo:** decodificar a malha (pacotes do VIF para a VU1: posições, normais, UVs, pesos e índices dos ossos, divisão em lotes) e o esqueleto (quantos ossos, hierarquia, pose de referência).
