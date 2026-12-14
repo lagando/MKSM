@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Avalia o modelo 3D do Kleber antes da conversão (PLANO_KLEBER.md §3 e K4).
 
-uso: kleber_avaliar.py <modelo.glb|.gltf|.obj> [pasta de saída]
+uso: kleber_avaliar.py <modelo.glb|.gltf|.obj|.fbx> [pasta de saída]
 
 Mostra malhas, vértices, triângulos, tamanho, eixo de cima, esqueleto, animações e texturas, compara com o alvo do corpo
 do Homem de Terno e grava na pasta de saída (padrão: <modelo>_avaliacao/) as texturas e uma prévia de frente e de lado
-(prevista.png), para conferir a pose (T ou A) e para onde ele olha. FBX: abra no Blender e exporte em GLB
-(Arquivo → Exportar → glTF 2.0, formato "glTF Binary").
+(previa.png), para conferir a pose (T ou A) e para onde ele olha. FBX: só o binário (7.x), lido aqui mesmo; o FBX em
+texto, abra no Blender e exporte em GLB (Arquivo → Exportar → glTF 2.0, formato "glTF Binary").
 Só usa numpy e Pillow.
 """
 import json
@@ -137,6 +137,170 @@ def avaliar_gltf(caminho, saida):
     return rel
 
 
+# ---------- FBX binário ----------
+def ler_fbx(dados):
+    """Árvore de nós do FBX binário (especificação pública do formato "Kaydara FBX Binary")."""
+    import zlib
+    assert dados[:20] == b"Kaydara FBX Binary  ", "FBX em texto: exporte em GLB pelo Blender"
+    versao = struct.unpack_from("<I", dados, 23)[0]
+    largo = versao >= 7500  # cabeçalho dos nós com campos de 64 bits
+
+    def prop(pos):
+        t = chr(dados[pos])
+        pos += 1
+        simples = {"Y": "<h", "C": "<?", "I": "<i", "F": "<f", "D": "<d", "L": "<q"}
+        if t in simples:
+            v = struct.unpack_from(simples[t], dados, pos)[0]
+            return v, pos + struct.calcsize(simples[t])
+        if t in "SR":
+            n = struct.unpack_from("<I", dados, pos)[0]
+            b = dados[pos + 4:pos + 4 + n]
+            return (b.decode("utf-8", "replace") if t == "S" else b), pos + 4 + n
+        n, cod, tam = struct.unpack_from("<3I", dados, pos)
+        pos += 12
+        b = dados[pos:pos + tam]
+        if cod == 1:
+            b = zlib.decompress(b)
+        fmt = {"f": "f", "d": "d", "l": "q", "i": "i", "b": "?"}[t]
+        return np.frombuffer(b, dtype="<" + fmt, count=n), pos + tam
+
+    def no(pos):
+        if largo:
+            fim, nprops, _, nlen = struct.unpack_from("<QQQB", dados, pos)
+            pos += 25
+        else:
+            fim, nprops, _, nlen = struct.unpack_from("<IIIB", dados, pos)
+            pos += 13
+        if fim == 0:
+            return None, pos
+        nome = dados[pos:pos + nlen].decode("latin-1")
+        pos += nlen
+        props = []
+        for _ in range(nprops):
+            v, pos = prop(pos)
+            props.append(v)
+        filhos = []
+        while pos < fim:
+            f, pos = no(pos)
+            if f is None:
+                break
+            filhos.append(f)
+        return {"nome": nome, "props": props, "filhos": filhos}, fim
+
+    raiz, pos = [], 27
+    while pos < len(dados) - 160:
+        n, pos = no(pos)
+        if n is None:
+            break
+        raiz.append(n)
+    return raiz
+
+
+def filhos(n, nome):
+    return [f for f in n["filhos"] if f["nome"] == nome]
+
+
+def props70(n):
+    out = {}
+    for p70 in filhos(n, "Properties70"):
+        for p in filhos(p70, "P"):
+            out[p["props"][0]] = p["props"][4:]
+    return out
+
+
+def matriz_fbx(pr):
+    import math
+    t = np.array(pr.get("Lcl Translation", [0, 0, 0]), dtype=np.float64)
+    r = [math.radians(x) for x in pr.get("Lcl Rotation", [0, 0, 0])]
+    s = np.array(pr.get("Lcl Scaling", [1, 1, 1]), dtype=np.float64)
+    cx, sx, cy, sy, cz, sz = math.cos(r[0]), math.sin(r[0]), math.cos(r[1]), math.sin(r[1]), math.cos(r[2]), math.sin(r[2])
+    rx = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
+    ry = np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]])
+    rz = np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]])
+    m = np.eye(4)
+    m[:3, :3] = rz @ ry @ rx @ np.diag(s)  # ordem XYZ (a padrão do FBX)
+    m[:3, 3] = t
+    return m
+
+
+def avaliar_fbx(caminho, saida):
+    raiz = ler_fbx(open(caminho, "rb").read())
+    topo = {n["nome"]: n for n in raiz}
+    objetos = topo.get("Objects", {"filhos": []})
+    por_id = {o["props"][0]: o for o in objetos["filhos"] if o["props"]}
+    pai = {}
+    for c in filhos(topo.get("Connections", {"filhos": []}), "C"):
+        if c["props"][0] == "OO":
+            pai.setdefault(c["props"][1], c["props"][2])
+    gs = props70(topo["GlobalSettings"]) if "GlobalSettings" in topo else {}
+    unidade = float(gs.get("UnitScaleFactor", [1.0])[0])  # centímetros por unidade do arquivo
+    rel = {"formato": f"FBX binário (unidade: {unidade:g} cm)", "malhas": 0, "vertices": 0, "triangulos": 0,
+           "pontos": [], "faces": [], "ossos": 0, "nomes_ossos": [], "animacoes": [], "pesos": False, "texturas": []}
+
+    def mundo(ident):
+        m = np.eye(4)
+        while ident in pai and pai[ident] in por_id:
+            ident = pai[ident]
+            o = por_id[ident]
+            if o["nome"] == "Model":
+                m = matriz_fbx(props70(o)) @ m
+        return m
+
+    for ident, o in por_id.items():
+        if o["nome"] == "Geometry" and o["props"][2] == "Mesh":
+            v = filhos(o, "Vertices")
+            ind = filhos(o, "PolygonVertexIndex")
+            if not v or not ind:
+                continue
+            p = np.asarray(v[0]["props"][0], dtype=np.float64).reshape(-1, 3)
+            p = (mundo(ident) @ np.c_[p, np.ones(len(p))].T).T[:, :3] * unidade / 100.0  # em metros
+            idx = np.asarray(ind[0]["props"][0], dtype=np.int64)
+            tris, poli = [], []
+            for k in idx:
+                if k < 0:
+                    poli.append(-k - 1)
+                    tris += [[poli[0], poli[j], poli[j + 1]] for j in range(1, len(poli) - 1)]
+                    poli = []
+                else:
+                    poli.append(k)
+            base = sum(len(x) for x in rel["pontos"])
+            rel["faces"].append(np.array(tris, dtype=np.int64).reshape(-1, 3) + base)
+            rel["pontos"].append(p)
+            rel["malhas"] += 1
+            rel["vertices"] += len(p)
+            rel["triangulos"] += len(tris)
+        elif o["nome"] == "Model" and len(o["props"]) > 2 and o["props"][2] == "LimbNode":
+            rel["ossos"] += 1
+            rel["nomes_ossos"].append(o["props"][1].split("\x00")[0].split("\0")[0])
+        elif o["nome"] == "Deformer" and len(o["props"]) > 2 and o["props"][2] == "Skin":
+            rel["pesos"] = True
+        elif o["nome"] == "AnimationStack":
+            rel["animacoes"].append(str(o["props"][1]).split("\x00")[0])
+        elif o["nome"] in ("Texture", "Video"):
+            for campo in ("RelativeFilename", "FileName"):
+                for f in filhos(o, campo):
+                    nome = str(f["props"][0])
+                    if nome and nome not in rel.setdefault("arquivos_textura", []):
+                        rel["arquivos_textura"].append(nome)
+            for f in filhos(o, "Content"):
+                if f["props"] and isinstance(f["props"][0], bytes) and len(f["props"][0]) > 16:
+                    destino = os.path.join(saida, f"textura{len(rel['texturas'])}.png")
+                    open(destino, "wb").write(f["props"][0])
+                    rel["texturas"].append(destino)
+    # texturas em arquivos ao lado do FBX
+    pasta = os.path.dirname(os.path.abspath(caminho))
+    rel["texturas_faltando"] = []
+    for nome in rel.get("arquivos_textura", []):
+        base = nome.replace("\\", "/").split("/")[-1]
+        achado = os.path.join(pasta, base)
+        if os.path.exists(achado):
+            if achado not in rel["texturas"]:
+                rel["texturas"].append(achado)
+        elif base not in rel["texturas_faltando"]:
+            rel["texturas_faltando"].append(base)
+    return rel
+
+
 # ---------- OBJ ----------
 def avaliar_obj(caminho, saida):
     pts, faces, mtls = [], [], []
@@ -197,13 +361,15 @@ def relatorio(caminho, saida):
         r = avaliar_gltf(caminho, saida)
     elif ext == ".obj":
         r = avaliar_obj(caminho, saida)
+    elif ext == ".fbx":
+        r = avaliar_fbx(caminho, saida)
     else:
-        sys.exit(f"{ext}: use GLB, glTF ou OBJ (FBX: exporte em GLB pelo Blender)")
+        sys.exit(f"{ext}: use GLB, glTF, OBJ ou FBX binário")
     p = np.vstack(r["pontos"])
     tam = p.max(0) - p.min(0)
     # glTF: Y é sempre para cima (especificação). OBJ: Y, a não ser que outro eixo seja bem mais comprido (em T, a
     # envergadura passa da altura, então "o maior eixo" erra).
-    cima = 1 if ext != ".obj" or tam[1] * 1.5 > tam.max() else int(np.argmax(tam))
+    cima = 1 if ext not in (".obj", ".fbx") or tam[1] * 1.5 > tam.max() else int(np.argmax(tam))
     altura = tam[cima]
     print(f"Formato: {r['formato']}")
     print(f"Malhas: {r['malhas']}, vértices: {r['vertices']}, triângulos: {r['triangulos']}")
@@ -224,8 +390,13 @@ def relatorio(caminho, saida):
         falta.append(f"reduzir de {r['triangulos']} para ~{ALVO_TRIANGULOS} triângulos (o conversor reduz, ou no Blender: modificador Decimate)")
     if not r["ossos"]:
         falta.append("esqueleto e pesos: a K3b encaixa o esqueleto do Homem de Terno (não precisa fazer nada)")
-    if not r["texturas"]:
+    if r.get("texturas_faltando"):
+        falta.append(f"{len(r['texturas_faltando'])} arquivos de textura que o modelo pede não estão ao lado dele: "
+                     + ", ".join(r["texturas_faltando"][:10]) + ("..." if len(r["texturas_faltando"]) > 10 else ""))
+    elif not r["texturas"]:
         falta.append("textura: nenhuma encontrada (mande o PNG junto, ou exporte o GLB com a textura embutida)")
+    if r["malhas"] > 1:
+        falta.append(f"{r['malhas']} malhas separadas: o conversor junta tudo numa malha só (com um atlas de textura)")
     for t in r["texturas"]:
         with Image.open(t) as im:
             if im.size[0] * im.size[1] > ALVO_TEXTURA[0] * ALVO_TEXTURA[1]:

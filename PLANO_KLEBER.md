@@ -35,6 +35,22 @@ A troca é de visual: o Kleber usa o esqueleto, a tabela de golpes e a entrada n
 
 O usuário põe os arquivos em `kleber/` (instruções em `kleber/LEIA.md`) e roda `python3 scripts/kleber_avaliar.py kleber/<arquivo>`: lê GLB, glTF e OBJ (só numpy e Pillow; FBX passa pelo Blender), mostra triângulos, tamanho, eixo de cima, esqueleto, pesos, animações e texturas, compara com o alvo (~5.000 triângulos, atlas de 512×256) e grava as texturas e uma prévia de frente e de lado para conferir a pose. Testado com um GLB montado (boneco em T, textura embutida) e um OBJ.
 
+**Avaliação do modelo recebido (14/12, `balacomak.fbx`, na raiz do projeto, fora do git):** FBX binário 7700, feito no Maya. O Kleber é **uma bala com pés, mãos e um AK** (nomes `Bala01_cabeca/corpo/maos/olhos/pes` e as peças `AK_LP_08_04_...`), não um humano.
+
+| | Kleber | Alvo (Homem de Terno) |
+|---|---|---|
+| Malhas | 70 peças soltas | uma malha |
+| Triângulos | 108.766 | ~3.000–5.000 |
+| Esqueleto e pesos | nenhum (uma animação "Take 001") | o do corpo do jogo |
+| Texturas | 28 de cor (`BaseColor`) + normal, rugosidade, metal e AO (PBR); **não vieram junto** | um atlas de 512×256, 256 cores |
+| Tamanho no arquivo | 3,9 cm de altura (o conversor ajusta) | altura do corpo do jogo |
+
+**Consequências para o plano:**
+- **Esqueleto (K3b) fica mais simples:** sem pesos suaves. Cada peça segue um osso inteira (o corpo e a cabeça no tronco, cada pé num pé, cada mão numa mão, o AK numa mão), como um personagem de membros soltos. As animações humanas do corpo do jogo movem pés e mãos, e o corpo da bala acompanha o tronco.
+- **Redução de triângulos (20 vezes menos):** o cilindro do corpo e o AK têm a maior parte; precisa de um redutor de malha (o Decimate do Blender, `sudo pacman -S blender`, ou um próprio no conversor).
+- **Texturas:** do PS2 só se usa a cor (`BaseColor`); as 28 entram num atlas de 512×256 (o conversor reposiciona os UVs). **Falta o usuário mandar a pasta das texturas.**
+- **Formato do modelo do jogo (K3)** continua o passo que falta para tudo isso entrar.
+
 ## 4. Tarefas
 
 - [x] **K0 Ferramenta do WAD** (14/12): `scripts/wad.py list|extract|replace`; o EWDF é DEFLATE puro (`zlib`), e a troca vai numa pasta `extraido_mod/` (links + cópias só do `.WAD` e do pedaço), no lugar da entrada, com o tamanho novo no índice (bits 22–40; sem ele o jogo trava no boot). O `WADCRC.BIN` não é conferido. **Prova:** a paleta da fonte do menu (entrada 31, `.P2N`) pintada de vermelho deixou o "PRESS START" vermelho. **Limite:** o dado novo tem de caber no espaço da entrada original (até a próxima) e no buffer de saída do índice; maior que isso pede mexer no layout (`MODDING.md` §8). Formato `.P2N` no `MODDING.md` §8. Tarefa original: (`scripts/wad.py`, já prevista em `MODDING.md` §8): `list` (tabela), `extract ID` (com a descompressão EWDF, reimplementando `0x466690`/`0x4667F8`) e `replace ID arquivo` (acrescenta no fim e regrava a entrada). Conferir se o jogo checa o `WADCRC.BIN` (`FreeWadCRCBuffer`) e, se checar, atualizar ou desligar no runtime.
