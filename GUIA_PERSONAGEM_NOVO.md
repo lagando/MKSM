@@ -5,6 +5,7 @@ Receita geral, montada com o Kleber (`PLANO_KLEBER.md` é o histórico dele). Ca
 ## Regras
 
 - **Nada do jogo vai para o git** (`CLAUDE.md`, "Legal"): extratores, conversores e o modelo do usuário entram; arquivos tirados do WAD, não.
+- **Vaga segura (pergunta do usuário, 14/12):** trocar os arquivos de um número de lutador troca tudo que usa esse número. Use só vagas que a história nunca carrega. Pelo teste de 17/11 (`PLANO_PERSONAGENS.md`), o Homem de Terno (6), a Shiva (23) e os cortados ("NULL") só aparecem pelo nosso painel; **falta confirmar na história inteira**: um registro opcional de cada lutador carregado por sala (no carregador do jogador, `hookLoadChar`, e no dos inimigos, a fila do `modelstream`), rodado fase por fase a partir dos saves do cartão, dá a lista dos números que a história usa. Vaga fora dessa lista = segura.
 - **Não mexer em lutador que já funciona:** o personagem novo ocupa o lugar de um corpo que ninguém usa (o Homem de Terno, lutador 6). O Liu Kang e os outros não podem mudar.
 - **A pasta do jogo nunca é alterada:** as trocas vão para `extraido_mod/` (links para o jogo + cópias só do que muda).
 
