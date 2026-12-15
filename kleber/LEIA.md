@@ -17,3 +17,9 @@ python3 scripts/kleber_avaliar.py kleber/kleber.glb
 ```
 
 Mostra malhas, triângulos, tamanho, esqueleto, animações e texturas, diz o que falta e grava em `kleber/kleber_avaliacao/` as texturas e uma prévia de frente e de lado (`previa.png`).
+
+**Versão de 2.800 triângulos** (15/12): `kleber_ps2_2800.glb` e `kleber_ps2_2800_atlas.png` (o atlas é outro: os UVs mudam ao reduzir). É a que cabe no corpo do Liu Kang (Kleber como lutador 92 com os golpes dele, `GUIA_PERSONAGEM_NOVO.md` §8 e §10). Gerada com:
+
+```bash
+blender -b --python scripts/kleber_blender.py -- kleber/balacomak.fbx kleber/kleber_ps2_2800.glb --triangulos=2800
+```
