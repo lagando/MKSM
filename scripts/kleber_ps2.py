@@ -119,7 +119,9 @@ def ajuste_dos_bracos(partes, pos):
 # ao segmento de cada osso (do osso até o filho). Ossos do Liu Kang; os de um lado só pegam vértices desse lado.
 # O tronco inteiro (quadril ao pescoço) num osso só, a pelve: a postura do Liu torce o peito em relação ao quadril, e numa
 # barriga redonda a calça (presa à pelve) atravessava a barriga (presa ao peito) na frente (Po, 15/12).
-SEGMENTOS = [("pelvis", "neck"), ("neck", "head"), ("head", "head_end"),
+# A cabeça inteira no osso da cabeça (do pescoço para cima): com o osso do pescoço pegando a parte de baixo do rosto, a
+# animação dobrava a cara ao meio e os olhos viravam riscos (cabeça grande do Po, 15/12).
+SEGMENTOS = [("pelvis", "neck"), ("neck", "head_end"),
              ("l_bicep", "l_forearm"), ("l_forearm", "l_hand"), ("l_hand", "l_finger00"),
              ("r_bicep", "r_forearm"), ("r_forearm", "r_hand"), ("r_hand", "r_finger00"),
              ("l_thigh", "l_calf"), ("l_calf", "l_foot"), ("l_foot", "l_toe"),
@@ -131,7 +133,9 @@ FAIXA = 30.0
 
 def pesos_pele(g, pos, nomes):
     """Para cada vértice (coordenadas do jogo): (osso 0, osso 1, peso 1 de 0 a 1), osso 1 = -1 se um só."""
-    segs = [(nomes.index(a), np.array(pos[a]), np.array(pos[b])) for a, b in SEGMENTOS if a in pos and b in pos]
+    # o segmento pescoço→topo da cabeça vai no osso "head" (o nome da esquerda só marca onde o segmento começa)
+    osso_seg = {"neck": "head"}
+    segs = [(nomes.index(osso_seg.get(a, a)), np.array(pos[a]), np.array(pos[b])) for a, b in SEGMENTOS if a in pos and b in pos]
     dist = np.empty((len(g), len(segs)))
     for k, (_, a, b) in enumerate(segs):
         ab = b - a

@@ -17,6 +17,7 @@ Configuração (ex.: scripts/personagens/seu_siriguejo.json):
   "triangulos": 2800              total depois de reduzir (o que cabe no corpo: ~2.900 no Liu Kang)
   "pele": true                    opcional: o modelo inteiro numa malha "pele", com pesos automáticos no conversor (modelo
                                   em pose T, braços abertos; Po, Caranguejo, Formiga). Sem "partes".
+  "protege": ["eyes"]             opcional: materiais que a redução de triângulos não mexe
   "regioes": {"body": [0, 0, 0.75, 1], ...}   opcional: mantém os UVs originais, cada material numa região do atlas
                                   (x, y, largura, altura em frações); sem isso os UVs são recortados de novo
   Material com a textura que veio fica com ela; os outros, a cor de "cores" ou a que o material já tem.
@@ -154,13 +155,22 @@ def escalar(partes, altura):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
-def reduzir(partes, total):
+def reduzir(partes, total, protege=()):
+    """protege: prefixos de material que o Decimate não mexe (olhos do Po saíam espetados)."""
     agora = sum(triangulos(o) for o in partes)
     if not total or agora <= total:
         return
     for o in partes:
         mod = o.modifiers.new("reduzir", "DECIMATE")
         mod.ratio = total / agora
+        if protege:
+            mats = {k for k, m in enumerate(o.data.materials) if m and any(m.name.startswith(p) for p in protege)}
+            vs = {v for pol in o.data.polygons if pol.material_index in mats for v in pol.vertices}
+            if vs:
+                g = o.vertex_groups.new(name="protege")
+                g.add(list(vs), 1.0, "REPLACE")
+                mod.vertex_group = "protege"
+                mod.invert_vertex_group = True
         bpy.context.view_layer.objects.active = o
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
@@ -268,7 +278,7 @@ def main():
     partes = [juntar(osso, objs) for osso, objs in grupos.items()]
     escalar(partes, altura)
     antes = sum(triangulos(o) for o in partes)
-    reduzir(partes, cfg.get("triangulos", 2800))
+    reduzir(partes, cfg.get("triangulos", 2800), cfg.get("protege", ()))
     print(f"[preparar] partes {[o.name for o in partes]}; {antes} -> {sum(triangulos(o) for o in partes)} triângulos")
     base = os.path.splitext(saida)[0]
     print(f"[preparar] atlas {assar(partes, base, cfg.get('regioes'))}")
