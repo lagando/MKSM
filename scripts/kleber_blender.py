@@ -285,9 +285,7 @@ def punho(o, lado):
 
     # estilo luva, sem dedos marcados (como as mãos do modelo; usuário, 14/12): um volume liso e um polegar suave
     pecas = [peca("bloco", em(0.12, 0.0, 0.0), tam(0.95, 0.85, 0.75), 0.55, 3)]
-    # polegar do lado da frente do punho, encaixado no volume (usuário, 14/12: "ao lado da mão e não atrás"; com f
-    # negativo ele ia para trás, +Y, e de lado parecia uma bolinha solta)
-    pecas.append(peca("bloco", em(0.10, 0.30, -0.10), tam(0.46, 0.28, 0.26), 0.7, 2))
+    # sem polegar (usuário, 14/12: "pode tirar o polegar"): só o volume liso
     bpy.ops.object.select_all(action="DESELECT")
     for pc in pecas:
         pc.select_set(True)
