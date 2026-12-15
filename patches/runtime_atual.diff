@@ -7118,7 +7118,7 @@ index 37b6a4d..6a6a46c 100644
  
      return 0;
 diff --git a/ps2xRuntime/src/lib/ps2_pad.cpp b/ps2xRuntime/src/lib/ps2_pad.cpp
-index 8590f14..1c5e9c3 100644
+index 8590f14..855760e 100644
 --- a/ps2xRuntime/src/lib/ps2_pad.cpp
 +++ b/ps2xRuntime/src/lib/ps2_pad.cpp
 @@ -1,6 +1,23 @@
@@ -7145,32 +7145,61 @@ index 8590f14..1c5e9c3 100644
  
  namespace
  {
-@@ -25,7 +42,58 @@ namespace
+@@ -25,7 +42,118 @@ namespace
      constexpr uint16_t PAD_L2 = 0x0100u;
  }
  
 -bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t size)
-+const PadBinding *padBindingDefaults()
++const PadBinding *padBindingDefaults(int player)
 +{
-+    static const PadBinding defaults[kPadBindingCount] = {
-+        {PAD_UP, "Cima", "CIMA", GAMEPAD_BUTTON_LEFT_FACE_UP, KEY_UP, KEY_W},
-+        {PAD_DOWN, "Baixo", "BAIXO", GAMEPAD_BUTTON_LEFT_FACE_DOWN, KEY_DOWN, KEY_S},
-+        {PAD_LEFT, "Esquerda", "ESQUERDA", GAMEPAD_BUTTON_LEFT_FACE_LEFT, KEY_LEFT, KEY_A},
-+        {PAD_RIGHT, "Direita", "DIREITA", GAMEPAD_BUTTON_LEFT_FACE_RIGHT, KEY_RIGHT, KEY_D},
-+        {PAD_CROSS, "X (cruz)", "X", GAMEPAD_BUTTON_RIGHT_FACE_DOWN, KEY_X, KEY_SPACE},
-+        {PAD_CIRCLE, "Círculo", "CIRCULO", GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, KEY_C, KEY_ESCAPE},
-+        {PAD_SQUARE, "Quadrado", "QUADRADO", GAMEPAD_BUTTON_RIGHT_FACE_LEFT, KEY_Z, KEY_KP_0},
-+        {PAD_TRIANGLE, "Triângulo", "TRIANGULO", GAMEPAD_BUTTON_RIGHT_FACE_UP, KEY_V, KEY_KP_1},
-+        {PAD_L1, "L1", "L1", GAMEPAD_BUTTON_LEFT_TRIGGER_1, KEY_Q, 0},
-+        {PAD_R1, "R1", "R1", GAMEPAD_BUTTON_RIGHT_TRIGGER_1, KEY_E, 0},
-+        {PAD_L2, "L2", "L2", GAMEPAD_BUTTON_LEFT_TRIGGER_2, KEY_LEFT_SHIFT, 0},
-+        {PAD_R2, "R2", "R2", GAMEPAD_BUTTON_RIGHT_TRIGGER_2, KEY_RIGHT_SHIFT, 0},
-+        {PAD_START, "Start", "START", GAMEPAD_BUTTON_MIDDLE_RIGHT, KEY_ENTER, 0},
-+        {PAD_SELECT, "Select", "SELECT", GAMEPAD_BUTTON_MIDDLE_LEFT, KEY_TAB, 0},
-+        {PAD_L3, "L3", "L3", GAMEPAD_BUTTON_LEFT_THUMB, 0, 0},
-+        {PAD_R3, "R3", "R3", GAMEPAD_BUTTON_RIGHT_THUMB, 0, 0},
-+    };
-+    return defaults;
++    // Keyboard: WASD walks (the left stick, as MKSM wants), the arrows are the D-pad (the map). Player 2 has its own keys
++    // (IJKL and the numeric keypad), for two on one keyboard.
++    static const PadBinding defaults[2][kPadBindingCount] = {
++        {
++            {PAD_UP, "Cima", "CIMA", GAMEPAD_BUTTON_LEFT_FACE_UP, KEY_UP, 0},
++            {PAD_DOWN, "Baixo", "BAIXO", GAMEPAD_BUTTON_LEFT_FACE_DOWN, KEY_DOWN, 0},
++            {PAD_LEFT, "Esquerda", "ESQUERDA", GAMEPAD_BUTTON_LEFT_FACE_LEFT, KEY_LEFT, 0},
++            {PAD_RIGHT, "Direita", "DIREITA", GAMEPAD_BUTTON_LEFT_FACE_RIGHT, KEY_RIGHT, 0},
++            {0, "Analógico: cima", "ANALOGICO_CIMA", 0, KEY_W, 0, 1},
++            {0, "Analógico: baixo", "ANALOGICO_BAIXO", 0, KEY_S, 0, 2},
++            {0, "Analógico: esquerda", "ANALOGICO_ESQUERDA", 0, KEY_A, 0, 3},
++            {0, "Analógico: direita", "ANALOGICO_DIREITA", 0, KEY_D, 0, 4},
++            {PAD_CROSS, "X (cruz)", "X", GAMEPAD_BUTTON_RIGHT_FACE_DOWN, KEY_X, KEY_SPACE},
++            {PAD_CIRCLE, "Círculo", "CIRCULO", GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, KEY_C, KEY_ESCAPE},
++            {PAD_SQUARE, "Quadrado", "QUADRADO", GAMEPAD_BUTTON_RIGHT_FACE_LEFT, KEY_Z, KEY_KP_0},
++            {PAD_TRIANGLE, "Triângulo", "TRIANGULO", GAMEPAD_BUTTON_RIGHT_FACE_UP, KEY_V, KEY_KP_1},
++            {PAD_L1, "L1", "L1", GAMEPAD_BUTTON_LEFT_TRIGGER_1, KEY_Q, 0},
++            {PAD_R1, "R1", "R1", GAMEPAD_BUTTON_RIGHT_TRIGGER_1, KEY_E, 0},
++            {PAD_L2, "L2", "L2", GAMEPAD_BUTTON_LEFT_TRIGGER_2, KEY_LEFT_SHIFT, 0},
++            {PAD_R2, "R2", "R2", GAMEPAD_BUTTON_RIGHT_TRIGGER_2, KEY_RIGHT_SHIFT, 0},
++            {PAD_START, "Start", "START", GAMEPAD_BUTTON_MIDDLE_RIGHT, KEY_ENTER, 0},
++            {PAD_SELECT, "Select", "SELECT", GAMEPAD_BUTTON_MIDDLE_LEFT, KEY_TAB, 0},
++            {PAD_L3, "L3", "L3", GAMEPAD_BUTTON_LEFT_THUMB, KEY_F2, 0},
++            {PAD_R3, "R3", "R3", GAMEPAD_BUTTON_RIGHT_THUMB, KEY_F3, 0},
++        },
++        {
++            {PAD_UP, "Cima", "CIMA", GAMEPAD_BUTTON_LEFT_FACE_UP, KEY_KP_8, 0},
++            {PAD_DOWN, "Baixo", "BAIXO", GAMEPAD_BUTTON_LEFT_FACE_DOWN, KEY_KP_5, 0},
++            {PAD_LEFT, "Esquerda", "ESQUERDA", GAMEPAD_BUTTON_LEFT_FACE_LEFT, KEY_KP_4, 0},
++            {PAD_RIGHT, "Direita", "DIREITA", GAMEPAD_BUTTON_LEFT_FACE_RIGHT, KEY_KP_6, 0},
++            {0, "Analógico: cima", "ANALOGICO_CIMA", 0, KEY_I, 0, 1},
++            {0, "Analógico: baixo", "ANALOGICO_BAIXO", 0, KEY_K, 0, 2},
++            {0, "Analógico: esquerda", "ANALOGICO_ESQUERDA", 0, KEY_J, 0, 3},
++            {0, "Analógico: direita", "ANALOGICO_DIREITA", 0, KEY_L, 0, 4},
++            {PAD_CROSS, "X (cruz)", "X", GAMEPAD_BUTTON_RIGHT_FACE_DOWN, KEY_N, 0},
++            {PAD_CIRCLE, "Círculo", "CIRCULO", GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, KEY_M, 0},
++            {PAD_SQUARE, "Quadrado", "QUADRADO", GAMEPAD_BUTTON_RIGHT_FACE_LEFT, KEY_H, 0},
++            {PAD_TRIANGLE, "Triângulo", "TRIANGULO", GAMEPAD_BUTTON_RIGHT_FACE_UP, KEY_U, 0},
++            {PAD_L1, "L1", "L1", GAMEPAD_BUTTON_LEFT_TRIGGER_1, KEY_Y, 0},
++            {PAD_R1, "R1", "R1", GAMEPAD_BUTTON_RIGHT_TRIGGER_1, KEY_O, 0},
++            {PAD_L2, "L2", "L2", GAMEPAD_BUTTON_LEFT_TRIGGER_2, KEY_B, 0},
++            {PAD_R2, "R2", "R2", GAMEPAD_BUTTON_RIGHT_TRIGGER_2, KEY_P, 0},
++            {PAD_START, "Start", "START", GAMEPAD_BUTTON_MIDDLE_RIGHT, KEY_KP_ENTER, 0},
++            {PAD_SELECT, "Select", "SELECT", GAMEPAD_BUTTON_MIDDLE_LEFT, KEY_KP_ADD, 0},
++            {PAD_L3, "L3", "L3", GAMEPAD_BUTTON_LEFT_THUMB, 0, 0},
++            {PAD_R3, "R3", "R3", GAMEPAD_BUTTON_RIGHT_THUMB, KEY_F4, 0},
++        }};
++    return defaults[player == 1 ? 1 : 0];
 +}
 +
 +PadBinding *padBindings(int player)
@@ -7178,21 +7207,23 @@ index 8590f14..1c5e9c3 100644
 +    static PadBinding tables[2][kPadBindingCount];
 +    static const bool loaded = []
 +    {
-+        const PadBinding *defaults = padBindingDefaults();
-+        for (int i = 0; i < kPadBindingCount; ++i)
++        for (int j = 0; j < 2; ++j)
 +        {
-+            PadBinding *table = tables[0];
-+            table[i] = tables[1][i] = defaults[i];
-+            const std::string name = defaults[i].iniName;
-+            if (const char *v = std::getenv(("PS2X_PAD2_" + name).c_str())) // controle 2 (genéricos mapeiam diferente)
-+                tables[1][i].gamepad = std::clamp(std::atoi(v), 0, static_cast<int>(GAMEPAD_BUTTON_RIGHT_THUMB));
-+            if (const char *v = std::getenv(("PS2X_PAD_" + name).c_str()))
-+                table[i].gamepad = std::clamp(std::atoi(v), 0, static_cast<int>(GAMEPAD_BUTTON_RIGHT_THUMB));
-+            if (const char *v = std::getenv(("PS2X_TECLA_" + name).c_str()))
++            const PadBinding *defaults = padBindingDefaults(j);
++            const std::string pad = j ? "PS2X_PAD2_" : "PS2X_PAD_", tecla = j ? "PS2X_TECLA2_" : "PS2X_TECLA_";
++            for (int i = 0; i < kPadBindingCount; ++i)
 +            {
-+                const char *comma = std::strchr(v, ',');
-+                table[i].key = std::clamp(std::atoi(v), 0, 511);
-+                table[i].key2 = comma ? std::clamp(std::atoi(comma + 1), 0, 511) : 0;
++                PadBinding &b = tables[j][i];
++                b = defaults[i];
++                const std::string name = defaults[i].iniName;
++                if (const char *v = std::getenv((pad + name).c_str()))
++                    b.gamepad = std::clamp(std::atoi(v), 0, static_cast<int>(GAMEPAD_BUTTON_RIGHT_THUMB));
++                if (const char *v = std::getenv((tecla + name).c_str()))
++                {
++                    const char *comma = std::strchr(v, ',');
++                    b.key = std::clamp(std::atoi(v), 0, 511);
++                    b.key2 = comma ? std::clamp(std::atoi(comma + 1), 0, 511) : 0;
++                }
 +            }
 +        }
 +        return true;
@@ -7201,11 +7232,40 @@ index 8590f14..1c5e9c3 100644
 +    return tables[player == 1 ? 1 : 0];
 +}
 +
++int &padDeviceChoice(int player)
++{
++    static int choice[2] = {[] { const char *v = std::getenv("MKSM_DISP_J1"); return v ? std::clamp(std::atoi(v), 0, kPadDeviceChoices - 1) : 0; }(),
++                            [] { const char *v = std::getenv("MKSM_DISP_J2"); return v ? std::clamp(std::atoi(v), 0, kPadDeviceChoices - 1) : 0; }()};
++    return choice[player == 1 ? 1 : 0];
++}
++
++PadDevice padDevice(int player)
++{
++    switch (padDeviceChoice(player))
++    {
++    case 1: return {true, -1};
++    case 2: return {false, 0};
++    case 3: return {false, 1};
++    default: return player == 1 ? PadDevice{false, 1} : PadDevice{true, 0};
++    }
++}
++
++const char *padDeviceName(int choice)
++{
++    switch (choice)
++    {
++    case 1: return "Teclado";
++    case 2: return "Controle 1";
++    case 3: return "Controle 2";
++    default: return "Automático";
++    }
++}
++
 +bool PSPadBackend::readState(int port, int /*slot*/, uint8_t *data, size_t size)
  {
      if (!data || size < 32)
          return false;
-@@ -37,88 +105,166 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
+@@ -37,88 +165,181 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
      data[3] = 0xFF;
      data[4] = data[5] = data[6] = data[7] = kPadStickCenter;
  
@@ -7217,9 +7277,11 @@ index 8590f14..1c5e9c3 100644
 +    }
      uint16_t btns = 0xFFFFu;
 -    constexpr int kGamepad = 0;
-+    // Port 1 is the second gamepad (2 players); the keyboard plays on port 0 only.
-+    const int kGamepad = port == 1 ? 1 : 0;
-     const bool useGamepad = IsGamepadAvailable(kGamepad);
+-    const bool useGamepad = IsGamepadAvailable(kGamepad);
++    // Each player's device (R3 window, "Controles"): by default player 1 = keyboard + controller 1, player 2 = controller 2.
++    const PadDevice device = padDevice(port == 1 ? 1 : 0);
++    const int kGamepad = device.gamepad;
++    const bool useGamepad = kGamepad >= 0 && IsGamepadAvailable(kGamepad);
      auto clearBit = [&btns](uint16_t mask)
      { btns &= ~mask; };
  
@@ -7310,10 +7372,52 @@ index 8590f14..1c5e9c3 100644
      }
 -    else
 +
-+    if (port == 0)
-+        for (int i = 0; i < kPadBindingCount; ++i)
-+            if ((bindings[i].key != 0 && IsKeyDown(bindings[i].key)) || (bindings[i].key2 != 0 && IsKeyDown(bindings[i].key2)))
-+                clearBit(bindings[i].bit);
++    // Buttons and keys mapped to the left stick (keyboard WASD by default): full push, both axes at once for diagonals.
++    int stickX = 0, stickY = 0;
++    for (int i = 0; i < kPadBindingCount && port <= 1; ++i)
+     {
+-        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
+-            clearBit(PAD_UP);
+-        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
+-            clearBit(PAD_DOWN);
+-        if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A))
+-            clearBit(PAD_LEFT);
+-        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
+-            clearBit(PAD_RIGHT);
+-        if (IsKeyDown(KEY_X) || IsKeyDown(KEY_SPACE))
+-            clearBit(PAD_CROSS);
+-        if (IsKeyDown(KEY_C) || IsKeyDown(KEY_ESCAPE))
+-            clearBit(PAD_CIRCLE);
+-        if (IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))
+-            clearBit(PAD_SQUARE);
+-        if (IsKeyDown(KEY_V) || IsKeyDown(KEY_KP_1))
+-            clearBit(PAD_TRIANGLE);
+-        if (IsKeyDown(KEY_Q))
+-            clearBit(PAD_L1);
+-        if (IsKeyDown(KEY_E))
+-            clearBit(PAD_R1);
+-        if (IsKeyDown(KEY_LEFT_SHIFT))
+-            clearBit(PAD_L2);
+-        if (IsKeyDown(KEY_RIGHT_SHIFT))
+-            clearBit(PAD_R2);
+-        if (IsKeyDown(KEY_ENTER))
+-            clearBit(PAD_START);
+-        if (IsKeyDown(KEY_TAB))
+-            clearBit(PAD_SELECT);
++        const PadBinding &b = bindings[i];
++        const bool down = (useGamepad && b.gamepad != 0 && IsGamepadButtonDown(kGamepad, b.gamepad)) ||
++                          (device.keyboard && ((b.key != 0 && IsKeyDown(b.key)) || (b.key2 != 0 && IsKeyDown(b.key2))));
++        if (!down)
++            continue;
++        if (b.stick == 1) stickY = -1; else if (b.stick == 2) stickY = 1;
++        else if (b.stick == 3) stickX = -1; else if (b.stick == 4) stickX = 1;
++        else if (device.keyboard || (useGamepad && b.gamepad != 0 && IsGamepadButtonDown(kGamepad, b.gamepad)))
++            clearBit(b.bit);
++    }
++    if (stickX)
++        data[6] = stickX < 0 ? 0x00 : 0xFF;
++    if (stickY)
++        data[7] = stickY < 0 ? 0x00 : 0xFF;
 +
 +    // Diagnóstico: MKSM_AUTO_PAD="xds" aperta Cross/Down/Start em ciclo, 6 leituras a cada 200.
 +    // Test harness (see ARQUITETURA.md §6): timed holds and taps, and stopping MKSM_AUTO_PAD.
@@ -7366,35 +7470,7 @@ index 8590f14..1c5e9c3 100644
 +        }
 +    if (const char *script = std::getenv("MKSM_AUTO_PAD"); script != nullptr && script[0] != '\0' && port == 0 &&
 +        (padUntil == nullptr || diagSeconds < std::atof(padUntil)))
-     {
--        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
--            clearBit(PAD_UP);
--        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
--            clearBit(PAD_DOWN);
--        if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A))
--            clearBit(PAD_LEFT);
--        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
--            clearBit(PAD_RIGHT);
--        if (IsKeyDown(KEY_X) || IsKeyDown(KEY_SPACE))
--            clearBit(PAD_CROSS);
--        if (IsKeyDown(KEY_C) || IsKeyDown(KEY_ESCAPE))
--            clearBit(PAD_CIRCLE);
--        if (IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))
--            clearBit(PAD_SQUARE);
--        if (IsKeyDown(KEY_V) || IsKeyDown(KEY_KP_1))
--            clearBit(PAD_TRIANGLE);
--        if (IsKeyDown(KEY_Q))
--            clearBit(PAD_L1);
--        if (IsKeyDown(KEY_E))
--            clearBit(PAD_R1);
--        if (IsKeyDown(KEY_LEFT_SHIFT))
--            clearBit(PAD_L2);
--        if (IsKeyDown(KEY_RIGHT_SHIFT))
--            clearBit(PAD_R2);
--        if (IsKeyDown(KEY_ENTER))
--            clearBit(PAD_START);
--        if (IsKeyDown(KEY_TAB))
--            clearBit(PAD_SELECT);
++    {
 +        static uint32_t reads = 0u;
 +        const uint32_t count = reads++;
 +        if (count % 200u < 6u)
@@ -7435,7 +7511,7 @@ index 8590f14..1c5e9c3 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..a5afd85 100644
+index 45cb9d2..6532639 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7555,7 +7631,7 @@ index 45cb9d2..a5afd85 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +426,1484 @@ namespace
+@@ -373,10 +426,1527 @@ namespace
      }
  }
  
@@ -7701,13 +7777,17 @@ index 45cb9d2..a5afd85 100644
 +            set(key, value, true);
 +        set("MKSM_IDIOMA", mksm_idioma::codigo(mksm_idioma::atual()), g_idiomaEscolhido);
 +        // Buttons (Controles tab): a line only once a binding leaves its default.
-+        const PadBinding *b = padBindings(0), *b2 = padBindings(1), *d = padBindingDefaults();
-+        for (int i = 0; i < kPadBindingCount; ++i)
++        for (int j = 0; j < 2; ++j)
 +        {
-+            const std::string name = d[i].iniName;
-+            set("PS2X_PAD_" + name, std::to_string(b[i].gamepad), b[i].gamepad != d[i].gamepad);
-+            set("PS2X_TECLA_" + name, std::to_string(b[i].key) + "," + std::to_string(b[i].key2), b[i].key != d[i].key || b[i].key2 != d[i].key2);
-+            set("PS2X_PAD2_" + name, std::to_string(b2[i].gamepad), b2[i].gamepad != d[i].gamepad); // controle 2
++            const PadBinding *b = padBindings(j), *d = padBindingDefaults(j);
++            for (int i = 0; i < kPadBindingCount; ++i)
++            {
++                const std::string name = d[i].iniName;
++                set((j ? "PS2X_PAD2_" : "PS2X_PAD_") + name, std::to_string(b[i].gamepad), b[i].gamepad != d[i].gamepad);
++                set((j ? "PS2X_TECLA2_" : "PS2X_TECLA_") + name, std::to_string(b[i].key) + "," + std::to_string(b[i].key2),
++                    b[i].key != d[i].key || b[i].key2 != d[i].key2);
++            }
++            set(j ? "MKSM_DISP_J2" : "MKSM_DISP_J1", std::to_string(padDeviceChoice(j)), padDeviceChoice(j) != 0);
 +        }
 +        std::ofstream out(path, std::ios::trunc);
 +        for (const std::string &line : lines)
@@ -7716,7 +7796,8 @@ index 45cb9d2..a5afd85 100644
 +    }
 +
 +    enum GfxRow { RowLang, RowPreset, RowScale, RowWide, RowFxaa, RowFilter, RowBlend, RowVsync, RowEffects, RowBloom, RowRenderer, RowThread, RowReset, RowClose, RowCount };
-+    enum CtlRow { CtlReset = kPadBindingCount, CtlClose, CtlRowCount }; // "Controles" tab: one row per PS2 button, then these
++    // "Controles" tab: which player is edited, that player's device, one row per binding, then these
++    enum CtlRow { CtlPlayer, CtlDevice, CtlFirstBinding, CtlReset = CtlFirstBinding + kPadBindingCount, CtlClose, CtlRowCount };
 +    enum RpgRow { RpgSlotL3, RpgSlotR3, RpgRespec, RpgClose, RpgRowCount }; // "RPG" tab: nível, XP, resumo, atalhos das habilidades
 +    enum { TabGfx, TabCtl, TabRpg, TabTree, TabCount };
 +    // Lutador do jogo novo (tela de dificuldade, L1/R1): o jogo guarda o de cada jogador no save (save+0xCC e
@@ -7789,7 +7870,8 @@ index 45cb9d2..a5afd85 100644
 +        int row = 0, tab = 0; // TabGfx, TabCtl, TabRpg
 +        int rpgPlayer = 0;    // aba RPG: de qual jogador (o do controle que abriu a janela)
 +        int capture = -1;     // Controles row waiting for a button or key
-+        int pad = 0;          // o controle que abriu a janela: navega nela e é o editado na aba Controles
++        int pad = 0;          // o jogador que abriu a janela: navega nela com o dispositivo dele
++        int ctlPlayer = 0;    // aba Controles: o jogador editado (qualquer um edita os dois)
 +        // aba Árvore (PLANO_ARVORE.md): nó escolhido, câmera (coordenadas da árvore) e zoom, com o alvo de cada um
 +        int treeSel = -1, flashNode = -1;
 +        std::vector<int> surgePath; // ao comprar: o caminho da entrada até o nó novo, que acende em sequência
@@ -7815,6 +7897,8 @@ index 45cb9d2..a5afd85 100644
 +            return std::string(1, static_cast<char>(key));
 +        if (key >= KEY_KP_0 && key <= KEY_KP_9)
 +            return "Num " + std::to_string(key - KEY_KP_0);
++        if (key >= KEY_F1 && key <= KEY_F12)
++            return "F" + std::to_string(key - KEY_F1 + 1);
 +        switch (key)
 +        {
 +        case KEY_SPACE: return tr("Espaço");
@@ -7831,6 +7915,13 @@ index 45cb9d2..a5afd85 100644
 +        case KEY_RIGHT_CONTROL: return tr("Ctrl dir.");
 +        case KEY_LEFT_ALT: return tr("Alt esq.");
 +        case KEY_RIGHT_ALT: return tr("Alt dir.");
++        case KEY_KP_ENTER: return "Num Enter";
++        case KEY_KP_ADD: return "Num +";
++        case KEY_KP_SUBTRACT: return "Num -";
++        case KEY_KP_MULTIPLY: return "Num *";
++        case KEY_KP_DIVIDE: return "Num /";
++        case KEY_KP_DECIMAL: return "Num .";
++        case KEY_BACKSPACE: return "Backspace";
 +        default: return TextFormat(tr("Tecla %d"), key);
 +        }
 +    }
@@ -7840,14 +7931,18 @@ index 45cb9d2..a5afd85 100644
 +    void updateCapture()
 +    {
 +        GfxMenu &m = g_gfxMenu;
-+        PadBinding *bindings = padBindings(m.pad);
++        PadBinding *bindings = padBindings(m.ctlPlayer);
 +        PadBinding &b = bindings[m.capture];
-+        const bool padOk = IsGamepadAvailable(m.pad);
++        // o controle do jogador editado; sem um (só teclado), o primeiro que estiver ligado
++        int gp = padDevice(m.ctlPlayer).gamepad;
++        if (gp < 0 || !IsGamepadAvailable(gp))
++            gp = IsGamepadAvailable(0) ? 0 : 1;
++        const bool padOk = IsGamepadAvailable(gp);
 +        if (!m.captureArmed) // the press that started it must be let go first
 +        {
 +            bool held = IsKeyDown(KEY_ENTER);
 +            for (int button = 1; padOk && button <= GAMEPAD_BUTTON_RIGHT_THUMB; ++button)
-+                held = held || IsGamepadButtonDown(m.pad, button);
++                held = held || IsGamepadButtonDown(gp, button);
 +            while (GetKeyPressed() != 0)
 +                ;
 +            m.captureArmed = !held;
@@ -7855,10 +7950,10 @@ index 45cb9d2..a5afd85 100644
 +        }
 +        int button = 0, key = 0;
 +        for (int i = 1; padOk && i <= GAMEPAD_BUTTON_RIGHT_THUMB && button == 0; ++i)
-+            if (IsGamepadButtonPressed(m.pad, i))
++            if (IsGamepadButtonPressed(gp, i))
 +                button = i;
 +        for (int k = GetKeyPressed(); k != 0; k = GetKeyPressed())
-+            if (k != KEY_F1 && (k < KEY_F9 || k > KEY_F12) && (m.pad == 0 || k == KEY_BACKSPACE)) // teclado: só jogador 1
++            if (k != KEY_F1 && (k < KEY_F9 || k > KEY_F12))
 +                key = key ? key : k;
 +        if (key == KEY_BACKSPACE)
 +        {
@@ -7998,16 +8093,18 @@ index 45cb9d2..a5afd85 100644
 +        const PadBinding *b = boundTo(pad, ps2Name);
 +        if (!b)
 +            return false;
-+        return (b->gamepad && IsGamepadAvailable(pad) && IsGamepadButtonPressed(pad, b->gamepad)) ||
-+               (pad == 0 && ((b->key && IsKeyPressed(b->key)) || (b->key2 && IsKeyPressed(b->key2))));
++        const PadDevice d = padDevice(pad);
++        return (b->gamepad && d.gamepad >= 0 && IsGamepadAvailable(d.gamepad) && IsGamepadButtonPressed(d.gamepad, b->gamepad)) ||
++               (d.keyboard && ((b->key && IsKeyPressed(b->key)) || (b->key2 && IsKeyPressed(b->key2))));
 +    }
 +    bool boundDown(int pad, const char *ps2Name)
 +    {
 +        const PadBinding *b = boundTo(pad, ps2Name);
 +        if (!b)
 +            return false;
-+        return (b->gamepad && IsGamepadAvailable(pad) && IsGamepadButtonDown(pad, b->gamepad)) ||
-+               (pad == 0 && ((b->key && IsKeyDown(b->key)) || (b->key2 && IsKeyDown(b->key2))));
++        const PadDevice d = padDevice(pad);
++        return (b->gamepad && d.gamepad >= 0 && IsGamepadAvailable(d.gamepad) && IsGamepadButtonDown(d.gamepad, b->gamepad)) ||
++               (d.keyboard && ((b->key && IsKeyDown(b->key)) || (b->key2 && IsKeyDown(b->key2))));
 +    }
 +
 +    // Aba Árvore (PLANO_ARVORE.md §3 e §7): direcional pula para o nó mais próximo na direção, X pega, L2/R2 e a roda do
@@ -8062,9 +8159,9 @@ index 45cb9d2..a5afd85 100644
 +                m.zoom = m.zoomGoal = 1.0f;
 +        }
 +        float dx = (right ? 1.0f : 0.0f) - (left ? 1.0f : 0.0f), dy = (down ? 1.0f : 0.0f) - (up ? 1.0f : 0.0f);
-+        if (IsGamepadAvailable(m.pad)) // analógico esquerdo escolhe na direção dele; o direito dá zoom
++        if (const int gp = padDevice(m.pad).gamepad; gp >= 0 && IsGamepadAvailable(gp)) // analógico esquerdo escolhe na direção dele; o direito dá zoom
 +        {
-+            const float lx = GetGamepadAxisMovement(m.pad, GAMEPAD_AXIS_LEFT_X), ly = GetGamepadAxisMovement(m.pad, GAMEPAD_AXIS_LEFT_Y);
++            const float lx = GetGamepadAxisMovement(gp, GAMEPAD_AXIS_LEFT_X), ly = GetGamepadAxisMovement(gp, GAMEPAD_AXIS_LEFT_Y);
 +            const float mag = std::hypot(lx, ly);
 +            if (mag > 0.6f)
 +            {
@@ -8074,7 +8171,7 @@ index 45cb9d2..a5afd85 100644
 +            }
 +            else
 +                m.stickHeld = false;
-+            if (const float ry = GetGamepadAxisMovement(m.pad, GAMEPAD_AXIS_RIGHT_Y); std::fabs(ry) > 0.2f)
++            if (const float ry = GetGamepadAxisMovement(gp, GAMEPAD_AXIS_RIGHT_Y); std::fabs(ry) > 0.2f)
 +                m.zoomGoal *= std::pow(2.0f, -ry * std::min(GetFrameTime(), 0.1f) * 1.8f);
 +        }
 +        if (dx != 0.0f || dy != 0.0f)
@@ -8397,7 +8494,7 @@ index 45cb9d2..a5afd85 100644
 +        const char step = gfxScriptStep();
 +        if (step == 'h' || step == 'j')
 +            mksm_rpg::useAbility(0, step == 'j');
-+        const auto pressedOn = [](int pad, int button) { return IsGamepadAvailable(pad) && IsGamepadButtonPressed(pad, button); };
++        const auto pressedOn = [](int pad, int button) { const int g = padDevice(pad).gamepad; return g >= 0 && IsGamepadAvailable(g) && IsGamepadButtonPressed(g, button); };
 +        const auto pressed = [&m, step, &pressedOn](int button)
 +        {
 +            const char want = button == GAMEPAD_BUTTON_RIGHT_THUMB ? 'o' : button == GAMEPAD_BUTTON_LEFT_FACE_UP ? 'u'
@@ -8420,7 +8517,7 @@ index 45cb9d2..a5afd85 100644
 +            if (IsKeyPressed(KEY_F1) || r3Pad2 || (allowR3 && (step == 'o' || boundPressed(0, "R3"))))
 +            {
 +                m.open = true, m.row = 0, m.confirmReset = false;
-+                m.rpgPlayer = m.pad; // cada jogador vê só o próprio RPG: o do controle que abriu a janela
++                m.rpgPlayer = m.ctlPlayer = m.pad; // cada jogador vê só o próprio RPG: o do controle que abriu a janela
 +                const mksm_rpg::Snapshot me = mksm_rpg::snapshot(m.rpgPlayer);
 +                if (me.active && me.freePoints > 0) // subiu de nível: pausa, R3, e já abre na árvore
 +                    m.tab = TabTree;
@@ -8481,14 +8578,24 @@ index 45cb9d2..a5afd85 100644
 +                              step == 'Z' || pressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_2));
 +            else if (m.tab == 0 && (left || right || accept) && (m.row != RowReset || accept))
 +                changeGfxRow(m.row, left ? -1 : 1);
-+            else if (m.tab == TabCtl && accept && m.row == CtlReset)
++            else if (m.tab == TabCtl && (left || right || accept) && m.row == CtlPlayer)
++                m.ctlPlayer = 1 - m.ctlPlayer;
++            else if (m.tab == TabCtl && (left || right || accept) && m.row == CtlDevice)
 +            {
-+                std::copy(padBindingDefaults(), padBindingDefaults() + kPadBindingCount, padBindings(m.pad));
++                int &c = padDeviceChoice(m.ctlPlayer);
++                c = (c + (left ? kPadDeviceChoices - 1 : 1)) % kPadDeviceChoices;
 +                m.saveTried = true;
 +                m.saved = saveGfx();
 +            }
-+            else if (m.tab == TabCtl && accept && m.row < kPadBindingCount)
-+                m.capture = m.row, m.captureArmed = false;
++            else if (m.tab == TabCtl && accept && m.row == CtlReset)
++            {
++                std::copy(padBindingDefaults(m.ctlPlayer), padBindingDefaults(m.ctlPlayer) + kPadBindingCount, padBindings(m.ctlPlayer));
++                padDeviceChoice(m.ctlPlayer) = 0;
++                m.saveTried = true;
++                m.saved = saveGfx();
++            }
++            else if (m.tab == TabCtl && accept && m.row >= CtlFirstBinding && m.row < CtlReset)
++                m.capture = m.row - CtlFirstBinding, m.captureArmed = false;
 +        }
 +        // The buttons that closed the menu must not reach the game either: wait until they are let go.
 +        bool held = false;
@@ -8622,8 +8729,9 @@ index 45cb9d2..a5afd85 100644
 +        }
 +        // The Controles tab has more rows: a smaller font keeps the panel inside the picture.
 +        const int rowCount = m.tab == TabGfx ? static_cast<int>(RowCount) : m.tab == TabCtl ? static_cast<int>(CtlRowCount) : static_cast<int>(RpgRowCount);
-+        const int rowFont = m.tab != TabCtl ? font : static_cast<int>(std::max(11.0f, area.height / 42.0f));
-+        const float line = rowFont * 1.55f;
++        // Controles: 26 linhas; letra e espaço menores para caber com as 3 linhas de ajuda
++        const int rowFont = m.tab != TabCtl ? font : static_cast<int>(std::max(10.0f, area.height / 52.0f));
++        const float line = rowFont * (m.tab == TabCtl ? 1.38f : 1.55f);
 +        const std::vector<std::string> summary = m.tab == TabRpg && rpg.active ? mksm_rpg::effectSummary(m.rpgPlayer) : std::vector<std::string>{};
 +        float width = std::min(area.width * 0.92f, font * 32.0f), height = line * (rowCount + (m.tab == TabRpg ? 4.0f : 0.0f)) + font * (m.tab == TabCtl ? 7.5f : 6.5f);
 +        if (m.tab == TabRpg) // o resumo da árvore tem tamanho variável
@@ -8749,16 +8857,23 @@ index 45cb9d2..a5afd85 100644
 +        }
 +        else
 +        {
-+            const PadBinding *b = padBindings(m.pad);
-+            for (int row = 0; row < kPadBindingCount; ++row)
++            const PadBinding *b = padBindings(m.ctlPlayer);
++            drawRow(CtlPlayer, "Jogador", std::string("< ") + tr(m.ctlPlayer ? "Jogador 2" : "Jogador 1") + " >");
++            const int escolha = padDeviceChoice(m.ctlPlayer);
++            const PadDevice dev = padDevice(m.ctlPlayer);
++            std::string disp = std::string("< ") + tr(padDeviceName(escolha)) + " >";
++            if (escolha == 0)
++                disp += std::string("  (") + tr(dev.keyboard ? "teclado + controle 1" : "controle 2") + ")";
++            if (dev.gamepad >= 0 && !IsGamepadAvailable(dev.gamepad))
++                disp += std::string("  ") + tr("(desligado)");
++            drawRow(CtlDevice, "Dispositivo", disp);
++            for (int i = 0; i < kPadBindingCount; ++i)
 +            {
-+                std::string keys = b[row].key ? keyName(b[row].key) : std::string("-");
-+                if (b[row].key2)
-+                    keys += " / " + keyName(b[row].key2);
-+                const std::string waiting = tr(m.pad == 0 ? "Aperte um botão ou tecla (Backspace cancela)" : "Aperte um botão do controle 2 (Backspace cancela)");
-+                drawRow(row, b[row].name, row == m.capture ? waiting
-+                                                           : m.pad == 0 ? std::string(gamepadButtonName(b[row].gamepad)) + "   ·   " + keys
-+                                                                        : std::string(gamepadButtonName(b[row].gamepad)));
++                std::string keys = b[i].key ? keyName(b[i].key) : std::string("-");
++                if (b[i].key2)
++                    keys += " / " + keyName(b[i].key2);
++                drawRow(CtlFirstBinding + i, b[i].name, i == m.capture ? std::string(tr("Aperte um botão ou tecla (Backspace cancela)"))
++                                                                         : std::string(gamepadButtonName(b[i].gamepad)) + "   ·   " + keys);
 +            }
 +            drawRow(CtlReset, "Restaurar padrão", "");
 +            drawRow(CtlClose, "Fechar", "");
@@ -8780,12 +8895,11 @@ index 45cb9d2..a5afd85 100644
 +        }
 +        else
 +        {
-+            DrawText(tr(m.pad == 0 ? "Jogador 1: controle   ·   teclado." : "Jogador 2: botões do controle 2."), left, y, small, dim);
++            DrawText(tr("Cada linha: botão do controle   ·   teclas. Analógico: as teclas que andam (WASD)."), left, y, small, dim);
 +            y += static_cast<int>(small * 1.5f);
-+            DrawText(tr(m.pad == 0 ? "Jogador 2: abra a janela com o R3 do controle 2." : "Controle 2, cima: liga/desliga a defesa contínua."),
-+                     left, y, small, dim);
++            DrawText(tr("Jogador 2 no teclado: escolha Teclado em Dispositivo. Controle 2, cima: defesa contínua."), left, y, small, dim);
 +            y += static_cast<int>(small * 1.5f);
-+            DrawText(tr("Cima/Baixo: escolher   X: trocar o botão   O ou R3: fechar"), left, y, small, dim);
++            DrawText(tr("Cima/Baixo: escolher   Esq./Dir.: jogador e dispositivo   X: trocar   O/R3: fechar"), left, y, small, dim);
 +        }
 +        y += static_cast<int>(small * 1.5f);
 +        if (m.saveTried)
@@ -8897,7 +9011,8 @@ index 45cb9d2..a5afd85 100644
 +                    smallCaps(tr(IsGamepadAvailable(0) ? "L3: Modo RPG" : "F2: Modo RPG"), p.x, p.y - font * 0.1f, font * 0.95f, muted);
 +            }
 +            // Embaixo do quadro do jogo: o lutador de cada jogador (L2/R2 no controle dele; o 2 só com dois controles).
-+            const bool second = IsGamepadAvailable(1) || mksm_rpg::fighterPick(1) >= 0;
++            const PadDevice d2 = padDevice(1);
++            const bool second = (d2.gamepad >= 0 && IsGamepadAvailable(d2.gamepad)) || d2.keyboard || mksm_rpg::fighterPick(1) >= 0;
 +            const float rowH = font * 2.35f, title = font * 1.05f;
 +            const Rectangle panel{area.x + area.width * 0.22f, area.y + area.height * 0.708f, area.width * 0.56f,
 +                                  title + font * 1.0f + rowH * (second ? 2.0f : 1.0f)};
@@ -8915,11 +9030,15 @@ index 45cb9d2..a5afd85 100644
 +                if (second)
 +                    smallCaps(tr(j == 0 ? "J1" : "J2"), panel.x + font * 0.7f, y + size * 0.12f, font * 0.92f, muted);
 +                // setas com o botão, dos dois lados do nome
-+                const bool pad = IsGamepadAvailable(j);
++                const PadDevice dj = padDevice(j);
++                const bool pad = dj.gamepad >= 0 && IsGamepadAvailable(dj.gamepad);
 +                const float ay = y + size * 0.5f, ax = panel.width * 0.345f, tri = font * 0.48f, hint = font * 0.92f;
 +                DrawTriangle(Vector2{cx - ax - tri, ay}, Vector2{cx - ax, ay + tri}, Vector2{cx - ax, ay - tri}, yellow);
 +                DrawTriangle(Vector2{cx + ax + tri, ay}, Vector2{cx + ax, ay - tri}, Vector2{cx + ax, ay + tri}, yellow);
-+                const char *left = pad ? "L2" : "Shift", *right = pad ? "R2" : "Shift";
++                // no teclado, as teclas que o jogador mapeou para L2/R2 (Shift no jogador 1, B/P no 2 de fábrica)
++                const PadBinding *l2 = boundTo(j, "L2"), *r2 = boundTo(j, "R2");
++                const std::string kl = l2 && l2->key ? keyName(l2->key) : std::string("L2"), kr = r2 && r2->key ? keyName(r2->key) : std::string("R2");
++                const char *left = pad ? "L2" : kl.c_str(), *right = pad ? "R2" : kr.c_str();
 +                smallCaps(left, cx - ax - tri * 1.6f - smallCaps(left, 0, 0, hint, muted, false), ay - hint * 0.5f, hint, muted);
 +                smallCaps(right, cx + ax + tri * 1.6f, ay - hint * 0.5f, hint, muted);
 +            }
@@ -9042,7 +9161,7 @@ index 45cb9d2..a5afd85 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1914,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +1957,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -9067,7 +9186,7 @@ index 45cb9d2..a5afd85 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1930,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +1973,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -9095,7 +9214,7 @@ index 45cb9d2..a5afd85 100644
          return;
      }
  
-@@ -450,13 +1971,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +2014,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -9132,7 +9251,7 @@ index 45cb9d2..a5afd85 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +2009,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +2052,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -9168,7 +9287,7 @@ index 45cb9d2..a5afd85 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +2048,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +2091,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -9177,7 +9296,7 @@ index 45cb9d2..a5afd85 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +2070,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +2113,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -9188,7 +9307,7 @@ index 45cb9d2..a5afd85 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +2096,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +2139,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -9198,7 +9317,7 @@ index 45cb9d2..a5afd85 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +2236,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +2279,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -9294,7 +9413,7 @@ index 45cb9d2..a5afd85 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2321,76 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2364,76 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -9336,12 +9455,12 @@ index 45cb9d2..a5afd85 100644
 +                pgoWriteAll();
 +#else
 +                __gcov_dump();
-+#endif
+ #endif
+-        SetTargetFPS(60);
 +                std::fprintf(stderr, "[pgo] perfil gravado aos %d s\n", at);
 +                std::_Exit(0);
 +            }).detach();
- #endif
--        SetTargetFPS(60);
++#endif
 +        mksm_det::registra(m_memory.getRDRAM(), m_memory.getScratchpad(), m_memory.getIOPRAM()); // PLANO_ONLINE.md, O1
 +        // Test harness: PS2X_DUMP_RAM_AT="70,74" writes ram_<s>.bin (32 MB) and vu1_<s>.bin at those seconds.
 +        if (const char *dumpAt = std::getenv("PS2X_DUMP_RAM_AT"))
@@ -9373,7 +9492,7 @@ index 45cb9d2..a5afd85 100644
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2626,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2669,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -9384,7 +9503,7 @@ index 45cb9d2..a5afd85 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3868,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +3911,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -9396,7 +9515,7 @@ index 45cb9d2..a5afd85 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +4019,16 @@ void PS2Runtime::run()
+@@ -2360,13 +4062,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9413,7 +9532,7 @@ index 45cb9d2..a5afd85 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4050,63 @@ void PS2Runtime::run()
+@@ -2388,9 +4093,63 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -9478,7 +9597,7 @@ index 45cb9d2..a5afd85 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4117,257 @@ void PS2Runtime::run()
+@@ -2401,25 +4160,257 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9750,7 +9869,7 @@ index 45cb9d2..a5afd85 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4378,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4421,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -9959,7 +10078,7 @@ index 45cb9d2..a5afd85 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4596,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4639,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

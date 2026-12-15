@@ -1251,10 +1251,20 @@ namespace mksm_rpg
             if (novo >= 0 && fighter >= 0 && fighter <= 90 && mksm_mods::lutador(novo) && mksm_mods::lutador(novo)->vaga == fighter &&
                 mksm_mods::idsDosArquivos(rdram, novo, idModelo, idTexturas))
             {
-                const uint32_t linha = 0x4D6988u + static_cast<uint32_t>(fighter) * 0x30u, m0 = rd32(rdram, linha + 0xCu), t0 = rd32(rdram, linha + 0x10u);
-                wr32(rdram, linha + 0xCu, idModelo), wr32(rdram, linha + 0x10u, idTexturas);
+                // o par normal e os das roupas alternativas (+0x14/+0x18, +0x20/+0x24, +0x28/+0x2C): com o mesmo lutador nos
+                // dois jogadores, o jogo dá a roupa alternativa ao 2º (dois Klebers: o 2º carregava a roupa do Liu Kang)
+                constexpr uint32_t kPares[4][2] = {{0xCu, 0x10u}, {0x14u, 0x18u}, {0x20u, 0x24u}, {0x28u, 0x2Cu}};
+                const uint32_t linha = 0x4D6988u + static_cast<uint32_t>(fighter) * 0x30u;
+                uint32_t antes[4][2];
+                for (int k = 0; k < 4; ++k)
+                {
+                    antes[k][0] = rd32(rdram, linha + kPares[k][0]), antes[k][1] = rd32(rdram, linha + kPares[k][1]);
+                    if (k == 0 || (antes[k][0] && antes[k][1]))
+                        wr32(rdram, linha + kPares[k][0], idModelo), wr32(rdram, linha + kPares[k][1], idTexturas);
+                }
                 g_origLoadChar(rdram, ctx, runtime);
-                wr32(rdram, linha + 0xCu, m0), wr32(rdram, linha + 0x10u, t0);
+                for (int k = 0; k < 4; ++k)
+                    wr32(rdram, linha + kPares[k][0], antes[k][0]), wr32(rdram, linha + kPares[k][1], antes[k][1]);
             }
             else
                 g_origLoadChar(rdram, ctx, runtime);
@@ -2868,10 +2878,15 @@ namespace mksm_rpg
     // Diálogo "Select Difficulty" aberto (RAM do menu, A7) e o cursor: 0x6FA678 é 0 no Hard, 1 no Normal.
     bool difficultyScreen(const uint8_t *rdram, bool &cursorHard)
     {
-        // Diálogo "Sim/Não" do menu (0x5CC634 = 1, 0x5CC608 = 2) fora de uma partida (0x50BC14 = 0) e fora do Load Game
-        // (0x4AFC1C = 0). 0x5BE708, usado antes, pisca e fazia o L3 falhar.
+        // Diálogo "Sim/Não" do menu (0x5CC634 = 1, 0x5CC608 = 2) fora de uma partida (0x50BC14 = 0), por cima da seleção de
+        // personagem: a lista de nomes dela (0x5CC640..0x5CC6A0, textos do jogo; 0x67C = LIU KANG) está montada. Antes era
+        // "fora do Load Game" (0x4AFC1C = 0), mas o jogo não zera essa marca depois de carregar um save: jogar, sair e
+        // começar um jogo novo escondia o painel de lutador (pedido do usuário, 15/12). 0x5BE708, usado antes, pisca.
+        bool selecao = false;
+        for (uint32_t a = 0x5CC640u; a < 0x5CC6A0u && !selecao; a += 4u)
+            selecao = rd32(rdram, a) == 0x67Cu;
         const bool open = rd32(rdram, 0x5CC634u) == 1u && rd32(rdram, 0x5CC608u) == 2u && rd32(rdram, 0x4F4B68u) == 0u &&
-        rd32(rdram, 0x50BC14u) == 0u && rd32(rdram, 0x4AFC1Cu) == 0u;
+                          rd32(rdram, 0x50BC14u) == 0u && selecao;
         cursorHard = open && rd32(rdram, 0x6FA678u) == 0u;
         return open;
     }
