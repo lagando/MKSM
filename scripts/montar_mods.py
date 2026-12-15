@@ -58,6 +58,7 @@ def main():
         cmd += ["--ajustar-bracos"] if i.get("ajustar_bracos") else []
         cmd += ["--sem-bracos"] if i.get("sem_bracos") else []
         cmd += ["--sem-colar"] if i.get("sem_colar") else []
+        cmd += ["--pose-a"] if i.get("pose_a") else []
         subprocess.run(cmd, check=True)
 
 

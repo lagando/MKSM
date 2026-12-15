@@ -3,5 +3,6 @@
   "numero": 98,
   "corpo": 88,
   "brilho": 0,
-  "ajustar_bracos": true
+  "ajustar_bracos": true,
+  "pose_a": true
 }

@@ -30,6 +30,7 @@ BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end"
 # objetos do modelo de base que ficam (pelo nome dos ossos; ex.: --manter=dragon, o dragão da fatality do Liu Kang, que o
 # jogo só mostra na hora com o lutador no número do Liu Kang); os outros que não são o corpo somem
 MANTER = [x for a in sys.argv if a.startswith("--manter=") for x in a.split("=", 1)[1].split(",") if x]
+POSE_A = False  # pele em pose A (braços inclinados para baixo): endireitar_bracos antes dos pesos (Lulu)
 SEM_BRACOS = False  # pele sem braços (asas coladas no corpo, Galinha): os ossos do braço não pegam vértice nenhum
 MAX_VERTICES_2 = 120
 MAX_OSSOS_BLOCO = 2  # pele: ossos por bloco (o formato de vértice conhecido tem 2 pesos; com 3–4 o jogo travou na carga)
@@ -213,6 +214,68 @@ def pesos_pele(g, pos, nomes):
     return out
 
 
+def endireitar_bracos(prims):
+    """Pose A -> pose T (coordenadas do modelo: y para cima, x para o lado). Em cada lado acha onde o tronco acaba (o
+    corte vertical cai para a grossura do braço), o ombro (meio do braço ali) e a mão (pontas), e gira o braço em volta
+    do ombro até a linha ombro->mão ficar na horizontal, com uma transição curta no ombro. Com o braço inclinado, o pivô
+    do braço do esqueleto ia para a altura das mãos, longe do ombro, e a manga girava errado na animação (Lulu, 15/12).
+    Braço quase na horizontal (< 12°) fica como está."""
+    tudo = np.concatenate([q for q, _, _, _ in prims])
+    xmax = float(np.abs(tudo[:, 0]).max())
+    altura = float(tudo[:, 1].max() - tudo[:, 1].min())
+    saida = [(q.copy(), n.copy() if n is not None else None, uv, tri) for q, n, uv, tri in prims]
+    for lado in (1.0, -1.0):
+        x = lado * tudo[:, 0]
+        maos = tudo[x > 0.88 * xmax]
+        if len(maos) < 3:
+            continue
+        def corte(a, b):
+            s_ = tudo[(x >= a) & (x < b), 1]
+            return (s_.max() - s_.min()) if len(s_) > 2 else None
+        grossura = corte(0.75 * xmax, 0.9 * xmax) or 0.05 * altura
+        passo = xmax / 40
+        xs = None
+        for a in np.arange(0.1 * xmax, xmax, passo):
+            h = corte(a, a + 2 * passo)
+            if h is not None and h < 2.5 * grossura:
+                xs = a
+                break
+        if xs is None:
+            continue
+        # reta do braço: o meio (em y) de cada fatia de x, do tronco até a mão; o ombro é onde ela encontra o tronco
+        cx, cy = [], []
+        for a in np.arange(xs, 0.95 * xmax, passo):
+            fatia = tudo[(x >= a) & (x < a + passo)]
+            if len(fatia) > 2:
+                cx.append(a + passo / 2)
+                cy.append(0.5 * (fatia[:, 1].min() + fatia[:, 1].max()))
+        if len(cx) < 3:
+            continue
+        inclinacao, base = np.polyfit(cx, cy, 1)
+        ombro = np.array([lado * xs, inclinacao * xs + base])
+        mao = np.array([lado * float(np.abs(maos[:, 0]).mean()), inclinacao * float(np.abs(maos[:, 0]).mean()) + base])
+        ang = np.arctan(inclinacao)  # negativo = braço para baixo
+        if abs(np.degrees(ang)) < 8:
+            continue
+        print(f"pele: braço {'esquerdo' if lado > 0 else 'direito'} a {np.degrees(ang):.0f}°, levantado para a horizontal")
+        rampa = 0.04 * xmax
+        for k, (q, n, uv, tri) in enumerate(saida):
+            xq = lado * q[:, 0]
+            # só o braço: para fora do tronco e acima de onde a mão fica (a saia, embaixo, não gira)
+            sel = (xq > xs - rampa) & (q[:, 1] > mao[1] - 3.0 * grossura)
+            w = np.clip((xq - (xs - rampa)) / (2 * rampa), 0.0, 1.0) * sel
+            t = -ang * w * lado  # gira para cima: no lado direito (x < 0) o sentido inverte
+            c, s_ = np.cos(t), np.sin(t)
+            dx, dy = q[:, 0] - ombro[0], q[:, 1] - ombro[1]
+            q[:, 0] = ombro[0] + c * dx - s_ * dy
+            q[:, 1] = ombro[1] + s_ * dx + c * dy
+            if n is not None:
+                nx, ny = n[:, 0].copy(), n[:, 1].copy()
+                n[:, 0] = c * nx - s_ * ny
+                n[:, 1] = s_ * nx + c * ny
+    return saida
+
+
 def maos_da_pele(p):
     """Pontas da pose T (|x| maior) como as mãos, para o --ajustar-bracos."""
     xmax = np.abs(p[:, 0]).max()
@@ -231,6 +294,8 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     cen = centro(blocos_base, ossos)
     abaixa = braco(ossos)
     partes = partes_do_glb(entrada)
+    if "pele" in partes and POSE_A and not SEM_BRACOS:  # --pose-a: braços inclinados viram pose T
+        partes["pele"] = endireitar_bracos(partes["pele"])
     if SEM_BRACOS:
         ajustar = False
     if ajustar:
