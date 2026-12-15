@@ -27,7 +27,7 @@ blender -b --python scripts/kleber_blender.py -- <pasta>/modelo.fbx <pasta>/said
 
 O que faz, e onde mudar para outro personagem (constantes no começo do script):
 - **Partes por osso** (`classificar`, pelo nome do material): cada parte segue um osso inteira, sem pesos suaves; serve para personagem de membros soltos. Humano com pele contínua precisaria de pesos (K3b do `PLANO_KLEBER.md`).
-- **Triângulos** (`COTAS`): ~5.000 no total (o Homem de Terno tem 4.094).
+- **Triângulos** (`COTAS`, `--triangulos=N`): padrão ~5.000 no total, o tamanho de um lutador do PS2 (o Homem de Terno tem 4.094); `--triangulos=0` mantém o modelo inteiro. O runtime aguenta mais (tarefa L9 do `PLANO_LUTADORES_NOVOS.md`, com medida de desempenho).
 - **Altura** (`ALTURA`): a de um humano do jogo, 873 unidades = 1,80 m.
 - **Mãos** (`punho`, `TAMANHO_PUNHO`): punhos montados no osso da mão do esqueleto do jogo, virados para bater; `OSSOS_JOGO` tem as posições.
 - **Braços** (`DESCE_BRACO`): se os "ombros" do personagem não estão na altura humana, os braços do esqueleto descem até lá (o script mede pelos olhos).

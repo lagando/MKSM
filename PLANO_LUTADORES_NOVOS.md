@@ -39,6 +39,8 @@ Formato dos outros planos: tarefas na ordem, cada uma com o que fazer, como veri
 - [ ] **L6 Registro por arquivo:** `lutadores/<nome>.txt` lido na abertura; acrescentar um lutador não exige recompilar.
 - [ ] **L7 Kleber como 92:** o modelo convertido (`PLANO_KLEBER.md`) no número novo.
   - *Pronta quando:* o Kleber joga a história com os golpes do Liu Kang e nada do jogo original mudou (teste dos lutadores de sempre).
+- [ ] **L9 Sem limite de triângulos (usuário, 14/12):** os ~5.000 triângulos são do PS2 de verdade, não do runtime. (a) O conversor divide a malha em quantos blocos precisar (o jogo já usa vários por osso: o Homem de Terno tem 61 blocos para 30 ossos; cada bloco cabe numa remessa para a VU1, a medir: o maior visto tem 204 vértices); (b) área do pacote maior para os lutadores novos (RAM extra do runtime); (c) medir quadros/s com 20 mil, 50 mil e 100 mil triângulos num lutador e com dois na tela (`PS2X_PERF=1`, luta do Sub-Zero): o Linux não pode perder desempenho, então o padrão fica no que não pesa e o resto vira opção. O script do Blender já aceita `--triangulos=N` (0 = sem redução).
+  - *Pronta quando:* um lutador novo com o modelo inteiro (o Kleber tem 108 mil) roda e o desempenho medido está anotado aqui.
 - [ ] **L8 Muitos lutadores:** 200+ registrados (gerados de teste), memória e tempo de carga medidos; o painel de escolha com rolagem/busca.
 
 ## 4. Riscos

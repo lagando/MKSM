@@ -1,6 +1,7 @@
 """Prepara o modelo do Kleber para o PS2 no Blender, sem tela (PLANO_KLEBER.md K3b/K4).
 
 uso: blender -b --python scripts/kleber_blender.py -- <modelo.fbx|.obj|.glb> <saída.glb> [pasta das texturas] [--com-arma]
+     [--mao-aberta] [--triangulos=N]   (N = total; padrão 5.000; 0 = sem redução)
 
 1. Importa e junta as peças por osso do corpo do jogo: tronco (corpo, cabeça, olhos), pé e mão de cada lado e a arma
    (vai para a mão mais perto dela; sem --com-arma ela sai, e os triângulos dela vão para o corpo: pedido do usuário,
@@ -26,6 +27,9 @@ COM_ARMA = "--com-arma" in sys.argv
 TAMANHO_PUNHO = 0.28  # metros: punho de desenho, bem maior que um de verdade (~0,12), para o corpo de bala
 PUNHO = "--mao-aberta" not in sys.argv  # mãos fechadas em punho (pedido do usuário, 14/12); --mao-aberta usa as do modelo
 COTAS = {"tronco": 2600 if COM_ARMA else 3700, "pe_e": 300, "pe_d": 300, "mao_e": 350, "mao_d": 350, "arma": 1100 if COM_ARMA else 0}
+# --triangulos N: total de triângulos (as cotas acima são para 5.000, o tamanho de um lutador do PS2; o runtime aguenta mais,
+# PLANO_LUTADORES_NOVOS.md L9); 0 = sem redução (o modelo inteiro).
+TOTAL = next((int(x.split("=", 1)[1]) for x in sys.argv if x.startswith("--triangulos=")), 5000)
 # cores provisórias (sem as texturas): RGB
 # metal mais escuro e gasto (pedido do usuário, 14/12: "mais escuro", "metal mais gasto", "contraste")
 PROVISORIAS = {"corpo": (0.50, 0.36, 0.13), "cabeca": (0.42, 0.20, 0.10), "olhos": (0.035, 0.035, 0.04),
@@ -39,7 +43,7 @@ CONTRASTE = 1.35  # depois de assar (pedido do usuário: "contraste mais")
 
 
 def args():
-    a = [x for x in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if x not in ("--com-arma", "--mao-aberta")]
+    a = [x for x in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if x not in ("--com-arma", "--mao-aberta") and not x.startswith("--triangulos=")]
     if len(a) < 2:
         sys.exit(__doc__)
     return a[0], a[1], a[2] if len(a) > 2 else None
@@ -478,7 +482,7 @@ def main():
         partes = [punho(o, 1 if o.name == "mao_e" else -1) if o.name in ("mao_e", "mao_d") else o for o in partes]
     for o in partes:
         antes = triangulos(o)
-        depois = reduzir(o, COTAS[o.name])
+        depois = reduzir(o, COTAS[o.name] * TOTAL / 5000) if TOTAL else triangulos(o)
         print(f"[kleber] {o.name}: {antes} -> {depois} triângulos")
     print(f"[kleber] escala x{s:.2f} para {ALTURA} m; total {sum(triangulos(o) for o in partes)} triângulos; "
           f"peças com textura: {com_textura} de {len(malhas)}{' (cores provisórias)' if not com_textura else ''}")
