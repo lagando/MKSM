@@ -168,6 +168,8 @@ EOF
 scripts/jogar.sh                             # usa mods/ na raiz do projeto (MKSM_MODS muda); na tela de dificuldade, L2/R2 escolhe o lutador (os novos vêm depois dos do jogo)
 ```
 
+**Pastas portáteis:** `scripts/empacotar_linux.sh` e `scripts/build_windows.sh` copiam o `mods/` da raiz para `portatil/MKSM-linux/mods` e `portatil/MKSM-windows/mods`, e o `jogar.sh`/`Jogar.bat` delas usam essa pasta (`MKSM_MODS`). Personagem novo: ponha os arquivos em `mods/` na raiz e rode os dois scripts.
+
 Os IDs da vaga estão na tabela de pacotes (`0x4D6988 + vaga × 0x30`: `+0xC` modelo, `+0x10` texturas; vaga 6 = 5981 e 5980). O nome aparece no HUD (o texto da vaga é trocado só enquanto ela está emprestada). O save do jogo guarda só a vaga; o número dele vai em `lutadores_mc<n>_slot<k>.ini`, ao lado do `mksm.ini` (copie junto com o save). Provado com o Kleber: 92 mostra o Kleber, 6 continua o Homem de Terno.
 
 ## Futuro: mais personagens e fases (pergunta do usuário, 14/12)

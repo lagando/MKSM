@@ -54,6 +54,7 @@ cp "$B"/ThirdParty/ffmpeg-prefix/src/ffmpeg_external/bin/*.dll "$OUT/bin/" # FFm
 # Os arquivos do jogo viram links para extraido_full (o jogo só os lê; copiar a pasta para um pendrive copia o
 # conteúdo). Os memory cards são cópias de verdade, só na primeira vez, e vêm da pasta Linux se você já jogou nela.
 rsync -a --exclude=mc0 --exclude=mc1 --link-dest="$RAIZ/extraido_full/" "$RAIZ/extraido_full/" "$OUT/jogo/"
+[[ -d "$RAIZ/mods" ]] && rsync -a "$RAIZ/mods/" "$OUT/mods/" # lutadores novos (GUIA_PERSONAGEM_NOVO.md)
 saves=$RAIZ/extraido_full
 [[ -d "$RAIZ/portatil/MKSM-linux/jogo/mc0" ]] && saves=$RAIZ/portatil/MKSM-linux/jogo
 cp -rn "$saves/mc0" "$saves/mc1" "$OUT/jogo/" 2>/dev/null || true
@@ -68,6 +69,7 @@ if exist "%D%mksm.ini" for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%D%m
 if not defined PS2X_CAPTURE_DIR set "PS2X_CAPTURE_DIR=%D%capturas"
 if not defined PS2X_GS_RECORD_DIR set "PS2X_GS_RECORD_DIR=%D%gsrec"
 set "MKSM_INI=%D%mksm.ini"
+if not defined MKSM_MODS set "MKSM_MODS=%D%mods"
 if not exist "%PS2X_CAPTURE_DIR%" mkdir "%PS2X_CAPTURE_DIR%"
 if not exist "%PS2X_GS_RECORD_DIR%" mkdir "%PS2X_GS_RECORD_DIR%"
 rem O runtime cria mc0\ na pasta atual antes de saber onde esta o ELF.
@@ -86,6 +88,7 @@ if exist "%D%mksm.ini" for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%D%m
 if not defined PS2X_CAPTURE_DIR set "PS2X_CAPTURE_DIR=%D%capturas"
 if not defined PS2X_GS_RECORD_DIR set "PS2X_GS_RECORD_DIR=%D%gsrec"
 set "MKSM_INI=%D%mksm.ini"
+if not defined MKSM_MODS set "MKSM_MODS=%D%mods"
 set "PS2X_PERF=1"
 if not defined PS2X_AMOSTRAR set "PS2X_AMOSTRAR=1"
 if not exist "%PS2X_CAPTURE_DIR%" mkdir "%PS2X_CAPTURE_DIR%"

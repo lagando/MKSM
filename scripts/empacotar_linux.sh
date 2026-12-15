@@ -23,6 +23,9 @@ ldd "$BIN" | awk '$2 == "=>" && $3 ~ /^\// {print $3} $1 ~ /ld-linux/ && $2 != "
 # rsync refaz arquivo de tamanho diferente (cópia cortada); os memory cards só entram na primeira vez.
 rsync -a --exclude=mc0 --exclude=mc1 "$RAIZ/extraido_full/" "$OUT/jogo/"
 cp -rn "$RAIZ/extraido_full/mc0" "$RAIZ/extraido_full/mc1" "$OUT/jogo/" 2>/dev/null || true
+# pasta de mod (lutadores novos, GUIA_PERSONAGEM_NOVO.md): a da raiz, se houver; os arquivos da pasta portátil que não
+# estão na raiz ficam
+[[ -d "$RAIZ/mods" ]] && rsync -a "$RAIZ/mods/" "$OUT/mods/"
 
 cat > "$OUT/jogar.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -38,6 +41,7 @@ if [[ -f "$d/mksm.ini" ]]; then
 fi
 export PS2X_GS_RECORD_DIR="${PS2X_GS_RECORD_DIR:-$d/gsrec}" PS2X_CAPTURE_DIR="${PS2X_CAPTURE_DIR:-$d/capturas}"
 export MKSM_INI="$d/mksm.ini" # o menu Gráfico grava aqui
+export MKSM_MODS="${MKSM_MODS:-$d/mods}" # lutadores novos e trocas de arquivo do jogo (mods/lutadores, mods/wad)
 mkdir -p "$PS2X_GS_RECORD_DIR" "$PS2X_CAPTURE_DIR"
 cd "$d/jogo" # o runtime cria mc0/ na pasta atual antes de saber onde está o ELF
 # Bibliotecas: primeiro as do sistema (combinam com o processador da pessoa; as da pasta vêm do PC que montou a
