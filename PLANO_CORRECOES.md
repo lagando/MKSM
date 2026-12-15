@@ -478,3 +478,20 @@ Parece o mesmo defeito do §5 (personagem invisível) somado ao HUD sumindo (ant
 - **Correção:** o teto virou 1 << 20 etiquetas (só contra cadeia quebrada que nunca termina; o hardware não tem limite) e avisa uma vez se for atingido.
 - **Medido (`PS2X_PERF=1`, 60 s):** sala bugada de 24 para 43,5 quadros/s do jogo; luta contra o Sub-Zero de 42,9 para 44,1 (ruído). Testes: as 3 falhas conhecidas. Capturas: HUD, personagens e brilho em todos os quadros.
 - Resolve também o §5: com `personagem_some.bin` e o toque na diagonal, o executável antigo some com o personagem e o novo o mantém visível em todas as capturas. O HUD que às vezes sumia na Wu Shi deve ser o mesmo caso (não há save state dele para conferir).
+
+## 8. Ko-op: o jogador 1 vira o 2 depois da seleção (aberto, 15/12)
+
+**Relato:** jogador 1 no teclado, jogador 2 no controle; depois de escolher os personagens do Ko-op, cada um passa a
+controlar o personagem do outro, e o jogador 2 não consegue escolher o Kung Lao.
+
+**Causa (jogo original):** o MKSM toma como "jogador principal" a porta que mexe nos primeiros menus e, no Ko-op, dá a
+ela o personagem do jogador 1. O runtime liga cada porta ao dispositivo certo (`readState`); quem inverte é o jogo.
+
+**Achados:** `0x652004`/`0x652704` bit 0x40 = porta ativada pelo primeiro botão; `0x5CC608` só vira 2 na tela de
+dificuldade (0 ainda na seleção); a lista `0x5CC640..` também. Tentativas desfeitas: Start do jogador 2 na porta 1 nos
+menus (o título não é "menu" pelo `0x4F4B68`, e o X também confirma); tudo do jogador 2 na porta 1 até o jogo ativar
+uma porta (o menu principal ainda decide); tudo até `0x5CC608 != 0` (travou a escolha do jogador 2 na seleção).
+
+**Próximo passo:** achar um marcador da tela de seleção de personagens (diferença de RAM menu × seleção com capturas
+no mesmo instante, várias rodadas) e redirecionar o jogador 2 para a porta 1 só antes dela. **Contorno:** o jogador 1
+aperta o aviso do cartão, o título e escolhe o Ko-op; na seleção, cada um escolhe o seu.
