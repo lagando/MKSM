@@ -1,10 +1,18 @@
 {
   "_sobre": "Formiga (Ant_free_2_.fbx do usuário, 15/12): a textura do corpo não veio junto, corpo pintado de vermelho; olhos, chapéu, língua e dentes com as cores do próprio arquivo. Malha inteira com pesos automáticos.",
-  "altura": 1.80,
+  "altura": 1.8,
   "triangulos": 2200,
   "pele": true,
   "cores": {
-    "Ant FREE": [0.55, 0.07, 0.04],
-    "Material.005": [0.02, 0.02, 0.02]
+    "Ant FREE": [
+      0.36,
+      0.03,
+      0.015
+    ],
+    "Material.005": [
+      0.02,
+      0.02,
+      0.02
+    ]
   }
 }

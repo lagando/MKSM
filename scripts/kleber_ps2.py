@@ -233,6 +233,10 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
         if "pele" in partes:
             medir = maos_da_pele(np.concatenate([p for p, _, _, _ in partes["pele"]]))
         desce, estica = ajuste_dos_bracos(medir, pos)
+        if "pele" in partes and estica < 1.0:
+            # braço do modelo mais curto que o do Liu: não encolhe o esqueleto (com x0,70 a Formiga ficava com as mãos
+            # no quadril e os braços espetados para fora na guarda, 15/12)
+            estica = 1.0
         print(f"braços: descem {desce:.0f} unidades e esticam x{estica:.2f}")
     clav = {i: clavicula(ossos, i) for i in abaixa}
     xclav = {i: pos[nomes[c]][0] for i, c in clav.items()}
