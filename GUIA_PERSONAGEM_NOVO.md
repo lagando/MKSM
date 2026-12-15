@@ -71,7 +71,7 @@ Prova feita: o xadrez colorido no Homem de Terno, no jogo.
 python3 scripts/modelo_ps2.py modelo.ps2bin modelo.obj [textura.png]
 ```
 
-Esqueleto (ossos com nome, pai e posição) e malha (um bloco por osso, vértices de 64 bytes, faixas de triângulos). Formato completo no começo do script e na K3 do `PLANO_KLEBER.md`. Prova: o Homem de Terno inteiro, com a textura, aberto no Blender.
+Esqueleto (ossos com nome, pai e posição) e malha (um bloco por osso, vértices de 64 bytes, faixas de triângulos). Formato completo no começo do script e na K3 do `PLANO_KLEBER.md`. Prova: o Homem de Terno inteiro, com a textura, aberto no Blender. Gravar: `python3 scripts/modelo_ps2.py --ida-e-volta modelo.ps2bin` confere que ler e gravar dá o mesmo arquivo (passou no Homem de Terno).
 
 ## 7. Gravar o personagem no formato do jogo (em andamento)
 

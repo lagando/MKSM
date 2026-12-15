@@ -2,13 +2,15 @@
 """Modelo de lutador do jogo (…PS2.bin, "2EMP") -> OBJ, para conferir o formato (PLANO_KLEBER.md K3).
 
 uso: modelo_ps2.py <modelo.ps2bin> <saida.obj> [textura.png]
+     modelo_ps2.py --ida-e-volta <modelo.ps2bin>      lê e grava de novo; tem de sair idêntico
      (o modelo sai do WAD com: scripts/wad.py extract extraido_full 5981 terno.ps2bin)
 
 Formato (decifrado em 14/12 no Homem de Terno, entrada 5981):
   - "2EMP"; em 0xD4, o esqueleto: registros de 0x4C bytes (+0 offset do próximo, +4 = 0x0A, +8 índice do pai, −1 = raiz,
     +0xC nome de 32 bytes, +0x2C posição x, y, z em float; Y negativo para cima, pés em 0, frente em −Z).
   - Depois, a malha em blocos ligados, um por osso: cabeçalho de 0x34 bytes (+0 offset do próximo bloco, 0 no último;
-    +4 = 0x0B; +8 = 2; +0xC número de índices; +0x10 número de vértices; +0x14 = 1; +0x18..+0x24 até 4 ossos, −1 = vago;
+    +4 = 0x0B; +8 = 2; +0xC número de índices; +0x10 número de vértices; +0x14 quantos ossos o bloco usa; +0x18..+0x24 até 4 ossos, −1 = vago (bloco com mais de um
+    osso: vértices com pesos divididos, campos 9–12);
     +0x28 = 0xBC; +0x2C início dos vértices; +0x30 início das faixas).
   - Vértice de 64 bytes (inteiros de 16 bits): 0–2 posição em relação ao centro do modelo (= posição do jogo + (0, 465, 22));
     3–5 normal ÷ 4096; 7–8 UV ÷ 4096; 9 peso ÷ 4096 (1,0 = só o osso do bloco); 13 e 14 (?); 15–17 posição relativa ao osso.
@@ -51,9 +53,10 @@ def ler(caminho):
             atual.append(i & 0x7FFF)
         if atual:
             faixas.append(atual)
-        blocos.append({"osso": h[6], "vertices": vs, "faixas": faixas})
+        blocos.append({"osso": h[6], "ossos": list(h[6:10]), "vertices": vs, "faixas": faixas,
+                       "brutos": d[ini:ini + nv * 64], "indices": list(ind), "nfaixas": nfaixas, "cab": h})
         off = h[0]
-    return ossos, blocos
+    return ossos, blocos, d
 
 
 def triangulos(faixa):
@@ -64,7 +67,7 @@ def triangulos(faixa):
 
 
 def para_obj(caminho, saida, textura=None):
-    ossos, blocos = ler(caminho)
+    ossos, blocos, _ = ler(caminho)
     linhas = []
     if textura:
         mtl = saida.rsplit(".", 1)[0] + ".mtl"
@@ -87,6 +90,42 @@ def para_obj(caminho, saida, textura=None):
     print(f"{len(ossos)} ossos, {len(blocos)} blocos, {base - 1} vértices, {ntri} triângulos -> {saida}")
 
 
+def gravar(cabecalho, ossos_bytes, blocos):
+    """Monta o arquivo: cabeçalho (0xD4) + esqueleto (0x4C por osso) + blocos. Bloco: cabeçalho de 0x34, vértices de 64
+    bytes, cabeçalho das faixas (0x14), índices de 16 bits (bit 0x8000 = começo de faixa), alinhado a 4 bytes."""
+    out = bytearray(cabecalho) + bytearray(ossos_bytes)
+    for k, b in enumerate(blocos):
+        ini = len(out)
+        nv = len(b["brutos"]) // 64
+        ni = len(b["indices"])
+        vtx = ini + 0x34
+        fx = vtx + nv * 64
+        ptr = fx + 0x14
+        fim = ptr + ni * 2
+        prox = (fim + 3) & ~3
+        o = (list(b["ossos"]) + [0xFFFFFFFF] * 4)[:4]
+        ntri = ni - 2 * b["nfaixas"]  # +0xC: triângulos (índices − 2 por faixa)
+        nossos = sum(1 for x in o if x != 0xFFFFFFFF)  # +0x14: quantos ossos o bloco usa (até 4)
+        out += struct.pack("<13I", 0 if k == len(blocos) - 1 else prox, 0x0B, 2, ntri, nv, nossos, *o, 0xBC, vtx, fx)
+        out += b["brutos"]
+        out += struct.pack("<5I", 0, 0x10, b["nfaixas"], ni, ptr)
+        out += struct.pack(f"<{ni}H", *b["indices"])
+        out += b"\0" * (prox - fim if k < len(blocos) - 1 else 0)
+    return bytes(out)
+
+
+def ida_e_volta(caminho):
+    ossos, blocos, d = ler(caminho)
+    novo = gravar(d[:0xD4], d[0xD4:0xD4 + 0x4C * len(ossos)], blocos)
+    iguais = novo == d
+    if not iguais:
+        dif = next((i for i in range(min(len(novo), len(d))) if novo[i] != d[i]), min(len(novo), len(d)))
+        print(f"diferente: {len(novo)} contra {len(d)} bytes, primeiro byte diferente em {dif:#x}")
+    else:
+        print(f"idêntico ({len(d)} bytes, {len(ossos)} ossos, {len(blocos)} blocos)")
+    return iguais
+
+
 def autoteste():
     assert list(triangulos([0, 1, 2, 3])) == [(0, 1, 2), (2, 1, 3)]
     assert list(triangulos([0, 0, 1, 2])) == [(1, 0, 2)]
@@ -95,6 +134,8 @@ def autoteste():
 
 if __name__ == "__main__":
     assert autoteste()
+    if len(sys.argv) == 3 and sys.argv[1] == "--ida-e-volta":
+        sys.exit(0 if ida_e_volta(sys.argv[2]) else 1)
     if len(sys.argv) not in (3, 4):
         print(__doc__)
         sys.exit(2)
