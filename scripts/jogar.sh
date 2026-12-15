@@ -17,7 +17,7 @@
 #   PS2X_GPU_AUTO=0       não força a placa NVIDIA na janela
 #   PS2X_RUMBLE=0         sem vibração no controle
 #   PS2X_DEADZONE=25      zona morta do analógico em % (aumente se o personagem anda sozinho)
-#   PS2X_PAD_X=7 / PS2X_TECLA_X=88,32   botão do controle e teclas de cada botão do PS2 (o menu, aba Controles, grava isto;
+#   PS2X_PAD_X=7 / PS2X_TECLA_X=75,32   botão do controle e teclas de cada botão do PS2 (o menu, aba Controles, grava isto;
 #                                       jogador 2: PS2X_PAD2_* / PS2X_TECLA2_*; analógico: ANALOGICO_CIMA, _BAIXO, _ESQUERDA, _DIREITA)
 #   MKSM_DISP_J1=0 / MKSM_DISP_J2=0     dispositivo de cada jogador: 0 automático, 1 teclado, 2 controle 1, 3 controle 2
 #   PS2X_MOVIE_AUDIO=0    som dos filmes pelo caminho emulado (o padrão toca direto do .SFD)

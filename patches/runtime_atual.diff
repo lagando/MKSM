@@ -7118,7 +7118,7 @@ index 37b6a4d..6a6a46c 100644
  
      return 0;
 diff --git a/ps2xRuntime/src/lib/ps2_pad.cpp b/ps2xRuntime/src/lib/ps2_pad.cpp
-index 8590f14..855760e 100644
+index 8590f14..79be734 100644
 --- a/ps2xRuntime/src/lib/ps2_pad.cpp
 +++ b/ps2xRuntime/src/lib/ps2_pad.cpp
 @@ -1,6 +1,23 @@
@@ -7145,15 +7145,16 @@ index 8590f14..855760e 100644
  
  namespace
  {
-@@ -25,7 +42,118 @@ namespace
+@@ -25,7 +42,119 @@ namespace
      constexpr uint16_t PAD_L2 = 0x0100u;
  }
  
 -bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t size)
 +const PadBinding *padBindingDefaults(int player)
 +{
-+    // Keyboard: WASD walks (the left stick, as MKSM wants), the arrows are the D-pad (the map). Player 2 has its own keys
-+    // (IJKL and the numeric keypad), for two on one keyboard.
++    // Keyboard (pedido do usuário, 15/12): WASD walks (the left stick, as MKSM wants), the arrows are the D-pad (the map),
++    // J/K(or Space)/I/L = Square/X/Triangle/Circle, Q/E = L1/R1, Shifts = L2/R2. Player 2 has its own keys for two on one
++    // keyboard: stick on the numeric keypad (8 5 4 6), D-pad on Home/End/Delete/Page Down (inverted T), buttons N M H U Y O B P.
 +    static const PadBinding defaults[2][kPadBindingCount] = {
 +        {
 +            {PAD_UP, "Cima", "CIMA", GAMEPAD_BUTTON_LEFT_FACE_UP, KEY_UP, 0},
@@ -7164,10 +7165,10 @@ index 8590f14..855760e 100644
 +            {0, "Analógico: baixo", "ANALOGICO_BAIXO", 0, KEY_S, 0, 2},
 +            {0, "Analógico: esquerda", "ANALOGICO_ESQUERDA", 0, KEY_A, 0, 3},
 +            {0, "Analógico: direita", "ANALOGICO_DIREITA", 0, KEY_D, 0, 4},
-+            {PAD_CROSS, "X (cruz)", "X", GAMEPAD_BUTTON_RIGHT_FACE_DOWN, KEY_X, KEY_SPACE},
-+            {PAD_CIRCLE, "Círculo", "CIRCULO", GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, KEY_C, KEY_ESCAPE},
-+            {PAD_SQUARE, "Quadrado", "QUADRADO", GAMEPAD_BUTTON_RIGHT_FACE_LEFT, KEY_Z, KEY_KP_0},
-+            {PAD_TRIANGLE, "Triângulo", "TRIANGULO", GAMEPAD_BUTTON_RIGHT_FACE_UP, KEY_V, KEY_KP_1},
++            {PAD_CROSS, "X (cruz)", "X", GAMEPAD_BUTTON_RIGHT_FACE_DOWN, KEY_K, KEY_SPACE},
++            {PAD_CIRCLE, "Círculo", "CIRCULO", GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, KEY_L, KEY_ESCAPE},
++            {PAD_SQUARE, "Quadrado", "QUADRADO", GAMEPAD_BUTTON_RIGHT_FACE_LEFT, KEY_J, 0},
++            {PAD_TRIANGLE, "Triângulo", "TRIANGULO", GAMEPAD_BUTTON_RIGHT_FACE_UP, KEY_I, 0},
 +            {PAD_L1, "L1", "L1", GAMEPAD_BUTTON_LEFT_TRIGGER_1, KEY_Q, 0},
 +            {PAD_R1, "R1", "R1", GAMEPAD_BUTTON_RIGHT_TRIGGER_1, KEY_E, 0},
 +            {PAD_L2, "L2", "L2", GAMEPAD_BUTTON_LEFT_TRIGGER_2, KEY_LEFT_SHIFT, 0},
@@ -7178,14 +7179,14 @@ index 8590f14..855760e 100644
 +            {PAD_R3, "R3", "R3", GAMEPAD_BUTTON_RIGHT_THUMB, KEY_F3, 0},
 +        },
 +        {
-+            {PAD_UP, "Cima", "CIMA", GAMEPAD_BUTTON_LEFT_FACE_UP, KEY_KP_8, 0},
-+            {PAD_DOWN, "Baixo", "BAIXO", GAMEPAD_BUTTON_LEFT_FACE_DOWN, KEY_KP_5, 0},
-+            {PAD_LEFT, "Esquerda", "ESQUERDA", GAMEPAD_BUTTON_LEFT_FACE_LEFT, KEY_KP_4, 0},
-+            {PAD_RIGHT, "Direita", "DIREITA", GAMEPAD_BUTTON_LEFT_FACE_RIGHT, KEY_KP_6, 0},
-+            {0, "Analógico: cima", "ANALOGICO_CIMA", 0, KEY_I, 0, 1},
-+            {0, "Analógico: baixo", "ANALOGICO_BAIXO", 0, KEY_K, 0, 2},
-+            {0, "Analógico: esquerda", "ANALOGICO_ESQUERDA", 0, KEY_J, 0, 3},
-+            {0, "Analógico: direita", "ANALOGICO_DIREITA", 0, KEY_L, 0, 4},
++            {PAD_UP, "Cima", "CIMA", GAMEPAD_BUTTON_LEFT_FACE_UP, KEY_HOME, 0},
++            {PAD_DOWN, "Baixo", "BAIXO", GAMEPAD_BUTTON_LEFT_FACE_DOWN, KEY_END, 0},
++            {PAD_LEFT, "Esquerda", "ESQUERDA", GAMEPAD_BUTTON_LEFT_FACE_LEFT, KEY_DELETE, 0},
++            {PAD_RIGHT, "Direita", "DIREITA", GAMEPAD_BUTTON_LEFT_FACE_RIGHT, KEY_PAGE_DOWN, 0},
++            {0, "Analógico: cima", "ANALOGICO_CIMA", 0, KEY_KP_8, 0, 1},
++            {0, "Analógico: baixo", "ANALOGICO_BAIXO", 0, KEY_KP_5, 0, 2},
++            {0, "Analógico: esquerda", "ANALOGICO_ESQUERDA", 0, KEY_KP_4, 0, 3},
++            {0, "Analógico: direita", "ANALOGICO_DIREITA", 0, KEY_KP_6, 0, 4},
 +            {PAD_CROSS, "X (cruz)", "X", GAMEPAD_BUTTON_RIGHT_FACE_DOWN, KEY_N, 0},
 +            {PAD_CIRCLE, "Círculo", "CIRCULO", GAMEPAD_BUTTON_RIGHT_FACE_RIGHT, KEY_M, 0},
 +            {PAD_SQUARE, "Quadrado", "QUADRADO", GAMEPAD_BUTTON_RIGHT_FACE_LEFT, KEY_H, 0},
@@ -7265,7 +7266,7 @@ index 8590f14..855760e 100644
  {
      if (!data || size < 32)
          return false;
-@@ -37,88 +165,181 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
+@@ -37,88 +166,181 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
      data[3] = 0xFF;
      data[4] = data[5] = data[6] = data[7] = kPadStickCenter;
  
