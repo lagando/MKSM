@@ -23,6 +23,8 @@ import mathutils
 
 ALTURA = 1.80  # metros; ajustar à altura do corpo do Homem de Terno quando a K3 medir
 COM_ARMA = "--com-arma" in sys.argv
+TAMANHO_PUNHO = 0.28  # metros: punho de desenho, bem maior que um de verdade (~0,12), para o corpo de bala
+PUNHO = "--mao-aberta" not in sys.argv  # mãos fechadas em punho (pedido do usuário, 14/12); --mao-aberta usa as do modelo
 COTAS = {"tronco": 2600 if COM_ARMA else 3700, "pe_e": 300, "pe_d": 300, "mao_e": 350, "mao_d": 350, "arma": 1100 if COM_ARMA else 0}
 # cores provisórias (sem as texturas): RGB
 # metal mais escuro e gasto (pedido do usuário, 14/12: "mais escuro", "metal mais gasto", "contraste")
@@ -37,7 +39,7 @@ CONTRASTE = 1.35  # depois de assar (pedido do usuário: "contraste mais")
 
 
 def args():
-    a = [x for x in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if x != "--com-arma"]
+    a = [x for x in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) if x not in ("--com-arma", "--mao-aberta")]
     if len(a) < 2:
         sys.exit(__doc__)
     return a[0], a[1], a[2] if len(a) > 2 else None
@@ -224,6 +226,74 @@ def pintar(o, texturas):
     return img is not None
 
 
+def peca(tipo, centro, tamanho, arredondar=0.5, nivel=2):
+    """Bloco arredondado (cubo + subdivisão + puxado para esfera) ou esfera, já com as transformações aplicadas."""
+    if tipo == "esfera":
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=0.5, location=centro)
+    else:
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=centro)
+    o = bpy.context.active_object
+    o.scale = tamanho
+    if tipo != "esfera":
+        sub = o.modifiers.new("sub", "SUBSURF")
+        sub.levels = nivel
+        cast = o.modifiers.new("cast", "CAST")
+        cast.factor = arredondar
+        for m in list(o.modifiers):
+            bpy.ops.object.modifier_apply(modifier=m.name)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)  # a origem no 0, como as outras partes
+    return o
+
+
+# Esqueleto do Homem de Terno (PLANO_KLEBER.md K3, em unidades do jogo: Y negativo para cima, frente em −Z, 873 de
+# altura). No Blender: (x, y, z) = (x_jogo, z_jogo, −y_jogo) × ALTURA/873; a esquerda do personagem é +X e ele olha −Y.
+OSSOS_JOGO = {"l_hand": (314.0, -728.4, 7.1), "l_hand_end": (361.3, -726.9, 7.0),
+              "r_hand": (-314.2, -728.3, 6.9), "r_hand_end": (-361.6, -724.6, 8.2)}
+ALTURA_JOGO = 873.0
+
+
+def osso(nome):
+    x, y, z = OSSOS_JOGO[nome]
+    k = ALTURA / ALTURA_JOGO
+    return mathutils.Vector((x * k, z * k, -y * k))
+
+
+def punho(o, lado):
+    """Punho fechado no osso da mão do corpo do jogo (pedido do usuário, 14/12: "pra dar soco", "perfeitos pra usar os
+    golpes do Kung Lao"). Montado na direção do osso, como na pose em T do esqueleto: os nós dos dedos apontam para onde
+    o osso aponta (mão → ponta da mão, para fora), a palma para baixo e o polegar para a frente (−Y). Assim, quando o
+    golpe leva o braço para a frente, quem bate primeiro são os nós. lado = +1 na mão esquerda, −1 na direita."""
+    mat = o.data.materials[0] if o.data.materials else None
+    nome = o.name
+    bpy.data.objects.remove(o, do_unlink=True)
+    p = osso("l_hand" if lado > 0 else "r_hand")
+    fim = osso("l_hand_end" if lado > 0 else "r_hand_end")
+    d = (fim - p).normalized()  # para onde os nós apontam
+    t = TAMANHO_PUNHO  # metros
+    cima, frente = mathutils.Vector((0, 0, 1)), mathutils.Vector((0, -1, 0))
+
+    def em(a, f, c):  # ponto no sistema do punho: a ao longo do osso, f para a frente, c para cima
+        return p + d * (a * t) + frente * (f * t) + cima * (c * t)
+
+    def tam(a, f, c):  # tamanho nos eixos do mundo (o osso da pose em T fica em X)
+        return (a * t, f * t, c * t)
+
+    # estilo luva, sem dedos marcados (como as mãos do modelo; usuário, 14/12): um volume liso e um polegar suave
+    pecas = [peca("bloco", em(0.12, 0.0, 0.0), tam(0.95, 0.85, 0.75), 0.55, 3)]
+    pecas.append(peca("bloco", em(0.12, -0.36, -0.12), tam(0.5, 0.3, 0.3), 0.7, 2))  # polegar, na frente
+    bpy.ops.object.select_all(action="DESELECT")
+    for pc in pecas:
+        pc.select_set(True)
+    bpy.context.view_layer.objects.active = pecas[0]
+    bpy.ops.object.join()
+    novo = bpy.context.view_layer.objects.active
+    novo.name = novo.data.name = nome
+    novo.data.materials.clear()
+    if mat:
+        novo.data.materials.append(mat)
+    return novo
+
+
 def juntar(nome, objs):
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
@@ -359,12 +429,12 @@ def previa(saida):
     cena.render.engine = "BLENDER_WORKBENCH"
     cena.display.shading.color_type = "TEXTURE"
     cena.display.shading.light = "FLAT"  # o atlas já tem a luz assada
-    cena.render.resolution_x, cena.render.resolution_y = 480, 640
+    cena.render.resolution_x, cena.render.resolution_y = 720, 640  # largo: os punhos ficam a ~0,65 m de cada lado
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cena.collection.objects.link(cam)
     cena.camera = cam
     cam.data.type = "ORTHO"
-    cam.data.ortho_scale = ALTURA * 1.15
+    cam.data.ortho_scale = ALTURA * 1.6
     sol = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN"))
     cena.collection.objects.link(sol)
     imagens = []
@@ -388,11 +458,13 @@ def main():
     for nome, objs in grupos.items():
         if objs:
             partes.append(juntar(nome, objs))
+    s = escalar(partes)
+    if PUNHO:  # punhos no osso da mão, já na escala final
+        partes = [punho(o, 1 if o.name == "mao_e" else -1) if o.name in ("mao_e", "mao_d") else o for o in partes]
     for o in partes:
         antes = triangulos(o)
         depois = reduzir(o, COTAS[o.name])
         print(f"[kleber] {o.name}: {antes} -> {depois} triângulos")
-    s = escalar(partes)
     print(f"[kleber] escala x{s:.2f} para {ALTURA} m; total {sum(triangulos(o) for o in partes)} triângulos; "
           f"peças com textura: {com_textura} de {len(malhas)}{' (cores provisórias)' if not com_textura else ''}")
     iluminar()
