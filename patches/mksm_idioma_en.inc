@@ -37,6 +37,7 @@ Filtro de ampliação = Upscaling filter
 Bicúbico = Bicubic
 Mistura de campos = Field blending
 Sincronia vertical = Vertical sync
+Tela cheia = Fullscreen
 Efeitos de luz = Light effects
 Completos = Full
 Simples = Simple

@@ -79,7 +79,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Heavy cutscene moments (Raiden arriving) | 🟡 Drop to ~35 frames/s for a few seconds, with both renderers (EE/VU1 limit, N20) |
 | RPG mode (levels, passive tree and active skills) | 🟡 Implemented, Single Player and Ko-op, with the level and an XP bar on the HUD in the game's style (see [RPG mode](#rpg-mode-optional)); balance still being tested |
 | Fighters | ✅ All 8 unlocked in Versus, and Sub-Zero and Scorpion in the story character select (`MKSM_VERSUS_TODOS=0` restores the original unlocks); 73 fighters (Versus, bosses such as Shao Kahn, Goro and Shang Tsung, enemies and cut characters) can be picked for a new story or Ko-op game with **L2/R2** on the difficulty screen; all of them beat the story (see [Fighter testing](#fighter-testing), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
-| Fullscreen | ✅ F11 |
+| Fullscreen | ✅ F11, or "Fullscreen" in the R3 Graphics tab (remembered in `mksm.ini`) |
 | Window | ✅ Titled "Mortal Kombat Shaolin Monks RPG", with the dragon from the game's save icon |
 | Ko-op with two controllers | ✅ Each player remaps their own buttons (R3 on their own controller); held block on up on controller 2's D-pad |
 | Higher internal resolution | ✅ New batching renderer at 2x by default, as fast as the old one; `PS2X_GS_HW=0` goes back to the old one, `PS2X_SCALE=1..4` picks the scale |
@@ -260,7 +260,7 @@ Play:
 scripts/jogar.sh
 ```
 
-The window is titled "Mortal Kombat Shaolin Monks RPG" and uses the dragon from the game's save icon (`mc0/BASLUS-21087/game.icn`, created by the first save; without it, the default icon). It reads optional settings from `mksm.ini` in the project root (one `VARIABLE=value` per line; the list is at the top of [`scripts/jogar.sh`](scripts/jogar.sh)). Keys: **F11** fullscreen, **F10** screenshot (`capturas/`), **F9** records the current scene for bug reports (`gsrec/`, game data: don't share it publicly). **Graphics menu:** **R3** on the controller in menus, the Select pause and the map, or **F1** anytime (internal resolution, 16:9, FXAA, upscale filter, field blend, renderer; saved to `mksm.ini`). **F12** opens the debug panel.
+The window is titled "Mortal Kombat Shaolin Monks RPG" and uses the dragon from the game's save icon (`mc0/BASLUS-21087/game.icn`, created by the first save; without it, the default icon). It reads optional settings from `mksm.ini` in the project root (one `VARIABLE=value` per line; the list is at the top of [`scripts/jogar.sh`](scripts/jogar.sh)). Keys: **F11** fullscreen, **F10** screenshot (`capturas/`), **F9** records the current scene for bug reports (`gsrec/`, game data: don't share it publicly). **Graphics menu:** **R3** on the controller in menus, the Select pause and the map, or **F1** anytime (internal resolution, 16:9, fullscreen, FXAA, upscale filter, field blend, renderer; saved to `mksm.ini`). **F12** opens the debug panel.
 
 **Portable folders:** after building, `scripts/empacotar_linux.sh` makes `portatil/MKSM-linux` (runs on another Linux without installing anything) and `scripts/build_windows.sh` makes `portatil/MKSM-windows` (double-click `Jogar.bat`). They contain your game files: keep them for yourself.
 

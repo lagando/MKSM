@@ -124,6 +124,14 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 
 Só se o O2 falhar. É o caminho do plano de 04/12 (codificador de hardware via FFmpeg, som em Opus, controle do convidado na porta 2, a mesma rede do §4). Funciona sem determinismo e o convidado não precisa do jogo, mas o atraso do convidado fica no nível do Parsec (~45–75 ms); dá para ganhar alguns milissegundos (capturar direto da GPU antes da janela, mostrar sem vsync no convidado), não para ficar claramente mais rápido. Nesse caso a recomendação é continuar no Parsec e não gastar semanas aqui.
 
+## 7b. Enquanto o lockstep não existe (15/12)
+
+O usuário jogou em dois pelo Parsec com o Windows de host: funcionou, com umas travadinhas (no Windows as lutas ainda
+rodam ~20% atrás do Linux, `PLANO_WINDOWS.md`). O Parsec não hospeda no Linux (só Windows e Mac). Para hospedar no
+Linux, que roda melhor: **Sunshine** no PC do jogo e **Moonlight** no do amigo (baixa latência; o controle do amigo
+vira um controle virtual no host, que o jogo vê como mais um controle, então a escolha de dispositivo do menu R3
+pode precisar de ajuste: jogador 2 = controle 2). A medir: latência e quadros com o jogo em 60 e a transmissão juntos.
+
 ## 8. Decisões do usuário (11/12)
 
 1. **Os dois terem o jogo e a mesma versão:** aceito.

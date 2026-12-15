@@ -7511,7 +7511,7 @@ index 8590f14..855760e 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..6532639 100644
+index 45cb9d2..3bd313f 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7631,7 +7631,7 @@ index 45cb9d2..6532639 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +426,1527 @@ namespace
+@@ -373,10 +426,1535 @@ namespace
      }
  }
  
@@ -7732,6 +7732,7 @@ index 45cb9d2..6532639 100644
 +        bool effects = envOn("PS2X_EFFECTS", true);
 +        bool bloom = envOn("MKSM_BLOOM", false); // brilho do jogo; desligado por padrão (pesa na GTX 1050, ARQUITETURA §5)
 +        bool vsync = envOn("PS2X_VSYNC", false); // troca de imagem junto com o monitor (N22, A3)
++        bool fullscreen = envOn("MKSM_TELA_CHEIA", false); // tela cheia sem borda (como o F11), aplicada ao abrir
 +        uint32_t scale = std::getenv("PS2X_SCALE") ? static_cast<uint32_t>(std::clamp(std::atoi(std::getenv("PS2X_SCALE")), 1, 4)) : 1u;
 +        bool newRenderer = envOn("PS2X_GS_HW", false);
 +        bool thread = envOn("PS2X_GS_HW_THREAD", false);
@@ -7745,6 +7746,7 @@ index 45cb9d2..6532639 100644
 +
 +    // Rewrites the graphics keys in MKSM_INI (set by jogar.sh), keeping every other line.
 +    bool g_idiomaEscolhido = false; // o jogador trocou o idioma no menu: vai para o mksm.ini
++    std::atomic<bool> g_trocaTelaCheia{false}; // a linha "Tela cheia" do menu pediu: a thread da janela troca
 +
 +    bool saveGfx()
 +    {
@@ -7757,7 +7759,8 @@ index 45cb9d2..6532639 100644
 +            {"PS2X_UPSCALE", g.bicubic ? "1" : "0"},       {"PS2X_DEINTERLACE", g.blend ? "1" : "0"},
 +            {"PS2X_GS_HW", g.newRenderer ? "1" : "0"},     {"PS2X_GS_HW_THREAD", g.thread ? "1" : "0"},
 +            {"PS2X_WIDESCREEN", g.widescreen ? "1" : "0"}, {"PS2X_EFFECTS", g.effects ? "1" : "0"},
-+            {"PS2X_VSYNC", g.vsync ? "1" : "0"},         {"MKSM_BLOOM", g.bloom ? "1" : "0"}};
++            {"PS2X_VSYNC", g.vsync ? "1" : "0"},         {"MKSM_BLOOM", g.bloom ? "1" : "0"},
++            {"MKSM_TELA_CHEIA", g.fullscreen ? "1" : "0"}};
 +        std::vector<std::string> lines;
 +        {
 +            std::ifstream in(path);
@@ -7795,7 +7798,7 @@ index 45cb9d2..6532639 100644
 +        return static_cast<bool>(out);
 +    }
 +
-+    enum GfxRow { RowLang, RowPreset, RowScale, RowWide, RowFxaa, RowFilter, RowBlend, RowVsync, RowEffects, RowBloom, RowRenderer, RowThread, RowReset, RowClose, RowCount };
++    enum GfxRow { RowLang, RowPreset, RowScale, RowWide, RowFull, RowFxaa, RowFilter, RowBlend, RowVsync, RowEffects, RowBloom, RowRenderer, RowThread, RowReset, RowClose, RowCount };
 +    // "Controles" tab: which player is edited, that player's device, one row per binding, then these
 +    enum CtlRow { CtlPlayer, CtlDevice, CtlFirstBinding, CtlReset = CtlFirstBinding + kPadBindingCount, CtlClose, CtlRowCount };
 +    enum RpgRow { RpgSlotL3, RpgSlotR3, RpgRespec, RpgClose, RpgRowCount }; // "RPG" tab: nível, XP, resumo, atalhos das habilidades
@@ -8034,6 +8037,10 @@ index 45cb9d2..6532639 100644
 +            break;
 +        case RowScale: applyScale(((g.scale - 1u + (dir < 0 ? 3u : 1u)) % 4u) + 1u); break;
 +        case RowWide: g.widescreen = !g.widescreen; break;
++        case RowFull: // a janela muda na thread dela (junto do F11)
++            g.fullscreen = !g.fullscreen;
++            g_trocaTelaCheia.store(true, std::memory_order_relaxed);
++            break;
 +        case RowFxaa: g.fxaa = !g.fxaa; break;
 +        case RowFilter: g.bicubic = !g.bicubic; break;
 +        case RowBlend: g.blend = !g.blend; break;
@@ -8842,6 +8849,7 @@ index 45cb9d2..6532639 100644
 +                {"Predefinição", presetHigh(g) ? "Alto" : presetLow(g) ? "Leve" : presetMin(g) ? "Mínimo" : "Personalizado"},
 +                {"Resolução interna", scaleText},
 +                {"Tela", g.widescreen ? "16:9" : "4:3"},
++                {"Tela cheia", onOff(g.fullscreen)},
 +                {"Suavização (FXAA)", onOff(g.fxaa)},
 +                {"Filtro de ampliação", g.bicubic ? "Bicúbico" : "Bilinear"},
 +                {"Mistura de campos", onOff(g.blend)},
@@ -9161,7 +9169,7 @@ index 45cb9d2..6532639 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1957,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +1965,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -9186,7 +9194,7 @@ index 45cb9d2..6532639 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1973,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +1981,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -9214,7 +9222,7 @@ index 45cb9d2..6532639 100644
          return;
      }
  
-@@ -450,13 +2014,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +2022,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -9251,7 +9259,7 @@ index 45cb9d2..6532639 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +2052,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +2060,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -9287,7 +9295,7 @@ index 45cb9d2..6532639 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +2091,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +2099,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -9296,7 +9304,7 @@ index 45cb9d2..6532639 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +2113,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +2121,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -9307,7 +9315,7 @@ index 45cb9d2..6532639 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +2139,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +2147,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -9317,7 +9325,7 @@ index 45cb9d2..6532639 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +2279,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +2287,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -9413,7 +9421,7 @@ index 45cb9d2..6532639 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2364,76 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2372,76 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -9455,8 +9463,7 @@ index 45cb9d2..6532639 100644
 +                pgoWriteAll();
 +#else
 +                __gcov_dump();
- #endif
--        SetTargetFPS(60);
++#endif
 +                std::fprintf(stderr, "[pgo] perfil gravado aos %d s\n", at);
 +                std::_Exit(0);
 +            }).detach();
@@ -9487,12 +9494,13 @@ index 45cb9d2..6532639 100644
 +                }
 +            }).detach();
 +        }
-+#endif
+ #endif
+-        SetTargetFPS(60);
 +        SetTargetFPS(gfx().vsync ? 240 : 60); // com vsync quem segura o ritmo é a troca do buffer (applyVsync)
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2669,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2677,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -9503,7 +9511,7 @@ index 45cb9d2..6532639 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3911,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +3919,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -9515,7 +9523,7 @@ index 45cb9d2..6532639 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +4062,16 @@ void PS2Runtime::run()
+@@ -2360,13 +4070,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9532,7 +9540,7 @@ index 45cb9d2..6532639 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4093,63 @@ void PS2Runtime::run()
+@@ -2388,9 +4101,63 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -9597,7 +9605,7 @@ index 45cb9d2..6532639 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4160,257 @@ void PS2Runtime::run()
+@@ -2401,25 +4168,267 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9777,8 +9785,18 @@ index 45cb9d2..6532639 100644
 +                << std::endl);
              }
          });
-+        if (IsKeyPressed(KEY_F11)) // not Alt+Enter: Enter is Start on the keyboard
-+            ToggleBorderlessWindowed(); // fullscreen on the current monitor
++        // Tela cheia: F11 (not Alt+Enter: Enter is Start on the keyboard), a linha "Tela cheia" do menu R3 e, ao abrir,
++        // MKSM_TELA_CHEIA=1 do mksm.ini. Sem borda, no monitor atual.
++        {
++            static bool inicio = true;
++            GfxSettings &gt = gfx();
++            if (IsKeyPressed(KEY_F11))
++                gt.fullscreen = !IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);
++            const bool pedido = IsKeyPressed(KEY_F11) || g_trocaTelaCheia.exchange(false, std::memory_order_relaxed) || inicio;
++            inicio = false;
++            if (pedido && gt.fullscreen != IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE))
++                ToggleBorderlessWindowed();
++        }
 +        // F8/F9/F10 leave a mark on the steady clock that PS2X_PERF's lines also carry ("t="): a session
 +        // log then tells what the meter showed when the player saw a stutter.
 +        for (const int key : {KEY_F8, KEY_F9, KEY_F10})
@@ -9869,7 +9887,7 @@ index 45cb9d2..6532639 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4421,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4439,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -10078,7 +10096,7 @@ index 45cb9d2..6532639 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4639,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4657,6 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

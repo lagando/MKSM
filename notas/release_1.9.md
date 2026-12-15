@@ -14,6 +14,10 @@
 - **Both players in one tab:** the Controls tab edits the mapping of player 1 and player 2.
 - **Analog stick on keys:** player 1 has the left stick on WASD (the arrows stay on the D-pad); player 2 has their own keys (stick on IJKL, D-pad on the numpad).
 
+## Graphics menu
+
+- **Fullscreen in the R3 menu:** the Graphics tab (Select → R3, or F1) has a **Fullscreen** row to turn it on and off, like F11. The choice is saved in `mksm.ini` and the game opens that way next time.
+
 ## Fixes
 
 - **Fighter panel after Load Game:** the panel to pick a fighter on the difficulty screen showed up again after loading a save and going back to the title.

@@ -10,6 +10,7 @@
 #   PS2X_VIF_AHEAD=0      ordem antiga VIF/VU1 (chão quadriculado; só para comparar)
 #   PS2X_DEINTERLACE=1    mistura os campos (padrão: ligado no Windows, desligado no Linux)
 #   PS2X_VSYNC=1          sincronia vertical: a imagem troca junto com o monitor (contra engasgo)
+#   MKSM_TELA_CHEIA=1     abre em tela cheia sem borda (a linha "Tela cheia" do menu R3 e o F11 trocam; o menu grava)
 #   PS2X_EFFECTS=0        efeitos de luz simples: o brilho sem o desfoque (mais leve para placas de vídeo fracas)
 #   PS2X_FXAA=1           suavização de bordas na resolução do PS2 (padrão: ligada no Windows, desligada no Linux)
 #   PS2X_UPSCALE=0        amplia a imagem com filtro bilinear (o padrão é bicúbico, mais nítido)

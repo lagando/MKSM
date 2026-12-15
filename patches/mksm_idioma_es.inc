@@ -32,6 +32,7 @@ Filtro de ampliação = Filtro de escalado
 Bicúbico = Bicúbico
 Mistura de campos = Mezcla de campos
 Sincronia vertical = Sincronización vertical
+Tela cheia = Pantalla completa
 Efeitos de luz = Efectos de luz
 Completos = Completos
 Simples = Simples
