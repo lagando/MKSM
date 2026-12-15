@@ -111,7 +111,7 @@ namespace mksm_mods
                     if (k == "numero") r.info.numero = std::atoi(v.c_str());
                     else if (k == "vaga") r.info.vaga = std::atoi(v.c_str());
                     else if (k == "corpo") r.info.corpo = std::atoi(v.c_str());
-                    else if (k == "reserva") r.info.reserva = std::atoi(v.c_str());
+                    else if (k == "arquivos") r.info.arquivos = std::atoi(v.c_str());
                     else if (k == "nome") r.info.nome = v;
                     else if (k == "modelo") r.modelo = e.path().parent_path() / v;
                     else if (k == "texturas") r.texturas = e.path().parent_path() / v;
@@ -226,13 +226,22 @@ namespace mksm_mods
         return nullptr;
     }
 
+    bool idsDosArquivos(const uint8_t *rdram, int numero, uint32_t &modelo, uint32_t &texturas)
+    {
+        const Lutador *l = lutador(numero);
+        if (!l || l->arquivos < 0 || l->arquivos > 90 || l->arquivos == l->vaga)
+            return false;
+        const uint32_t linha = kTabPacote + static_cast<uint32_t>(l->arquivos) * kLinhaPacote;
+        std::memcpy(&modelo, rdram + linha + 0xCu, 4);
+        std::memcpy(&texturas, rdram + linha + 0x10u, 4);
+        return true;
+    }
+
     int lutadorNoIndice(int i) { return i >= 0 && i < static_cast<int>(g_lutadores.size()) ? g_lutadores[static_cast<size_t>(i)].info.numero : -1; }
 
     void aplica(uint8_t *rdram, const int numeros[2], int vagas[2])
     {
         std::lock_guard<std::mutex> trava(g_mutex);
-        // vaga de cada um; se os dois cairiam na mesma vaga (Kleber na vaga 0 e o Liu Kang no outro jogador), o lutador novo
-        // vai para a reserva (com o corpo dela), e o do jogo fica igual
         Lutador usados[2];
         for (int j = 0; j < 2; ++j)
         {
@@ -240,16 +249,6 @@ namespace mksm_mods
             if (l) usados[j] = *l;
             vagas[j] = l ? l->vaga : numeros[j];
         }
-        for (int j = 0; j < 2; ++j)
-            if (lutador(numeros[j]) && numeros[1 - j] >= 0 && vagas[1 - j] == vagas[j] && (j == 1 || !lutador(numeros[1 - j])))
-            {
-                if (usados[j].reserva < 0)
-                {
-                    std::fprintf(stderr, "[mods] %s: os dois jogadores na vaga %d, sem reserva= no registro\n", usados[j].nome.c_str(), vagas[j]);
-                    continue;
-                }
-                usados[j].vaga = vagas[j] = usados[j].reserva;
-            }
         if (!g_indice)
             return;
         auto escreve = [](uint32_t id, uint64_t valor) {
@@ -270,9 +269,10 @@ namespace mksm_mods
             // IDs de modelo (+0xC) e texturas (+0x10) da própria vaga: os arquivos do lutador novo vão sempre nas entradas
             // dela (nunca nas do corpo, que é um lutador do jogo e continua igual)
             const uint32_t linha = kTabPacote + static_cast<uint32_t>(l->vaga) * kLinhaPacote;
+            const uint32_t linhaArq = l->arquivos >= 0 && l->arquivos <= 90 ? kTabPacote + static_cast<uint32_t>(l->arquivos) * kLinhaPacote : linha;
             uint32_t ids[3] = {};
-            std::memcpy(&ids[1], rdram + linha + 0xCu, 4);
-            std::memcpy(&ids[2], rdram + linha + 0x10u, 4);
+            std::memcpy(&ids[1], rdram + linhaArq + 0xCu, 4);
+            std::memcpy(&ids[2], rdram + linhaArq + 0x10u, 4);
             // corpo de outro lutador: as duas linhas dele (arquivos do pacote) vão para a vaga, menos modelo e texturas
             // quando o lutador novo traz os dele
             if (l->corpo >= 0 && l->corpo <= 90 && l->corpo != l->vaga)

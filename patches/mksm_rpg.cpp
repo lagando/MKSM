@@ -689,7 +689,8 @@ namespace mksm_rpg
                             if (nomeTrocado[j] >= 0)
                                 mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(nomeTrocado[j]), nullptr), nomeTrocado[j] = -1;
                         for (int j = 0; j < 2; ++j)
-                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(escolhidos[j]); l && vagas[j] >= 0)
+                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(escolhidos[j]);
+                                l && vagas[j] >= 0 && !(vagas[1 - j] == vagas[j] && !mksm_mods::lutador(escolhidos[1 - j]) && escolhidos[1 - j] >= 0))
                                 mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(vagas[j]), l->nome.c_str()), nomeTrocado[j] = vagas[j];
                         for (int j = 0; j < 2; ++j)
                             if (vagas[j] >= 0)
@@ -1224,7 +1225,20 @@ namespace mksm_rpg
             static int32_t loaded[2] = {-1, -1};
             const int32_t player = static_cast<int32_t>(getRegU32(ctx, 4)), fighter = static_cast<int32_t>(getRegU32(ctx, 5));
             const R5900Context args = *ctx;
-            g_origLoadChar(rdram, ctx, runtime);
+            // lutador novo com arquivos noutra vaga (Kleber: vaga 0, arquivos na 6): só nesta carga a linha da vaga aponta
+            // para as entradas com os arquivos dele; o Liu Kang no outro jogador carrega os dele (PLANO_LUTADORES_NOVOS.md L4)
+            uint32_t idModelo = 0, idTexturas = 0;
+            const int novo = player == 1 || player == 2 ? g_logico[player - 1] : -1;
+            if (novo >= 0 && fighter >= 0 && fighter <= 90 && mksm_mods::lutador(novo) && mksm_mods::lutador(novo)->vaga == fighter &&
+                mksm_mods::idsDosArquivos(rdram, novo, idModelo, idTexturas))
+            {
+                const uint32_t linha = 0x4D6988u + static_cast<uint32_t>(fighter) * 0x30u, m0 = rd32(rdram, linha + 0xCu), t0 = rd32(rdram, linha + 0x10u);
+                wr32(rdram, linha + 0xCu, idModelo), wr32(rdram, linha + 0x10u, idTexturas);
+                g_origLoadChar(rdram, ctx, runtime);
+                wr32(rdram, linha + 0xCu, m0), wr32(rdram, linha + 0x10u, t0);
+            }
+            else
+                g_origLoadChar(rdram, ctx, runtime);
             if (player == 1 || player == 2) loaded[player - 1] = fighter;
             if (player != 2) return; // depois da carga do jogador 2 (o jogo carrega um até no single)
             const R5900Context after = *ctx;

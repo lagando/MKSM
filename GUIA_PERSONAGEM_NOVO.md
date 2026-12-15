@@ -135,7 +135,7 @@ python3 scripts/wad.py mod extraido_full /tmp/x 5916 kleber_liu_es.wad
 
 - **Modelo:** o conversor reconhece o modelo de vários objetos, abaixa os braços em todas as cópias do esqueleto (dedos juntos), some com as tiras de pano e grava os blocos no lugar dos do corpo. `--manter=dragon` deixa o dragão da fatality do Liu Kang (com o número 0 o jogo só o mostra na hora). Se avisar "não cabe", refaça no Blender com menos triângulos (`--triangulos=2800` no Liu Kang).
 - **Texturas:** o campo 6 do vértice é o **material** (registros no começo do modelo: `+0xC` número, `+0x10` textura; no Liu Kang o material 1, "pants", usa a textura 0). O conversor usa o material 1 (`--textura=` muda). `--encolher-outras` deixa as outras texturas em 8×8: **a vaga do Liu Kang tem um teto de texturas** (o pacote de 265 KB travava a carga; 144 KB contra os 150 KB do original carrega).
-- **Registro** (passo 10): `vaga=0`, e `reserva=6` com `corpo=0` para quando o outro jogador também é o Liu Kang (co-op): aí o Kleber vai para a vaga 6 com o pacote do Liu Kang copiado, e os golpes dele lá são os que o runtime empresta (os do Kung Lao).
+- **Registro** (passo 10): `vaga=0` e `arquivos=6`: os arquivos dele ficam nas entradas da vaga 6 (as do Liu Kang nunca mudam), e só na carga do jogador dele a linha da vaga 0 aponta para elas. Assim o **Liu Kang e o Kleber jogam juntos** no co-op (o Liu Kang como jogador 2 vem com a roupa alternativa, como sempre que o mesmo lutador aparece duas vezes). Com os dois juntos, o HUD mostra o nome do Liu Kang nos dois (o texto é um por número). Os arquivos são embrulhados com os IDs do corpo (`wad.py mod … 5917`/`5916`); a entrada onde são servidos não importa.
 
 **Armadilhas do modelo de vários objetos (15/12):**
 - o jogo acha o 1º bloco de cada objeto logo depois da cópia do esqueleto (o `+0x14` do descritor não vale);
@@ -161,8 +161,7 @@ cat > mods/lutadores/kleber.txt <<'EOF'
 numero=92
 nome=KLEBER
 vaga=0                  # número do lutador do jogo que ele usa por dentro (passo 8: o corpo e os golpes vêm dele)
-reserva=6               # opcional: vaga quando o outro jogador já usa a vaga 0 (co-op com o Liu Kang)
-corpo=0                 # opcional: na reserva, copia o pacote do lutador 0 (aparência e animações; golpes não)
+arquivos=6              # entradas onde os arquivos dele ficam (outra vaga, para jogar junto com o Liu Kang)
 modelo=kleber/modelo.bin
 texturas=kleber/texturas.bin
 EOF

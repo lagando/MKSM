@@ -27,7 +27,9 @@ namespace mksm_mods
     {
         int numero = -1, vaga = -1;
         int corpo = -1;   // pacote (esqueleto, animações, efeitos) de outro lutador do jogo, copiado para a vaga; -1 = o da vaga
-        int reserva = -1; // vaga usada quando o outro jogador já está na vaga principal (ex.: Kleber na vaga 0, Liu Kang no co-op)
+        int arquivos = -1; // vaga cujas entradas de modelo e texturas servem os arquivos dele (-1 = a própria vaga). Com a vaga de
+                           // um lutador do jogo (Kleber na 0), use outra (a 6): as entradas do Liu Kang não mudam, e o Liu
+                           // Kang e o Kleber jogam juntos (o hookLoadChar troca os IDs só na carga do jogador dele)
         std::string nome;
     };
     const Lutador *lutador(int numero);           // nullptr se não for um lutador registrado
@@ -36,5 +38,8 @@ namespace mksm_mods
     // RAM (modelo e texturas, IDs lidos da tabela de pacotes 0x4D6988); as vagas não usadas voltam às entradas originais.
     // Devolve a vaga física de cada um (ou o próprio número, se não for lutador novo).
     void aplica(uint8_t *rdram, const int numeros[2], int vagas[2]);
+    // IDs de modelo e texturas onde estão os arquivos do lutador novo (linha da vaga "arquivos=" na tabela 0x4D6988), para a
+    // carga do jogador dele; false se ele usa as entradas da própria vaga.
+    bool idsDosArquivos(const uint8_t *rdram, int numero, uint32_t &modelo, uint32_t &texturas);
 
 }
