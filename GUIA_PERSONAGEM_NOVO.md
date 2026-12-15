@@ -164,7 +164,7 @@ corpo=0                 # opcional: pacote (esqueleto, animações, golpes) do L
 modelo=kleber/modelo.bin
 texturas=kleber/texturas.bin
 EOF
-MKSM_MODS=$PWD/mods MKSM_LUTADOR=92 ...      # ou L2/R2 na tela de dificuldade: aparece depois dos lutadores do jogo
+scripts/jogar.sh                             # usa mods/ na raiz do projeto (MKSM_MODS muda); na tela de dificuldade, L2/R2 escolhe o lutador (os novos vêm depois dos do jogo)
 ```
 
 Os IDs da vaga estão na tabela de pacotes (`0x4D6988 + vaga × 0x30`: `+0xC` modelo, `+0x10` texturas; vaga 6 = 5981 e 5980). O nome aparece no HUD (o texto da vaga é trocado só enquanto ela está emprestada). Provado com o Kleber: 92 mostra o Kleber, 6 continua o Homem de Terno.

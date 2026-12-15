@@ -60,6 +60,7 @@ if [[ -f "$raiz/mksm.ini" ]]; then
 fi
 export PS2X_GS_RECORD_DIR="${PS2X_GS_RECORD_DIR:-$raiz/gsrec}" PS2X_CAPTURE_DIR="${PS2X_CAPTURE_DIR:-$raiz/capturas}"
 export MKSM_INI="$raiz/mksm.ini" # o menu Gráfico grava aqui
+: "${MKSM_MODS:=$raiz/mods}"; export MKSM_MODS # pasta de mod: mods/wad/<ID>.bin e mods/lutadores/<nome>.txt (GUIA_PERSONAGEM_NOVO.md)
 mkdir -p "$PS2X_GS_RECORD_DIR" "$PS2X_CAPTURE_DIR"
 cd "$raiz/PS2Recomp"
 exec ./out/build/ps2xRuntime/ps2EntryRunner ../extraido_full/SLUS_210.87 "$@"
