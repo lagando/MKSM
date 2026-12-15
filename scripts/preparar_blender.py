@@ -15,6 +15,9 @@ Configuração (ex.: scripts/personagens/seu_siriguejo.json):
   "pupila": {"materiais": ["09"], "cor": [0, 0, 0], "limite": 0.8}
                                   opcional: pinta a parte desses materiais virada para a frente (olho sem a textura da pupila)
   "triangulos": 2800              total depois de reduzir (o que cabe no corpo: ~2.900 no Liu Kang)
+  "pele": true                    opcional: o modelo inteiro numa malha "pele", com pesos automáticos no conversor (modelo
+                                  em pose T, braços abertos; Po, Caranguejo, Formiga). Sem "partes".
+  Material com a textura que veio fica com ela; os outros, a cor de "cores" ou a que o material já tem.
 """
 import json
 import math
@@ -40,6 +43,9 @@ def importar(caminho):
     # glTF a avaliava de novo por cima das transformações aplicadas (as peças saíam em lugares absurdos)
     for o in bpy.data.objects:
         o.animation_data_clear()
+        # shape keys (expressões da Formiga) impedem aplicar modificadores; o jogo não usa: fica a forma básica
+        if o.type == "MESH" and o.data.shape_keys:
+            o.shape_key_clear()
     # sem hierarquia: no FBX há peças filhas de outras peças (e de vazios/esqueleto); cada uma fica com a posição do mundo
     for o in list(bpy.data.objects):
         mw = o.matrix_world.copy()
@@ -60,8 +66,30 @@ def importar(caminho):
 
 def pintar(malhas, cores, pupila):
     """Cada material com a cor da configuração (o modelo pode pedir texturas que não vieram)."""
+    # malha sem material (cílios da Formiga) ou espaço vazio: material "sem_material" (cor em "cores", ou cinza escuro)
+    vazio = None
+    for o in malhas:
+        if not o.data.materials or any(m is None for m in o.data.materials):
+            if vazio is None:
+                vazio = bpy.data.materials.new("sem_material")
+                vazio.use_nodes = True
+                b = next(n for n in vazio.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+                b.inputs["Base Color"].default_value = (0.05, 0.05, 0.05, 1)
+            if not o.data.materials:
+                o.data.materials.append(vazio)
+            for k, m in enumerate(o.data.materials):
+                if m is None:
+                    o.data.materials[k] = vazio
     for m in {m for o in malhas for m in o.data.materials if m}:
         cor = next((c for k, c in cores.items() if m.name.startswith(k)), None)
+        # material com textura que veio (embutida no GLB/FBX ou ao lado do arquivo): fica como está, o atlas assa a textura
+        if cor is None and m.use_nodes and any(n.type == "TEX_IMAGE" and n.image and (n.image.packed_file or n.image.has_data or
+                                                os.path.exists(bpy.path.abspath(n.image.filepath))) for n in m.node_tree.nodes):
+            continue
+        if cor is None and m.use_nodes:  # sem textura e sem cor na configuração: a cor que o material já tem
+            b = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if b:
+                cor = list(b.inputs["Base Color"].default_value[:3])
         if cor is None:
             print(f"[preparar] material {m.name} sem cor na configuração: fica cinza")
             cor = [0.6, 0.6, 0.6]
@@ -217,7 +245,8 @@ def main():
     pintar(malhas, cfg.get("cores", {}), cfg.get("pupila"))
     grupos = {}
     for o in malhas:
-        osso = cfg.get("partes", {}).get(o.name, "pelvis")
+        # "pele": true -> tudo numa malha só, que o conversor amarra a vários ossos pela distância (pesos automáticos)
+        osso = "pele" if cfg.get("pele") else cfg.get("partes", {}).get(o.name, "pelvis")
         if osso == "-":
             bpy.data.objects.remove(o, do_unlink=True)
             continue

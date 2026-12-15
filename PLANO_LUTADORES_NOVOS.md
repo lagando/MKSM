@@ -69,10 +69,10 @@ O jogo carrega poucos lutadores por sala (jogadores, escondidos e inimigos: meno
 | Ordem | Arquivo | Personagem | Situação |
 |---|---|---|---|
 | 1 | `Mr_Krabs.fbx` | Seu Siriguejo (93) | no jogo (15/12); sem as texturas PNG (cores por material) |
-| 2 | `kung-_fu_panda_-_po.glb` | Po | na fila |
-| 3 | `Crab.glb` | Caranguejo | na fila |
-| 4 | `Ant_free_2_.fbx` | Formiga | na fila |
-| 5 | `Sonic.max` | Sonic | na fila; `.max` é projeto do 3ds Max (o Blender não abre): pedir exportado em FBX/OBJ |
+| 2 | `kung-_fu_panda_-_po.glb` | Po (94) | no jogo (15/12); pele com pesos automáticos, texturas do arquivo, 2.200 triângulos |
+| 3 | `Crab.glb` | Caranguejo (95) | no jogo (15/12); pele, textura do arquivo, altura 1,30 (é largo) |
+| 4 | `Ant_free_2_.fbx` | Formiga (96) | no jogo (15/12); pele; a textura do corpo não veio (pintado de vermelho), o resto com as cores do arquivo |
+| 5 | `Sonic.max` | Sonic | esperando: `.max` é projeto do 3ds Max e o Blender 5.3 não abre; precisa do modelo em FBX/OBJ/GLB |
 
 ## 4. Riscos
 

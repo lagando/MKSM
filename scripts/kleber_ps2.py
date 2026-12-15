@@ -30,6 +30,8 @@ BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end"
 # objetos do modelo de base que ficam (pelo nome dos ossos; ex.: --manter=dragon, o dragão da fatality do Liu Kang, que o
 # jogo só mostra na hora com o lutador no número do Liu Kang); os outros que não são o corpo somem
 MANTER = [x for a in sys.argv if a.startswith("--manter=") for x in a.split("=", 1)[1].split(",") if x]
+MAX_VERTICES_2 = 120
+MAX_OSSOS_BLOCO = 2  # pele: ossos por bloco (o formato de vértice conhecido tem 2 pesos; com 3–4 o jogo travou na carga)
 COLAR = "--sem-colar" not in sys.argv  # emendas com o osso vizinho (ver converter)
 TEXTURA = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--textura=")), 1))  # campo 6 nos modelos de vários objetos
 MAX_VERTICES = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--max-vertices=")), 400))  # por bloco (o maior do Homem de Terno tem 627)
@@ -113,6 +115,48 @@ def ajuste_dos_bracos(partes, pos):
     return float(np.mean(ys)), float(np.mean(ks))
 
 
+# Pele (malha "pele" do preparar_blender.py, modelo em pose T): cada vértice segue os 2 ossos mais perto, pela distância
+# ao segmento de cada osso (do osso até o filho). Ossos do Liu Kang; os de um lado só pegam vértices desse lado.
+SEGMENTOS = [("pelvis", "abdomen"), ("abdomen", "chest"), ("chest", "neck"), ("neck", "head"), ("head", "head_end"),
+             ("l_bicep", "l_forearm"), ("l_forearm", "l_hand"), ("l_hand", "l_finger00"),
+             ("r_bicep", "r_forearm"), ("r_forearm", "r_hand"), ("r_hand", "r_finger00"),
+             ("l_thigh", "l_calf"), ("l_calf", "l_foot"), ("l_foot", "l_toe"),
+             ("r_thigh", "r_calf"), ("r_calf", "r_foot"), ("r_foot", "r_toe")]
+
+
+def pesos_pele(g, pos, nomes):
+    """Para cada vértice (coordenadas do jogo): (osso 0, osso 1, peso 1 de 0 a 1), osso 1 = -1 se um só."""
+    segs = [(nomes.index(a), np.array(pos[a]), np.array(pos[b])) for a, b in SEGMENTOS if a in pos and b in pos]
+    dist = np.empty((len(g), len(segs)))
+    for k, (_, a, b) in enumerate(segs):
+        ab = b - a
+        t = np.clip(((g - a) @ ab) / max(float(ab @ ab), 1e-9), 0.0, 1.0)
+        dist[:, k] = np.linalg.norm(g - (a + t[:, None] * ab), axis=1)
+        lado = nomes[segs[k][0]][:2]
+        if lado == "l_":
+            dist[g[:, 0] < -20.0, k] = np.inf  # osso esquerdo (x > 0 no jogo) não pega o lado direito
+        elif lado == "r_":
+            dist[g[:, 0] > 20.0, k] = np.inf
+    ordem = np.argsort(dist, axis=1)
+    out = []
+    for i in range(len(g)):
+        k0, k1 = ordem[i, 0], ordem[i, 1]
+        d0, d1 = dist[i, k0], dist[i, k1]
+        w1 = 0.0
+        if np.isfinite(d1) and d1 < 2.0 * d0 + 25.0:  # perto de uma junta: divide com o 2º
+            a0, a1 = 1.0 / max(d0, 1.0) ** 4, 1.0 / max(d1, 1.0) ** 4
+            w1 = a1 / (a0 + a1)
+        b0, b1 = segs[k0][0], segs[k1][0]
+        out.append((b0, b1 if w1 > 0.02 else -1, w1 if w1 > 0.02 else 0.0))
+    return out
+
+
+def maos_da_pele(p):
+    """Pontas da pose T (|x| maior) como as mãos, para o --ajustar-bracos."""
+    xmax = np.abs(p[:, 0]).max()
+    return {"mao_e": [(p[p[:, 0] > 0.88 * xmax], None, None, None)], "mao_d": [(p[p[:, 0] < -0.88 * xmax], None, None, None)]}
+
+
 def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     ossos, blocos_base, d = modelo_ps2.ler(base)
     objs = modelo_ps2.objetos(d)
@@ -126,7 +170,10 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     abaixa = braco(ossos)
     partes = partes_do_glb(entrada)
     if ajustar:
-        desce, estica = ajuste_dos_bracos(partes, pos)
+        medir = partes
+        if "pele" in partes:
+            medir = maos_da_pele(np.concatenate([p for p, _, _, _ in partes["pele"]]))
+        desce, estica = ajuste_dos_bracos(medir, pos)
         print(f"braços: descem {desce:.0f} unidades e esticam x{estica:.2f}")
     clav = {i: clavicula(ossos, i) for i in abaixa}
     xclav = {i: pos[nomes[c]][0] for i, c in clav.items()}
@@ -155,6 +202,10 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
             k = ossos[k]["pai"]
         return k
     for nome, prims in partes.items():
+        if nome == "pele":
+            for p, nrm, uv, tri in prims:
+                total_tri += pele_em_blocos(p, nrm, uv, tri, pos, nomes, ossos, cen, resto, bool(objs), blocos)
+            continue
         # nome da parte (tronco, mao_e...) ou o nome de um osso do corpo (l_forearm, head...): a malha vai inteira nele
         osso = PARTES.get(nome, nome)
         if osso not in nomes:
@@ -228,6 +279,100 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     return arquivo
 
 
+def pele_em_blocos(p, nrm, uv, tri, pos, nomes, ossos, cen, resto, varios, blocos):
+    """Malha com pesos automáticos em blocos de até 4 ossos e MAX_VERTICES vértices (vértices de 2 ossos, formato no
+    converter). Devolve os triângulos gravados."""
+    g = para_jogo(p)
+    n = para_jogo(nrm)
+    n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]
+    pv = pesos_pele(g, pos, nomes)
+    # cantos de cada triângulo: (vértice, osso 0, osso 1, peso 1). Se o triângulo passa de MAX_OSSOS_BLOCO ossos, perde os
+    # 2ºs ossos; se ainda passa (3 cantos em 3 ossos), vai inteiro no osso do 1º canto. A chave inclui os ossos, então um
+    # vértice dividido entre triângulos diferentes vira cópias (cada bloco tem os vértices dele de qualquer jeito).
+    # Os ossos de um bloco têm de ser uma corrente (cada um ancestral do anterior), como no Liu Kang e no Siriguejo:
+    # irmãos no mesmo bloco (pescoço + bíceps) travaram a carga (15/12).
+    def ancestrais(b):
+        r = []
+        while b >= 0:
+            r.append(b)
+            b = ossos[b]["pai"]
+        return r
+    def corrente(conj):
+        if len(conj) > MAX_OSSOS_BLOCO:
+            return False
+        fundo = max(conj, key=lambda b: len(ancestrais(b)))
+        return set(conj) <= set(ancestrais(fundo))
+    cantos = []
+    for t in tri:
+        c = [(vi,) + tuple(pv[vi]) for vi in t]
+        if not corrente({b for x in c for b in x[1:3] if b >= 0}):
+            c = [(x[0], x[1], -1, 0.0) for x in c]
+        if not corrente({x[1] for x in c}):
+            c = [(x[0], c[0][1], -1, 0.0) for x in c]
+        cantos.append(c)
+    def ossos_tri(c):
+        return frozenset(b for x in c for b in x[1:3] if b >= 0)
+    ordem = sorted(range(len(tri)), key=lambda k: sorted(ossos_tri(cantos[k])))
+    k, total = 0, 0
+    while k < len(ordem):
+        usados, mapa, tris, conj = [], {}, [], set()
+        while k < len(ordem):
+            c = cantos[ordem[k]]
+            novo = conj | ossos_tri(c)
+            novos_v = sum(1 for x in c if x not in mapa)
+            limite = MAX_VERTICES if len(novo) < 2 else MAX_VERTICES_2  # bloco de 2 ossos: o Liu Kang não passa de 121
+            if not corrente(novo) or len(usados) + novos_v > limite:
+                assert tris, "triângulo que não cabe sozinho num bloco"
+                break
+            conj = novo
+            tt = []
+            for x in c:
+                if x not in mapa:
+                    mapa[x] = len(usados)
+                    usados.append(x)
+                tt.append(mapa[x])
+            tris.append(tt)
+            k += 1
+        # o peso k é do osso k da lista do bloco (filho antes do pai, como no Liu Kang), não do 1º osso do vértice
+        def fundo(b):
+            d = 0
+            while ossos[b]["pai"] >= 0:
+                b, d = ossos[b]["pai"], d + 1
+            return d
+        lista_b = sorted(conj, key=fundo, reverse=True)
+        brutos = bytearray()
+        for nvi, (vi, b0, b1, w) in enumerate(usados):
+            x, y, z = g[vi]
+            w1 = int(round(w * 4096)) if b1 >= 0 else 0
+            peso = {b0: 4096 - w1}
+            if w1:
+                peso[b1] = w1
+            pesos = [peso.get(b, 0) for b in lista_b] + [0] * (2 - len(lista_b))
+            bytes_v = [(b if peso.get(b, 0) else 0xFF) for b in lista_b] + [0xFF] * (2 - len(lista_b))
+            ossos_v = bytes_v[0] | (bytes_v[1] << 8)
+            rel = [pos[nomes[b]] for b in lista_b]
+            p0 = rel[0]
+            h = [round(x + cen[0]), round(y + cen[1]), round(z + cen[2]),
+                 round(n[vi][0] * 4096), round(n[vi][1] * 4096), round(n[vi][2] * 4096), TEXTURA if varios else 0,
+                 round(uv[vi][0] * 4096), round(uv[vi][1] * 4096), pesos[0], pesos[1], 0, 0, ossos_v - 65536 if ossos_v >= 32768 else ossos_v, -1,
+                 round(x - p0[0]), round(y - p0[1]), round(z - p0[2])]
+            r = bytearray(resto)
+            if len(rel) > 1:
+                p1 = rel[1]
+                struct.pack_into("<3h", r, 0, *[max(-32768, min(32767, round(c))) for c in (x - p1[0], y - p1[1], z - p1[2])])
+            if varios:
+                struct.pack_into("<h", r, (29 - 18) * 2, 0)
+                struct.pack_into("<h", r, (30 - 18) * 2, 3 * len(tris) if nvi == 0 else 0)
+            brutos += struct.pack("<18h", *[max(-32768, min(32767, int(v))) for v in h]) + r
+        indices = []
+        for t in tris:
+            indices += [t[0] | 0x8000, t[2], t[1]]
+        lista = lista_b + [0xFFFFFFFF] * (4 - len(lista_b))
+        blocos.append({"ossos": lista, "brutos": bytes(brutos), "indices": indices, "nfaixas": len(tris)})
+        total += len(tris)
+    return total
+
+
 def anexar(d, objs, ossos, abaixa, pos, blocos):
     """Modelo de vários objetos (Liu Kang): nada muda de lugar (há ponteiros absolutos no arquivo). Os braços descem em
     todas as cópias do esqueleto; os outros objetos (tiras de pano, o dragão) ficam com os vértices no osso (somem); os
@@ -266,11 +411,14 @@ def anexar(d, objs, ossos, abaixa, pos, blocos):
     # do corpo original, ou o personagem precisa de menos triângulos (--triangulos no kleber_blender.py)
     novo = bytearray(out[:prim])
     modelo_ps2.anexa_blocos(novo, blocos, corpo[0], final)
-    espaco = final - prim
+    # shortcut: limite medido, não entendido: no Liu Kang 309 KB de blocos carregam e 319 KB (do espaço de 323 KB)
+    # travaram a carga (15/12, Po); 95% do espaço. Descobrir o que mais ocupa o fim do corpo se precisar do resto.
+    espaco = int((final - prim) * 0.95)
     if len(novo) - prim > espaco:
         raise SystemExit(f"não cabe: {len(novo) - prim} bytes de blocos, o espaço do corpo é {espaco} "
                          f"(~{int(len(blocos) and sum(b['nfaixas'] for b in blocos) * espaco / (len(novo) - prim))} triângulos)")
     out[prim:prim + len(novo) - prim] = novo[prim:]
+    print(f"blocos: {len(novo) - prim} de {espaco} bytes do corpo")
     # o resto do espaço antigo fica como estava (não é lido: a corrente pula para a cauda)
     struct.pack_into("<I", out, corpo[0] + 0xC, len(blocos))
     return bytes(out)

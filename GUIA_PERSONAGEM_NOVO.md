@@ -26,7 +26,12 @@ python3 scripts/lutador_novo.py --nome NOME --numero 93 --corpo 0 --glb <pasta>/
 
 **Emendas (15/12):** cada peça segue um osso inteiro, e na animação as peças se afastavam nas juntas (o Seu Siriguejo "soltando"). O conversor dá a cada peça um 2º osso, o da peça vizinha mais perto da raiz no esqueleto (antebraço → bíceps → corpo, olhos → corpo, pés → corpo): o que encosta na vizinha segue o osso dela e o peso cai com a distância, então as pontas ficam coladas e a peça estica. Ligado de fábrica; `--sem-colar` desliga.
 
+**Pele com pesos automáticos (15/12, Po, Caranguejo, Formiga):** para modelo de uma peça só em pose T (braços abertos), `"pele": true` na configuração do `preparar_blender.py` junta tudo numa malha "pele", e o conversor dá a cada vértice os 2 ossos do Liu mais perto (distância ao segmento de cada osso até o filho; um osso do lado esquerdo não pega o lado direito) com o peso pela distância. Não precisa de esqueleto nem de pesos no arquivo. Regras que o jogo cobra (cada uma travou a carga): até 2 ossos por bloco, os do bloco em corrente (filho e ancestral), o peso k do osso k da lista, até ~120 vértices por bloco de 2 ossos e até 95% do espaço do corpo (por isso ~2.200 triângulos na pele, contra 2.800 em peças rígidas). Exemplos: `scripts/personagens/po.json`, `caranguejo.json`, `formiga.json`.
+
 **Armadilhas da preparação (15/12, Seu Siriguejo):** o FBX trazia uma animação ("Take 001") que o exportador do glTF reaplicava por cima das transformações (as peças saíam em lugares absurdos; agora a preparação apaga as animações); peças filhas de outras peças (a preparação tira a hierarquia guardando a posição); texturas que o modelo pede e não vieram (a preparação pinta pela cor da configuração). Arquivos do personagem (FBX, GLB, atlas) ficam em `modelos/` na raiz, fora do git.
+- Shape keys (expressões, na Formiga) impedem aplicar modificadores: o preparo as apaga (fica a forma básica).
+- Malha sem material (cílios da Formiga): ganha um material cinza escuro; material sem textura e sem cor na configuração fica com a cor que já tem; material cuja textura veio (embutida no GLB) é assado com ela.
+- Arquivo `.max` (3ds Max) o Blender não abre: pedir o modelo em FBX, OBJ ou GLB.
 
 ## 1. Receber e avaliar o modelo
 
