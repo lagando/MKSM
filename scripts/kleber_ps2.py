@@ -30,6 +30,7 @@ BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end"
 # objetos do modelo de base que ficam (pelo nome dos ossos; ex.: --manter=dragon, o dragão da fatality do Liu Kang, que o
 # jogo só mostra na hora com o lutador no número do Liu Kang); os outros que não são o corpo somem
 MANTER = [x for a in sys.argv if a.startswith("--manter=") for x in a.split("=", 1)[1].split(",") if x]
+SEM_BRACOS = False  # pele sem braços (asas coladas no corpo, Galinha): os ossos do braço não pegam vértice nenhum
 MAX_VERTICES_2 = 120
 MAX_OSSOS_BLOCO = 2  # pele: ossos por bloco (o formato de vértice conhecido tem 2 pesos; com 3–4 o jogo travou na carga)
 COLAR = "--sem-colar" not in sys.argv  # emendas com o osso vizinho (ver converter)
@@ -175,6 +176,8 @@ def pesos_pele(g, pos, nomes):
             dist[g[:, 1] > pos[lado_k + "thigh"][1], k] = np.inf
             # nem o que está para fora do corpo (patinhas do lado do casco do Caranguejo ficam no tronco, 15/12)
             dist[np.abs(g[:, 0]) > 0.85 * ombro, k] = np.inf
+        if any(x in nome_k for x in ("bicep", "forearm", "hand")) and SEM_BRACOS:
+            dist[:, k] = np.inf
         if any(x in nome_k for x in ("bicep", "forearm", "hand")):
             dist[np.abs(g[:, 0]) < ombro - RAMPA, k] = np.inf
             # perto do corpo, o braço só pega a altura do braço: a lateral da barriga embaixo dele fica no tronco (no Po o
@@ -200,7 +203,7 @@ def pesos_pele(g, pos, nomes):
             w1 = 0.5 * (1.0 - (d1 - d0) / FAIXA)
         b0, b1 = segs[k0][0], segs[k1][0]
         x, y = abs(g[i, 0]), g[i, 1]
-        if abs(x - ombro) < RAMPA and faixa_y[0] <= y <= faixa_y[1]:
+        if not SEM_BRACOS and abs(x - ombro) < RAMPA and faixa_y[0] <= y <= faixa_y[1]:
             # ombro: do tronco para o bíceps aos poucos, pela distância ao começo do braço
             biceps = nomes.index(("l_" if g[i, 0] > 0 else "r_") + "bicep")
             t = (x - (ombro - RAMPA)) / (2 * RAMPA)
@@ -228,6 +231,8 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     cen = centro(blocos_base, ossos)
     abaixa = braco(ossos)
     partes = partes_do_glb(entrada)
+    if SEM_BRACOS:
+        ajustar = False
     if ajustar:
         medir = partes
         if "pele" in partes:
@@ -243,7 +248,7 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     for i in abaixa:  # y do jogo é negativo para cima: descer = somar; esticar = afastar da clavícula (x)
         pos[nomes[i]][1] += desce
         pos[nomes[i]][0] = xclav[i] + (pos[nomes[i]][0] - xclav[i]) * estica
-    if "pele" in partes:
+    if "pele" in partes and not SEM_BRACOS:
         # pele: o pivô do braço (bíceps) vai para onde o tronco acaba no modelo, e o resto do braço estica para a mão ficar
         # onde estava. Com o bíceps fora do corpo (x 290 com o tronco acabando em 223 no Po), o braço girava em volta de
         # um ponto fora do ombro e puxava a pele das costas numa "capa" (15/12).

@@ -17,6 +17,8 @@ Configuração (ex.: scripts/personagens/seu_siriguejo.json):
   "triangulos": 2800              total depois de reduzir (o que cabe no corpo: ~2.900 no Liu Kang)
   "pele": true                    opcional: o modelo inteiro numa malha "pele", com pesos automáticos no conversor (modelo
                                   em pose T, braços abertos; Po, Caranguejo, Formiga). Sem "partes".
+  "remover": ["Cylinder"]          opcional: objetos do arquivo que não são do personagem
+  "texturas": {"Chicken": "textures/UV-Texture.png"}   opcional: imagem para o material (relativa ao modelo)
   "protege": ["eyes"]             opcional: materiais que a redução de triângulos não mexe
   "regioes": {"body": [0, 0, 0.75, 1], ...}   opcional: mantém os UVs originais, cada material numa região do atlas
                                   (x, y, largura, altura em frações); sem isso os UVs são recortados de novo
@@ -33,10 +35,15 @@ import mathutils
 ATLAS = (512, 256)
 
 
-def importar(caminho):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
+def importar(caminho, remover=()):
     ext = os.path.splitext(caminho)[1].lower()
-    if ext == ".fbx":
+    if ext == ".blend":  # arquivo do próprio Blender (Galinha, 15/12): abre direto, câmera/luzes saem abaixo
+        bpy.ops.wm.open_mainfile(filepath=caminho)
+    else:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+    if ext == ".blend":
+        pass
+    elif ext == ".fbx":
         bpy.ops.import_scene.fbx(filepath=caminho)
     elif ext == ".obj":
         bpy.ops.wm.obj_import(filepath=caminho)
@@ -56,6 +63,8 @@ def importar(caminho):
         o.matrix_world = mw
     for o in [o for o in bpy.data.objects if o.type != "MESH"]:  # esqueleto e vazios não servem (rígido por osso)
         bpy.data.objects.remove(o, do_unlink=True)
+    for o in [o for o in bpy.data.objects if o.name in remover]:  # "remover": peças que não são do personagem
+        bpy.data.objects.remove(o, do_unlink=True)
     malhas = [o for o in bpy.data.objects if o.type == "MESH"]
     for o in malhas:
         o.modifiers.clear()
@@ -65,6 +74,25 @@ def importar(caminho):
     bpy.context.view_layer.objects.active = malhas[0]
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     return malhas
+
+
+def ligar_texturas(malhas, texturas, pasta):
+    """"texturas" {prefixo do material: imagem (relativa ao arquivo do modelo)}: a imagem vira a cor do material (o
+    .blend da Galinha traz a textura ao lado, mas o material não a usa)."""
+    for m in {m for o in malhas for m in o.data.materials if m}:
+        img = next((c for k, c in texturas.items() if m.name.startswith(k)), None)
+        if not img:
+            continue
+        # material refeito do zero: o da Galinha tinha duas saídas, e a ativa era um difuso de cor lisa (a textura ficava
+        # de fora do atlas)
+        m.use_nodes = True
+        arv = m.node_tree
+        arv.nodes.clear()
+        b = arv.nodes.new("ShaderNodeBsdfPrincipled")
+        arv.links.new(b.outputs[0], arv.nodes.new("ShaderNodeOutputMaterial").inputs["Surface"])
+        t = arv.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(os.path.join(pasta, img))
+        arv.links.new(t.outputs["Color"], b.inputs["Base Color"])
 
 
 def pintar(malhas, cores, pupila):
@@ -348,7 +376,14 @@ def main():
         sys.exit(__doc__)
     modelo, saida, cfg = a[0], a[1], json.load(open(a[2]))
     altura = cfg.get("altura", 1.80)
-    malhas = importar(modelo)
+    malhas = importar(modelo, cfg.get("remover", ()))
+    if cfg.get("uv"):  # "uv": camada de UV da textura, quando a malha tem várias (a Galinha tem 7)
+        for o in malhas:
+            if cfg["uv"] in o.data.uv_layers:
+                o.data.uv_layers.active = o.data.uv_layers[cfg["uv"]]
+                o.data.uv_layers[cfg["uv"]].active_render = True
+    ligar_texturas(malhas, cfg.get("texturas", {}), os.path.dirname(os.path.abspath(modelo)))
+
     pintar(malhas, cfg.get("cores", {}), cfg.get("pupila"))
     grupos = {}
     for o in malhas:
@@ -374,4 +409,5 @@ def main():
     previa(base, altura)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -72,7 +72,8 @@ O jogo carrega poucos lutadores por sala (jogadores, escondidos e inimigos: meno
 | 2 | `kung-_fu_panda_-_po.glb` | Po (94) | no jogo (15/12); pele com pesos automáticos, texturas do arquivo, 2.200 triângulos |
 | 3 | `Crab.glb` | Caranguejo (95) | no jogo (15/12); pele, textura do arquivo, altura 1,30 (é largo) |
 | 4 | `Ant_free_2_.fbx` | Formiga (96) | no jogo (15/12); pele; a textura do corpo não veio (pintado de vermelho), o resto com as cores do arquivo |
-| 5 | `Sonic.max` | Sonic | esperando: `.max` é projeto do 3ds Max e o Blender 5.3 não abre; precisa do modelo em FBX/OBJ/GLB |
+| 5 | `Sonic.max` | Sonic | de lado (pedido do usuário): abre com a extensão "Import Autodesk MAX" do Blender, mas as texturas (`SonicMap1`, `eye texture2`) não vieram |
+| 6 | `chicken.zip` (`chickenV2.blend`, CC0) | Galinha (97) | no jogo (15/12); textura do arquivo, sem braços (`--sem-bracos`) |
 
 ## 4. Riscos
 

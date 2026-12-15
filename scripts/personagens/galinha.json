@@ -1,0 +1,35 @@
+{
+  "_sobre": "Galinha (chicken.zip do usuário, 15/12; CC0, Čestmír Dammer): .blend com esqueleto e animações próprias (não usadas), textura UV-Texture.png ligada aos materiais, UVs originais. Corpo e golpes do Liu Kang.",
+  "altura": 1.5,
+  "triangulos": 2200,
+  "pele": true,
+  "remover": [
+    "Cylinder"
+  ],
+  "texturas": {
+    "Chicken": "textures/UV-Texture.png",
+    "Comb": "textures/UV-Texture.png",
+    "Material": "textures/UV-Texture.png"
+  },
+  "regioes": {
+    "Chicken": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "Comb": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "Material": [
+      0,
+      0,
+      1,
+      1
+    ]
+  },
+  "uv": "UVMap"
+}
