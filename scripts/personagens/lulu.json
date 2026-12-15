@@ -1,0 +1,9 @@
+{
+  "_sobre": "Lulu (modelo do usuário, low-poly-lulu/, 15/12): pele em pose A, as duas texturas 256x256 lado a lado no atlas com os UVs originais. Corpo e golpes do Sub-Zero (88).",
+  "altura": 1.60,
+  "triangulos": 1000,
+  "pele": true,
+  "regioes": {"Material_0": [0, 0, 0.5, 1], "Material_1": [0.5, 0, 0.5, 1]},
+  "fonte": "modelos/originais/lulu/source/Low Poly Lulu.gltf",
+  "instalar": {"nome": "LULU", "numero": 98, "corpo": 88, "brilho": 0, "ajustar_bracos": true}
+}
