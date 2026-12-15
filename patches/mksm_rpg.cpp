@@ -213,6 +213,11 @@ namespace mksm_rpg
         State g_state;
         std::atomic<bool> g_inStory{false}; // a janela mostra o RPG só numa partida de história ou co-op
         int g_fighter[2] = {-1, -1}; // escolhido na tela de dificuldade (fica para o próximo jogo novo)
+        // Lutador novo de cada jogador na partida (92 em diante, mods/lutadores; -1 = um do jogo). O save do jogo só guarda a
+        // vaga (0 no Kleber, o número do Liu Kang); este número vai num arquivo ao lado do perfil do slot
+        // (lutadores_mc<n>_slot<k>.ini) e, ao carregar o save, volta na próxima sala montada (g_logicoPendente).
+        int g_logico[2] = {-1, -1};
+        bool g_logicoPendente = false;
         bool g_fighterPending = false; // jogo novo começou: gravar na primeira sala montada
 
         int levelLocked(const Player &p) { return levelFor(cfg(), p.xpGained); }
@@ -282,6 +287,11 @@ namespace mksm_rpg
             if (const char *ini = std::getenv("MKSM_INI"); ini && *ini)
                 dir = std::filesystem::path(ini).parent_path();
             return dir / ("rpg_mc" + std::to_string(port) + "_slot" + std::to_string(slot + 1) + ".ini");
+        }
+
+        std::filesystem::path lutadoresFile(int port, int slot)
+        {
+            return cardFile(port, slot).parent_path() / ("lutadores_mc" + std::to_string(port) + "_slot" + std::to_string(slot + 1) + ".ini");
         }
 
         // Arquivo do save (A5): cabeçalho de 0x1328 bytes e 9 slots a cada 0x5430 bytes; os primeiros 0x5400 de cada um
@@ -659,20 +669,27 @@ namespace mksm_rpg
                     if (const char *c = std::strchr(v, ',')) g_fighter[1] = std::atoi(c + 1);
                     g_fighterPending = true;
                 }
-                if (g_fighterPending || testEveryRoom)
+                const bool doSave = !(g_fighterPending || testEveryRoom) && g_logicoPendente; // save com lutador novo carregado
+                if (g_fighterPending || testEveryRoom || doSave)
                     if (const uint32_t save = saveBlock(rdram))
                     {
                         // lutador novo (92 em diante, mods/lutadores): o jogo recebe a vaga física, com o modelo e as
                         // texturas dele no índice do WAD (PLANO_LUTADORES_NOVOS.md L2)
-                        int vagas[2] = {g_fighter[0], g_fighter[1]};
-                        mksm_mods::aplica(rdram, g_fighter, vagas);
+                        int escolhidos[2] = {g_fighter[0], g_fighter[1]};
+                        if (doSave)
+                            escolhidos[0] = g_logico[0], escolhidos[1] = g_logico[1];
+                        int vagas[2] = {escolhidos[0], escolhidos[1]};
+                        mksm_mods::aplica(rdram, escolhidos, vagas);
+                        for (int j = 0; j < 2; ++j)
+                            g_logico[j] = mksm_mods::lutador(escolhidos[j]) ? escolhidos[j] : -1;
+                        g_logicoPendente = false;
                         // nome no HUD: texto 0x67C + número; o da vaga emprestada vira o do lutador novo
                         static int nomeTrocado[2] = {-1, -1};
                         for (int j = 0; j < 2; ++j)
                             if (nomeTrocado[j] >= 0)
                                 mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(nomeTrocado[j]), nullptr), nomeTrocado[j] = -1;
                         for (int j = 0; j < 2; ++j)
-                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(g_fighter[j]); l && vagas[j] >= 0)
+                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(escolhidos[j]); l && vagas[j] >= 0)
                                 mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(vagas[j]), l->nome.c_str()), nomeTrocado[j] = vagas[j];
                         for (int j = 0; j < 2; ++j)
                             if (vagas[j] >= 0)
@@ -2392,6 +2409,16 @@ namespace mksm_rpg
                         if (used > 0 && same * 2 > used && same > best)
                             best = same, slot = k;
                     }
+                    // lutador novo do slot (ou nenhum: desfaz o empréstimo de um jogo anterior na próxima sala)
+                    g_logico[0] = g_logico[1] = -1;
+                    if (slot >= 0)
+                    {
+                        std::ifstream in(lutadoresFile(0, slot));
+                        for (std::string linha; std::getline(in, linha);)
+                            if (linha.size() > 3 && (linha.rfind("J1=", 0) == 0 || linha.rfind("J2=", 0) == 0))
+                                g_logico[linha[1] - '1'] = std::atoi(linha.c_str() + 3);
+                    }
+                    g_logicoPendente = true;
                     State loaded;
                     const bool rpg = difficulty == 2u && slot >= 0 && readCard(0, slot, loaded);
                     g_state = rpg ? loaded : State{};
@@ -2900,7 +2927,20 @@ namespace mksm_rpg
                 break;
             const bool changed = before.size() < at + kSlotSize || !std::equal(now.begin() + at, now.begin() + at + kSlotSize, before.begin() + at);
             if (changed)
+            {
                 writeCardLocked(port, k);
+                std::error_code ec;
+                if (g_logico[0] >= 0 || g_logico[1] >= 0)
+                {
+                    std::ofstream out(lutadoresFile(port, k), std::ios::trunc);
+                    out << "# Lutadores novos (mods/lutadores) do slot " << k + 1 << ": o save guarda só a vaga. Copie junto com o save.\n";
+                    for (int j = 0; j < 2; ++j)
+                        if (g_logico[j] >= 0)
+                            out << 'J' << j + 1 << '=' << g_logico[j] << '\n';
+                }
+                else
+                    std::filesystem::remove(lutadoresFile(port, k), ec);
+            }
         }
         g_card[port] = std::move(now);
         g_cardPath[port] = path;
