@@ -2,6 +2,8 @@
 
 Pedido do usuário (12/12): pôr no jogo o **Kleber**, um personagem 3D dele. Primeiro com o visual (modelo e textura) no lugar de um lutador que já existe; depois com animações e ataques novos.
 
+O caminho geral, para repetir com outro personagem, fica no [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md); este plano é o histórico do Kleber.
+
 Formato dos outros planos: tarefas na ordem, cada uma com o que fazer, como verificar e quando está pronta. Nada do jogo vai para o git (`CLAUDE.md`, "Legal"): extratores e conversores entram, arquivos tirados do WAD ficam fora. O modelo, as texturas e as animações do Kleber são do usuário e podem entrar.
 
 ## 1. Em qual corpo o Kleber entra

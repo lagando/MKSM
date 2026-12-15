@@ -18,6 +18,7 @@
 12. **[`PLANO_ARVORE.md`](PLANO_ARVORE.md):** árvore de passivas do RPG inspirada no Path of Exile (substitui os 6 atributos), habilidades únicas e dificuldade que cresce.
 13. **[`PLANO_WINDOWS.md`](PLANO_WINDOWS.md):** desempenho do Windows: o que já foi feito, medidas e tarefas W1–W9 (as lutas ainda ~20% atrás do Linux).
 14. **[`PLANO_KLEBER.md`](PLANO_KLEBER.md):** o Kleber, personagem 3D do usuário: primeiro o visual no corpo do Homem de Terno (ou Goro 2º, ou Kabal), depois animações e ataques novos.
+15. **[`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md):** receita geral para pôr um personagem 3D novo no jogo (avaliar, preparar no Blender, WAD, texturas, modelo, animações), com comandos e armadilhas. Atualize quando um passo novo funcionar.
 10. **[`ESTADO.md`](ESTADO.md):** resumo do estado, o mais novo no topo. Notas da próxima versão em [`notas/`](notas/).
 
 **Mantenha o `ARQUITETURA.md` atualizado:** se você mudar threads, locks, o caminho de um quadro, interfaces ou descobrir uma armadilha nova, atualize a seção certa no mesmo commit.

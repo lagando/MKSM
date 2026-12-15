@@ -1,0 +1,89 @@
+# Guia: pôr um personagem 3D novo no jogo
+
+Receita geral, montada com o Kleber (`PLANO_KLEBER.md` é o histórico dele). Cada passo diz o comando, o que conferir e as armadilhas já encontradas. **Estado em 14/12:** os passos 1 a 6 funcionam; o 7 (gravar o modelo no formato do jogo) e o 8 (animações de outro lutador) estão em andamento. Atualize este guia quando um passo novo funcionar.
+
+## Regras
+
+- **Nada do jogo vai para o git** (`CLAUDE.md`, "Legal"): extratores, conversores e o modelo do usuário entram; arquivos tirados do WAD, não.
+- **Não mexer em lutador que já funciona:** o personagem novo ocupa o lugar de um corpo que ninguém usa (o Homem de Terno, lutador 6). O Liu Kang e os outros não podem mudar.
+- **A pasta do jogo nunca é alterada:** as trocas vão para `extraido_mod/` (links para o jogo + cópias só do que muda).
+
+## 1. Receber e avaliar o modelo
+
+Arquivos em `kleber/` (ou numa pasta nova do personagem), instruções em `kleber/LEIA.md`.
+
+```bash
+python3 scripts/kleber_avaliar.py <pasta>/modelo.fbx
+```
+
+Lê FBX binário, GLB, glTF e OBJ (só numpy e Pillow). Mostra peças, triângulos, tamanho, esqueleto, pesos, animações e texturas, e grava uma prévia de frente e de lado. **Armadilhas:** FBX costuma vir sem as texturas (o arquivo só cita os PNG: peça a pasta); OBJ às vezes vem sem o `.mtl`; o tamanho no arquivo pode ser qualquer um (o Kleber tinha 3,9 cm).
+
+## 2. Preparar no Blender (sem tela)
+
+```bash
+blender -b --python scripts/kleber_blender.py -- <pasta>/modelo.fbx <pasta>/saida.glb [pasta das texturas] [--com-arma] [--mao-aberta]
+```
+
+O que faz, e onde mudar para outro personagem (constantes no começo do script):
+- **Partes por osso** (`classificar`, pelo nome do material): cada parte segue um osso inteira, sem pesos suaves; serve para personagem de membros soltos. Humano com pele contínua precisaria de pesos (K3b do `PLANO_KLEBER.md`).
+- **Triângulos** (`COTAS`): ~5.000 no total (o Homem de Terno tem 4.094).
+- **Altura** (`ALTURA`): a de um humano do jogo, 873 unidades = 1,80 m.
+- **Mãos** (`punho`, `TAMANHO_PUNHO`): punhos montados no osso da mão do esqueleto do jogo, virados para bater; `OSSOS_JOGO` tem as posições.
+- **Braços** (`DESCE_BRACO`): se os "ombros" do personagem não estão na altura humana, os braços do esqueleto descem até lá (o script mede pelos olhos).
+- **Material e metal** (`PROVISORIAS`, `METAL`, `metal_gasto`): o PS2 não calcula metal nem reflexo; o Cycles **assa** luz, brilho, riscos e sujeira num atlas único de 512×256 (`ATLAS`). Com as texturas do usuário (`*_BaseColor`, `*_Metallic`, `*_Roughness`), elas entram no lugar das cores provisórias.
+
+**Armadilhas:** as peças precisam de transformações aplicadas antes de mexer (o FBX traz escala por peça); peça nova criada com `primitive_*_add` precisa de `transform_apply(location=True)`, senão a escala final a joga para a origem; a prévia (Workbench) usa a cor de tela do material, não a do shader; margem das ilhas de UV de 0,02 (com menos, a cor de uma parte vaza na outra); câmera de render longe precisa de `clip_end` grande.
+
+## 3. Achar os arquivos do corpo no WAD
+
+Cada lutador é um bloco de entradas seguidas no `GAMEDATA.WAD`: `…LES.WAD`, `…ES.WAD` (texturas), `…PS2.bin` (modelo), duas tabelas pequenas e `…nim.rtt` (animações). Já mapeados: Homem de Terno 5977–5984, Kabal 6647–6654, Goro 2º 6487–6496 (`MODDING.md` §8).
+
+Para outro corpo: logar as leituras do CD ao carregar a sala do tutorial com ele e comparar com outro lutador (procedimento na K1 do `PLANO_KLEBER.md`; o log é um diagnóstico temporário no `sceCdRead`, `Kernel/Stubs/CD.cpp`).
+
+```bash
+python3 scripts/wad.py list extraido_full ES.WAD       # lista as entradas (filtro opcional)
+python3 scripts/wad.py extract extraido_full 5981 modelo.ps2bin
+```
+
+## 4. Trocar uma entrada (sem mexer no jogo)
+
+```bash
+python3 scripts/wad.py replace extraido_full extraido_mod <ID> <arquivo>
+```
+
+Rode o jogo com `extraido_mod/SLUS_210.87`. **Armadilhas:** o dado novo tem de caber no lugar do original (até a próxima entrada) e no buffer de saída do índice; acrescentar no fim de um pedaço do WAD não funciona (cai no arquivo seguinte da ISO); o tamanho comprimido no índice tem de ser o novo, senão o jogo trava no boot (o `wad.py` já grava).
+
+## 5. Texturas
+
+O `…ES.WAD` é um WAD interno com as texturas P2N (8 bits, 256 cores). O atlas do Homem de Terno é 512×256 (mais uma de 128×64).
+
+```bash
+python3 scripts/p2n.py png textura.p2n textura.png          # ver
+python3 scripts/p2n.py p2n nova.png textura.p2n nova.p2n    # trocar (mesmo tamanho)
+```
+
+Prova feita: o xadrez colorido no Homem de Terno, no jogo.
+
+## 6. Ler o modelo do jogo
+
+```bash
+python3 scripts/modelo_ps2.py modelo.ps2bin modelo.obj [textura.png]
+```
+
+Esqueleto (ossos com nome, pai e posição) e malha (um bloco por osso, vértices de 64 bytes, faixas de triângulos). Formato completo no começo do script e na K3 do `PLANO_KLEBER.md`. Prova: o Homem de Terno inteiro, com a textura, aberto no Blender.
+
+## 7. Gravar o personagem no formato do jogo (em andamento)
+
+O inverso do passo 6: as partes do GLB do passo 2 viram blocos nos ossos certos, com os vértices em relação ao centro do modelo e ao osso, e as faixas de triângulos. Falta: os campos 13–14 do vértice, conferir que um modelo regravado sem mudança fica igual, e o limite de tamanho (tem de caber no lugar do modelo do corpo, passo 4).
+
+## 8. Animações de outro lutador (em andamento)
+
+Animação só toca num corpo com o mesmo esqueleto (os golpes do Kung Lao deixam a Shiva e o Homem de Terno de braços abertos). Para o personagem novo usar os golpes de um lutador (o Kleber usa os do Liu Kang), ele precisa do esqueleto desse lutador e da cópia das animações dele carregada à parte, sem mexer no lutador original.
+
+## 9. Golpes que acertam
+
+Se as animações não tiverem os eventos de acerto (as cortadas não têm), o runtime injeta: `golpesShiva` em `mksm_rpg.cpp` é a receita (`ARQUITETURA.md`, "Acerto vem de eventos da animação"). Animação de um lutador completo já traz os eventos.
+
+## 10. Nome e lista
+
+Nome no HUD: texto do jogo `0x67c + número do lutador`, nas tabelas de idioma. Painel de escolha: `kFighters` em `ps2_runtime.cpp`, com a região da árvore em `mksm_arvore.inc`.
