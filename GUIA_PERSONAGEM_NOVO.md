@@ -73,9 +73,14 @@ python3 scripts/modelo_ps2.py modelo.ps2bin modelo.obj [textura.png]
 
 Esqueleto (ossos com nome, pai e posição) e malha (um bloco por osso, vértices de 64 bytes, faixas de triângulos). Formato completo no começo do script e na K3 do `PLANO_KLEBER.md`. Prova: o Homem de Terno inteiro, com a textura, aberto no Blender. Gravar: `python3 scripts/modelo_ps2.py --ida-e-volta modelo.ps2bin` confere que ler e gravar dá o mesmo arquivo (passou no Homem de Terno).
 
-## 7. Gravar o personagem no formato do jogo (em andamento)
+## 7. Gravar o personagem no formato do jogo
 
-O inverso do passo 6: as partes do GLB do passo 2 viram blocos nos ossos certos, com os vértices em relação ao centro do modelo e ao osso, e as faixas de triângulos. Falta: os campos 13–14 do vértice, conferir que um modelo regravado sem mudança fica igual, e o limite de tamanho (tem de caber no lugar do modelo do corpo, passo 4).
+```bash
+python3 scripts/kleber_ps2.py <pasta>/saida.glb modelo_base.ps2bin personagem.ps2bin
+python3 scripts/modelo_ps2.py personagem.ps2bin conferir.obj atlas.png     # ver no Blender
+```
+
+O modelo de base dá o esqueleto (o corpo cujas animações o personagem vai usar). Cada parte do GLB vira blocos presos a um osso (`PARTES` no script); os braços do esqueleto descem `--desce-braco` unidades (o mesmo que o passo 2 mediu). **Tamanho:** 64 bytes por vértice; um personagem de 5.000 triângulos dá ~530 KB, mais que o modelo do Homem de Terno (206 KB). **Não dá para trocar no lugar** (passo 4): nem o modelo original recomprimido pelo zlib cabe no espaço dele (o compressor do jogo era melhor). Entra pela pasta de mod (`PLANO_LUTADORES_NOVOS.md` L1).
 
 ## 8. Animações de outro lutador (em andamento)
 
