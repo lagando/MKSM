@@ -6,9 +6,11 @@ uso: p2n.py png <entrada.p2n> <saida.png>
      p2n.py pacote <texturas_orig.wad> <atlas.png> <saida.wad> [--brilho=0-255|png]
          monta o WAD interno de texturas do lutador: textura 0 = atlas com o brilho (quanto reflexo) no alfa.
          Sem isso o reflexo do jogo soma o próprio atlas por cima, em manchas (ver pacote()).
-     p2n.py troca <texturas.wad> <i> <nova.p2n> <saida.wad>
+     p2n.py troca <texturas.wad> <i> <nova.p2n> <saida.wad> [--encolher-outras]
          põe um P2N de qualquer tamanho na posição i do WAD interno, refazendo os deslocamentos (ex.: o atlas de
-         512×256 do Kleber no lugar da textura 0, de 128×128, do pacote do Liu Kang)
+         512×256 do Kleber no lugar da textura 0, de 128×128, do pacote do Liu Kang). --encolher-outras: as outras
+         viram 8×8 cinza; o lutador do jogo tem um teto de texturas (o Kleber na vaga do Liu Kang com 265 KB travava a
+         carga; com as outras encolhidas, 144 KB contra 150 KB do original, carrega)
 
 Formato: cabeçalho de 0x80 bytes ("P2N", largura em +0x10, altura em +0x14, bits por pixel em +0x18, tamanho dos pixels em
 +0x24, da paleta em +0x28, total em +0x40), depois a paleta (256 cores RGBA, alfa 0–0x80 como no GS) e os pixels (um
@@ -100,7 +102,17 @@ def pacote(orig, atlas, saida, brilho=40):
     print(f"{saida}: textura 0 = {atlas}, brilho no alfa ({brilho})")
 
 
-def troca(wad, i, nova, saida):
+def mini(p2n):
+    """P2N de 8×8 (8 bits, paleta cinza) com o cabeçalho de outro."""
+    h = bytearray(p2n[:0x80])
+    struct.pack_into("<3I", h, 0x10, 8, 8, 8)
+    struct.pack_into("<2I", h, 0x24, 64, 0x400)
+    struct.pack_into("<2I", h, 0x34, 0x480, 0x80)
+    struct.pack_into("<I", h, 0x40, 0x480 + 64)
+    return bytes(h) + bytes((128, 128, 128, 0x80)) * 256 + bytes(64)
+
+
+def troca(wad, i, nova, saida, encolher=False):
     d = open(wad, "rb").read()
     assert d[:4] == b"PWF ", "não é WAD interno"
     n = struct.unpack_from("<I", d, 0xC)[0]
@@ -108,6 +120,8 @@ def troca(wad, i, nova, saida):
     ents = [struct.unpack_from("<2I", d, 0x20 + 8 * k) for k in range(n)]
     dados = [d[o:o + t] for o, t in ents]
     dados[int(i)] = open(nova, "rb").read()
+    if encolher:
+        dados = [x if k == int(i) else mini(x) for k, x in enumerate(dados)]
     out = bytearray(d[:ents[0][0]])  # cabeçalho e tabela, até o 1º arquivo (0x800)
     for k, x in enumerate(dados):
         while len(out) % setor:
@@ -132,8 +146,8 @@ if __name__ == "__main__":
         para_png(a[1], a[2])
     elif len(a) == 4 and a[0] == "p2n":
         de_png(a[1], a[2], a[3])
-    elif len(a) == 5 and a[0] == "troca":
-        troca(*a[1:])
+    elif len(a) in (5, 6) and a[0] == "troca":
+        troca(*a[1:5], encolher=len(a) == 6 and a[5] == "--encolher-outras")
     elif len(a) in (4, 5) and a[0] == "pacote":
         pacote(a[1], a[2], a[3], a[4].split("=", 1)[1] if len(a) == 5 else None)
     else:

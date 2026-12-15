@@ -115,34 +115,35 @@ cd PS2Recomp && MKSM_MODS=<pasta>/mods MKSM_SALA=0x61 MKSM_LUTADOR=6 MKSM_SKIP_I
 
 O Homem de Terno é só corpo de teste: o Kleber de verdade vai num número novo (`PLANO_LUTADORES_NOVOS.md` L7). **Armadilhas:** a ordem dos vértices do triângulo é a inversa da do glTF (o script já grava assim; ao contrário aparece o lado de dentro); os campos 18–26 do vértice são as posições relativas ao 2º, 3º e 4º osso (zero com um osso só).
 
-## 8. Corpo e golpes de outro lutador (o Kleber com os do Liu Kang)
+## 8. Personagem com o corpo e os golpes de um lutador do jogo ("cópia do Liu Kang")
 
-Animação só toca num corpo com o mesmo esqueleto. Para usar as animações e os golpes de um lutador do jogo sem mexer nele:
+**Caminho certo (15/12):** o personagem novo usa **o número do lutador do jogo** (o Kleber usa o 0, do Liu Kang); só o modelo e as texturas são trocados, e só enquanto ele está escolhido. Para o jogo é o Liu Kang: golpes, especiais, golpes no ar, agarrão, fatality, regras do runtime, tudo igual. Escolhendo o Liu Kang, as entradas voltam e ele é o original.
 
-1. **Registro com `corpo=<n>`** (passo 10): enquanto a vaga estiver emprestada, ela recebe as linhas do lutador n nas duas tabelas de pacote (arquivos, animações, efeitos); modelo e texturas continuam nas entradas da própria vaga, onde vão os arquivos do personagem. O lutador n não muda.
-2. **Modelo sobre o do lutador n** (o mesmo conversor; ele reconhece um modelo de vários objetos):
+**Por que não outra vaga com o pacote dele (tentado em 15/12, não serve):** o jogo registra as animações de um pacote na **faixa de números da vaga** (`0x4E8388 + n×4` = começo da faixa do lutador n; a do Homem de Terno é só `0x271`), mas a lista de golpes do pacote aponta para a faixa do dono (`0x141`… do Liu Kang). Numa vaga emprestada os golpes caem nas animações do Liu Kang da reserva e não tocam; registrar na faixa do corpo deixa a vaga sem a animação de começo, e o lutador trava ("voando"). A tabela de golpes (`0x5CCF88`) e a de animações por ação (`0x62EEA8`) são montadas na carga, a partir do pacote e do número.
 
-```bash
-python3 scripts/wad.py extract extraido_full 5917 liu.ps2bin            # modelo do Liu Kang
-python3 scripts/kleber_ps2.py saida.glb liu.ps2bin kleber_liu.ps2bin --max-vertices=250
-```
-
-   O conversor abaixa os braços em todas as cópias do esqueleto (com os dedos), some com os outros objetos (tiras de pano, dragão: vértices no osso) e grava os blocos no lugar dos do corpo. Se avisar "não cabe", refaça no Blender com menos triângulos (`--triangulos=2800` no Liu Kang).
-3. **Texturas:** o campo 6 do vértice é o **material** (registros no começo do modelo: `+0xC` número, `+0x10` textura; no Liu Kang o material 1, "pants", usa a textura 0). O conversor usa o material 1 (`--textura=` muda); o atlas vai na textura dele:
+Passos (Kleber sobre o Liu Kang; para outro corpo, troque os IDs pelos da linha dele em `0x4D6988`):
 
 ```bash
-python3 scripts/p2n.py pacote 5980.wad atlas.png terno_tex.wad --brilho=60      # gera o P2N 512×256 com o brilho no alfa
-python3 scripts/wad.py extract extraido_full 5916 liu_es.wad
-python3 scripts/p2n.py troca liu_es.wad 0 atlas.p2n kleber_liu_es.wad            # (atlas.p2n tirado do terno_tex.wad)
+python3 scripts/wad.py extract extraido_full 5917 liu.ps2bin                  # modelo do corpo (linha +0xC)
+python3 scripts/wad.py extract extraido_full 5916 liu_es.wad                  # texturas do corpo (linha +0x10)
+python3 scripts/kleber_ps2.py saida.glb liu.ps2bin kleber_liu.ps2bin --max-vertices=250 --manter=dragon
+python3 scripts/p2n.py pacote 5980.wad atlas.png terno_tex.wad --brilho=60     # atlas 512×256 com o brilho no alfa (tirar o P2N 0 daí)
+python3 scripts/p2n.py troca liu_es.wad 0 atlas.p2n kleber_liu_es.wad --encolher-outras
+python3 scripts/wad.py mod extraido_full /tmp/x 5917 kleber_liu.ps2bin         # embrulha em EWDF
+python3 scripts/wad.py mod extraido_full /tmp/x 5916 kleber_liu_es.wad
 ```
 
-**Armadilhas (15/12):**
-- O jogo acha o 1º bloco de cada objeto logo depois da cópia do esqueleto (o `+0x14` do descritor não vale).
-- O último bloco do corpo aponta para uma lista de caixas de colisão que não pode mudar de lugar, nem 256 bytes.
-- No 1º vértice de cada bloco, o campo 30 = triângulos × 3 (o conversor grava).
-- Nos índices das faixas, `0xC000` também começa faixa: o índice é `& 0x3FFF`.
+- **Modelo:** o conversor reconhece o modelo de vários objetos, abaixa os braços em todas as cópias do esqueleto (dedos juntos), some com as tiras de pano e grava os blocos no lugar dos do corpo. `--manter=dragon` deixa o dragão da fatality do Liu Kang (com o número 0 o jogo só o mostra na hora). Se avisar "não cabe", refaça no Blender com menos triângulos (`--triangulos=2800` no Liu Kang).
+- **Texturas:** o campo 6 do vértice é o **material** (registros no começo do modelo: `+0xC` número, `+0x10` textura; no Liu Kang o material 1, "pants", usa a textura 0). O conversor usa o material 1 (`--textura=` muda). `--encolher-outras` deixa as outras texturas em 8×8: **a vaga do Liu Kang tem um teto de texturas** (o pacote de 265 KB travava a carga; 144 KB contra os 150 KB do original carrega).
+- **Registro** (passo 10): `vaga=0`, e `reserva=6` com `corpo=0` para quando o outro jogador também é o Liu Kang (co-op): aí o Kleber vai para a vaga 6 com o pacote do Liu Kang copiado, e os golpes dele lá são os que o runtime empresta (os do Kung Lao).
 
-Para testar sem o jogo inteiro, `MKSM_LUTADOR=<número>` com o registro e a captura do HUD (a barra verde só aparece se carregou).
+**Armadilhas do modelo de vários objetos (15/12):**
+- o jogo acha o 1º bloco de cada objeto logo depois da cópia do esqueleto (o `+0x14` do descritor não vale);
+- o último bloco do corpo aponta para uma lista de caixas de colisão que **não pode mudar de lugar** (256 bytes adiante, a carga trava);
+- no 1º vértice de cada bloco, o campo 30 = triângulos × 3;
+- faixas começam com `0x8000` ou `0xC000` (o índice é `& 0x3FFF`).
+
+**Como conferir os golpes:** mesma sequência de botões com o lutador do jogo e com o novo, na sala `0x62` (três Onis longe; na `0x61` ninguém acerta antes de defender), prints lado a lado (`MKSM_AUTO_HOLD`: `q` quadrado, `t` triângulo, `o` bola, `x` X, `2` R1, `4` R2, `1` L1, `s` é o **Start**). Fatality: save state na `0x62` e `scripts/teste_fatality.sh` com as setas da 1ª do Liu Kang, `dlurq` (↓←↑→ + quadrado; setas e botão no gerente de golpes finais, `MODDING.md`).
 
 ## 9. Golpes que acertam
 
@@ -150,7 +151,7 @@ Se as animações não tiverem os eventos de acerto (as cortadas não têm), o r
 
 ## 10. Número novo, nome e lista (lutador novo de verdade)
 
-O personagem entra com um número próprio (92 em diante) sem trocar ninguém do jogo: ele pega emprestada uma **vaga** (um lutador que a história não usa; o corpo, as animações e os golpes vêm dela) e só enquanto estiver escolhido (`PLANO_LUTADORES_NOVOS.md` L2).
+O personagem entra com um número próprio (92 em diante) sem trocar ninguém do jogo: por dentro ele usa uma **vaga** (o número de um lutador do jogo; o corpo, as animações e os golpes vêm dela), e as entradas de modelo e texturas da vaga só apontam para os arquivos dele enquanto ele está escolhido (`PLANO_LUTADORES_NOVOS.md` L2). Para ter os golpes de um lutador, a vaga é o próprio número dele (passo 8); para só a aparência num corpo sem golpes, uma vaga que a história não usa.
 
 ```bash
 python3 scripts/wad.py mod extraido_full /tmp/x <ID_modelo_da_vaga> personagem.ps2bin     # embrulha em EWDF
@@ -159,8 +160,9 @@ mkdir -p mods/lutadores/kleber && cp /tmp/x/wad/<ID_modelo>.bin mods/lutadores/k
 cat > mods/lutadores/kleber.txt <<'EOF'
 numero=92
 nome=KLEBER
-vaga=6
-corpo=0                 # opcional: pacote (esqueleto, animações, golpes) do Liu Kang (passo 8)
+vaga=0                  # número do lutador do jogo que ele usa por dentro (passo 8: o corpo e os golpes vêm dele)
+reserva=6               # opcional: vaga quando o outro jogador já usa a vaga 0 (co-op com o Liu Kang)
+corpo=0                 # opcional: na reserva, copia o pacote do lutador 0 (aparência e animações; golpes não)
 modelo=kleber/modelo.bin
 texturas=kleber/texturas.bin
 EOF

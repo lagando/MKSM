@@ -672,8 +672,8 @@ namespace mksm_rpg
                             if (nomeTrocado[j] >= 0)
                                 mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(nomeTrocado[j]), nullptr), nomeTrocado[j] = -1;
                         for (int j = 0; j < 2; ++j)
-                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(g_fighter[j]))
-                                mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(l->vaga), l->nome.c_str()), nomeTrocado[j] = l->vaga;
+                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(g_fighter[j]); l && vagas[j] >= 0)
+                                mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(vagas[j]), l->nome.c_str()), nomeTrocado[j] = vagas[j];
                         for (int j = 0; j < 2; ++j)
                             if (vagas[j] >= 0)
                                 wr32(rdram, save + (j ? 0xD0u : 0xCCu), static_cast<uint32_t>(vagas[j]));

@@ -26,6 +26,9 @@ ALTURA_JOGO, ALTURA_BLENDER = 873.0, 1.80
 CENTRO = (0, 465, 22)  # medido no Homem de Terno: posição gravada = posição do jogo + CENTRO
 PARTES = {"tronco": "pelvis", "mao_e": "l_hand", "mao_d": "r_hand", "pe_e": "l_foot", "pe_d": "r_foot", "arma": "r_hand"}
 BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end")
+# objetos do modelo de base que ficam (pelo nome dos ossos; ex.: --manter=dragon, o dragão da fatality do Liu Kang, que o
+# jogo só mostra na hora com o lutador no número do Liu Kang); os outros que não são o corpo somem
+MANTER = [x for a in sys.argv if a.startswith("--manter=") for x in a.split("=", 1)[1].split(",") if x]
 TEXTURA = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--textura=")), 1))  # campo 6 nos modelos de vários objetos
 MAX_VERTICES = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--max-vertices=")), 400))  # por bloco (o maior do Homem de Terno tem 627)
 
@@ -175,6 +178,8 @@ def anexar(d, objs, ossos, abaixa, desce, blocos):
     assert corpo, "objeto do corpo (com a cabeça) não achado"
     for desc, nblk, prim, prox in objs:
         if desc == corpo[0]:
+            continue
+        if MANTER and any(any(m in ossos[b["osso"]]["nome"] for m in MANTER) for b in modelo_ps2.ler_blocos(d, prim, nblk) if b["osso"] < len(ossos)):
             continue
         off = prim
         for _ in range(nblk):  # some: posição e posições relativas a zero

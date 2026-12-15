@@ -26,7 +26,8 @@ namespace mksm_mods
     struct Lutador
     {
         int numero = -1, vaga = -1;
-        int corpo = -1; // pacote (esqueleto, animações, efeitos) de outro lutador do jogo, copiado para a vaga; -1 = o da vaga
+        int corpo = -1;   // pacote (esqueleto, animações, efeitos) de outro lutador do jogo, copiado para a vaga; -1 = o da vaga
+        int reserva = -1; // vaga usada quando o outro jogador já está na vaga principal (ex.: Kleber na vaga 0, Liu Kang no co-op)
         std::string nome;
     };
     const Lutador *lutador(int numero);           // nullptr se não for um lutador registrado
@@ -35,4 +36,5 @@ namespace mksm_mods
     // RAM (modelo e texturas, IDs lidos da tabela de pacotes 0x4D6988); as vagas não usadas voltam às entradas originais.
     // Devolve a vaga física de cada um (ou o próprio número, se não for lutador novo).
     void aplica(uint8_t *rdram, const int numeros[2], int vagas[2]);
+
 }
