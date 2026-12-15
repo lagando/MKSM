@@ -252,10 +252,15 @@ OSSOS_JOGO = {"l_hand": (314.0, -728.4, 7.1), "l_hand_end": (361.3, -726.9, 7.0)
 ALTURA_JOGO = 873.0
 
 
+OMBRO_JOGO = 725.9  # altura do ombro (l_shoulder) no esqueleto do Homem de Terno
+DESCE_BRACO = 0.0  # metros que os braços descem (main mede pelos olhos do modelo)
+
+
 def osso(nome):
+    """Posição do osso no Blender; os da mão já com os braços abaixados para os ombros do Kleber."""
     x, y, z = OSSOS_JOGO[nome]
     k = ALTURA / ALTURA_JOGO
-    return mathutils.Vector((x * k, z * k, -y * k))
+    return mathutils.Vector((x * k, z * k, -y * k - DESCE_BRACO))
 
 
 def punho(o, lado):
@@ -449,6 +454,16 @@ def previa(saida):
 def main():
     modelo, saida, texturas = args()
     malhas = importar(modelo)
+    # ombros do Kleber na altura dos olhos (usuário, 14/12: "os ombros dele são embaixo, ao lado dos olhos"): os braços do
+    # esqueleto descem até lá; o conversor (K4) grava a corrente do braço com essa diferença no esqueleto do modelo.
+    global DESCE_BRACO
+    zs = [(o.matrix_world @ v.co).z for o in malhas for v in o.data.vertices]
+    olhos = [(o.matrix_world @ v.co).z for o in malhas if material_de(o) == "olhos" for v in o.data.vertices]
+    if olhos:
+        frac = (sum(olhos) / len(olhos) - min(zs)) / (max(zs) - min(zs))
+        DESCE_BRACO = OMBRO_JOGO / ALTURA_JOGO * ALTURA - frac * ALTURA
+        print(f"[kleber] olhos a {frac * ALTURA:.2f} m: os braços descem {DESCE_BRACO:.2f} m "
+              f"({DESCE_BRACO / ALTURA * ALTURA_JOGO:.0f} unidades do jogo)")
     grupos = classificar(malhas)
     com_textura = sum(pintar(o, texturas) for o in malhas)
     if not COM_ARMA:
