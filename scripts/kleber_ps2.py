@@ -31,6 +31,7 @@ BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end"
 # jogo só mostra na hora com o lutador no número do Liu Kang); os outros que não são o corpo somem
 MANTER = [x for a in sys.argv if a.startswith("--manter=") for x in a.split("=", 1)[1].split(",") if x]
 CRESCER = True  # corpo que não cabe cresce o arquivo (L9; só com o corpo no fim do arquivo)
+PESOS_BLENDER = False  # --pesos-blender: pesos da pele pela difusão de calor do Blender (scripts/pesos_blender.py)
 OMBRO_MAIS = 0.0  # unidades do jogo; ver pesos_pele
 POSE_A = False  # pele em pose A (braços inclinados para baixo): endireitar_bracos antes dos pesos (Lulu)
 SEM_BRACOS = False  # pele sem braços (asas coladas no corpo, Galinha): os ossos do braço não pegam vértice nenhum
@@ -160,8 +161,34 @@ def onde_comeca_o_braco(g):
     return ombro, faixa
 
 
-def pesos_pele(g, pos, nomes):
-    """Para cada vértice (coordenadas do jogo): (osso 0, osso 1, peso 1 de 0 a 1), osso 1 = -1 se um só."""
+def pesos_do_blender(g, tri, segs):
+    """Pesos de cada segmento por difusão de calor no Blender (scripts/pesos_blender.py): N×S, ou None sem o Blender.
+    Os vértices são unidos por posição antes (o glTF separa nas costuras de UV e o calor não atravessa a costura)."""
+    import shutil, subprocess, tempfile
+    blender = os.environ.get("BLENDER") or shutil.which("blender")
+    if not blender:
+        print("pele: sem o Blender, pesos pela distância")
+        return None
+    chave = np.round(g, 1)
+    unicos, inverso = np.unique(chave, axis=0, return_inverse=True)
+    inverso = inverso.reshape(-1)
+    t = inverso[np.asarray(tri)]
+    t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+    with tempfile.TemporaryDirectory() as tmp:
+        np.savez(f"{tmp}/e.npz", v=unicos, t=t, a=np.array([a for _, a, _ in segs]), b=np.array([b for _, _, b in segs]))
+        r = subprocess.run([blender, "-b", "--python", os.path.join(os.path.dirname(os.path.abspath(__file__)), "pesos_blender.py"),
+                            "--", f"{tmp}/e.npz", f"{tmp}/w.npy"], capture_output=True, text=True)
+        if r.returncode != 0 or not os.path.exists(f"{tmp}/w.npy"):
+            print("pele: o Blender não deu os pesos, fica a distância")
+            return None
+        print("pele:", next((l for l in r.stdout.splitlines() if l.startswith("[pesos]")), "pesos do Blender"))
+        return np.load(f"{tmp}/w.npy")[inverso]
+
+
+def pesos_pele(g, pos, nomes, tri=None):
+    """Para cada vértice (coordenadas do jogo): (osso 0, osso 1, peso 1 de 0 a 1), osso 1 = -1 se um só.
+    Com PESOS_BLENDER e os triângulos, os pesos vêm da difusão de calor do Blender (juntas mais macias), com as mesmas
+    regras (o que a distância proíbe fica fora); vértice sem peso do Blender usa a distância."""
     # o segmento pescoço→topo da cabeça vai no osso "head" (o nome da esquerda só marca onde o segmento começa)
     osso_seg = {"neck": "head"}
     ombro, faixa_y = onde_comeca_o_braco(g)
@@ -197,9 +224,18 @@ def pesos_pele(g, pos, nomes):
             dist[g[:, 0] > 20.0, k] = np.inf
     ordem = np.argsort(dist, axis=1)
     tronco = nomes.index("pelvis")
+    calor = pesos_do_blender(g, tri, segs) if PESOS_BLENDER and tri is not None else None
+    if calor is not None:
+        calor = np.where(np.isfinite(dist), calor, 0.0)
 
     out = []
     for i in range(len(g)):
+        if calor is not None and calor[i].sum() > 1e-3:
+            k0, k1 = np.argsort(-calor[i])[:2]
+            w0, w1c = float(calor[i, k0]), float(calor[i, k1])
+            w = w1c / (w0 + w1c) if w1c > 0 else 0.0
+            out.append((segs[k0][0], segs[k1][0] if w > 0.02 else -1, w if w > 0.02 else 0.0))
+            continue
         k0, k1 = ordem[i, 0], ordem[i, 1]
         d0, d1 = dist[i, k0], dist[i, k1]
         # só divide com o 2º osso numa faixa estreita da junta (FAIXA unidades): com faixa larga a axila da pose T
@@ -440,7 +476,7 @@ def pele_em_blocos(p, nrm, uv, tri, pos, nomes, ossos, cen, resto, varios, bloco
     g = para_jogo(p)
     n = para_jogo(nrm)
     n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]
-    pv = pesos_pele(g, pos, nomes)
+    pv = pesos_pele(g, pos, nomes, tri)
     # triângulo com a ordem dos cantos contra a normal dos vértices (sai assim do Decimate ou do arquivo): o jogo descarta
     # a frente dele e mostra o que está dentro (a calça do Po aparecia na barriga, 15/12); vira para concordar com a normal
     tri = [list(t) for t in tri]

@@ -5,5 +5,6 @@
   "brilho": 0,
   "ajustar_bracos": true,
   "pose_a": true,
-  "ombro_mais": 45
+  "ombro_mais": 45,
+  "pesos_blender": true
 }

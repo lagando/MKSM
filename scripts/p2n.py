@@ -55,7 +55,12 @@ def de_png(entrada, modelo, saida):
     img = Image.open(entrada).convert("RGBA")
     if img.size != (w, h):
         img = img.resize((w, h), Image.LANCZOS)
-    q = img.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
+    # 256 cores: libimagequant quando o Pillow tem (o rosto da Lulu ficava com faixas e contorno quebrado no FASTOCTREE,
+    # 15/12); sem ela (wheels do Pillow sem a biblioteca), o método de antes
+    try:
+        q = img.quantize(colors=256, method=Image.Quantize.LIBIMAGEQUANT)
+    except (ValueError, OSError):
+        q = img.quantize(colors=256, method=Image.Quantize.FASTOCTREE)
     pal = q.getpalette("RGBA") or []
     pal += [0] * (1024 - len(pal))
     grav = bytearray(1024)

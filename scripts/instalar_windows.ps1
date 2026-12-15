@@ -86,7 +86,7 @@ foreach ($item in Get-ChildItem extraido_full) {
 # "Adicionar personagens.bat" depois.
 New-Item -ItemType Directory -Force "$Out\personagens\conversor" | Out-Null
 Copy-Item personagens\* "$Out\personagens" -Recurse -Force
-foreach ($f in 'lutador_novo.py', 'kleber_ps2.py', 'modelo_ps2.py', 'wad.py', 'p2n.py', 'kleber_avaliar.py', 'preparar_blender.py') {
+foreach ($f in 'lutador_novo.py', 'kleber_ps2.py', 'modelo_ps2.py', 'wad.py', 'p2n.py', 'kleber_avaliar.py', 'preparar_blender.py', 'pesos_blender.py') {
     Copy-Item "scripts\$f" "$Out\personagens\conversor\" -Force
 }
 $py = Get-Command py -ErrorAction SilentlyContinue

@@ -86,6 +86,7 @@ def main():
     ap.add_argument("--desce", type=float, default=0.0)
     ap.add_argument("--ajustar-bracos", action="store_true", help="mede as mãos do modelo e ajusta a corrente do braço (desce e estica)")
     ap.add_argument("--sem-bracos", action="store_true", help="pele: modelo sem braços (asas coladas, Galinha); nada segue o braço")
+    ap.add_argument("--pesos-blender", action="store_true", help="pele: pesos pela difusão de calor do Blender (juntas mais macias)")
     ap.add_argument("--ombro-mais", type=float, default=0.0, help="pele: o braço começa N unidades além do ombro nos pesos (gola larga)")
     ap.add_argument("--pose-a", action="store_true", help="pele em pose A (braços inclinados): levanta os braços para a pose T antes")
     ap.add_argument("--sem-colar", action="store_true", help="peças rígidas sem as emendas com a vizinha (o Kleber, feito antes delas)")
@@ -121,6 +122,7 @@ def main():
         kleber_ps2.SEM_BRACOS = a.sem_bracos
         kleber_ps2.POSE_A = a.pose_a
         kleber_ps2.OMBRO_MAIS = a.ombro_mais
+        kleber_ps2.PESOS_BLENDER = a.pesos_blender
         kleber_ps2.COLAR = not a.sem_colar
         kleber_ps2.converter(a.glb, base, f"{tmp}/modelo.ps2bin", desce=a.desce, ajustar=a.ajustar_bracos)
         # atlas 512×256 com o brilho no alfa, no lugar da textura do material; as outras encolhem (teto por lutador)
