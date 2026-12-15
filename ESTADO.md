@@ -4,6 +4,14 @@
 
 Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo primeiro, 03/12). Documento feito para uma IA ou pessoa nova continuar sem contexto. Convenção: **[medido]** = visto em execução, **[lido]** = lido no código, **[memória]** = vem da memória da IA sobre o SDK do PS2, conferir antes de confiar. Este é o documento principal; `PLANO.md` tem o mesmo conteúdo com mais detalhes de investigação.
 
+
+## 15/12 (tarde): pasta personagens/ e versão 1.9
+
+- **`personagens/`** (no git, nas pastas portáteis e nos releases): `prontos/<nome>/` (GLB e atlas preparados + `personagem.json` com os argumentos do `lutador_novo.py`; nada do jogo), `novos/` (a pessoa põe o modelo), `adicionar.py` (prepara os novos no Blender, dá o próximo número livre e instala tudo que falta no `mods/` a partir do jogo de quem roda), atalhos `Adicionar personagens.bat` e `adicionar-personagens.sh` (instalam numpy e pillow se faltar), `LEIA.txt` simples. Testado numa pasta como a portátil: os 6 prontos e um modelo novo (98) instalados de uma vez, o 98 carrega no jogo.
+- **`scripts/copiar_personagens.sh`** põe a pasta (com o conversor em `personagens/conversor/`) numa pasta de jogo; chamado pelo `empacotar_linux.sh`, `build_windows.sh`; o `instalar.sh` e o `instalar_windows.ps1` rodam o `adicionar.py` no fim (sem Python, avisam).
+- Os `mods/` prontos têm o modelo e as texturas do Liu Kang do ISO: não vão para o git nem para os zips; cada um monta os seus.
+- Notas: `notas/release_1.9.md`.
+
 ## Resumo em 03/12/2026
 
 - **15/12 (lutadores novos, `PLANO_LUTADORES_NOVOS.md`, `GUIA_PERSONAGEM_NOVO.md`):** o **Kleber** (personagem 3D do usuário, uma bala com punhos) é o lutador 92: por dentro é o Liu Kang (golpes, especiais, ar, agarrão e fatality, conferida pelo usuário), só com modelo e textura trocados enquanto ele está escolhido; o Liu Kang não muda e os dois jogam juntos no co-op. Camada de mod do WAD (`mksm_mods.cpp`: `mods/wad/<ID>.bin` e `mods/lutadores/<nome>.txt`, sem tocar nos arquivos do jogo), nome no HUD e no painel, número lembrado no save (`lutadores_mc<n>_slot<k>.ini`), pastas portáteis com o `mods/`. Personagem novo: preparar no Blender e `scripts/lutador_novo.py` (provado também no corpo do Kung Lao). Achados: textura de lutador tem o brilho no alfa (a passada de reflexo soma a própria textura), teto de texturas por lutador, modelos de vários objetos (Liu Kang, Kung Lao) e por que outra vaga com o pacote de um lutador não ganha os golpes dele (`ARQUITETURA.md` §5).

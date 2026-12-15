@@ -1,0 +1,42 @@
+PERSONAGENS NOVOS
+=================
+
+Qualquer modelo 3D pode virar lutador. Ele luta com o corpo e os golpes do Liu Kang
+e aparece depois dos lutadores que já existem.
+
+O QUE PRECISA (uma vez só)
+  - Python 3 (python.org; no Windows marque "Add python.exe to PATH")
+  - Blender (blender.org), só para modelos novos
+
+COMO ADICIONAR
+  1. Coloque o modelo na pasta  novos  (formatos: .glb .gltf .fbx .obj .blend).
+     O nome do arquivo vira o nome do lutador (ex.: Robo_Ninja.glb -> ROBO NINJA).
+     Se a textura vier separada, deixe a imagem junto, na mesma pasta.
+  2. Dê dois cliques em:
+       Windows: Adicionar personagens.bat
+       Linux:   adicionar-personagens.sh
+     Espere terminar (o Blender leva alguns minutos por modelo).
+  3. Abra o jogo: Novo jogo -> tela Select Difficulty -> L2/R2 até o nome dele.
+
+DICAS
+  - Melhor resultado: modelo de uma peça só, em pé, de braços abertos (pose T).
+  - Modelo sem braços (asas coladas, bicho de quatro patas): crie ao lado um
+    arquivo  novos/NOME.json  com:  {"sem_bracos": true}
+  - Outras mudanças no mesmo .json: {"altura": 1.5} (tamanho em metros),
+    {"cores": {"Nome do material": [1, 0, 0]}} (cor RGB de 0 a 1).
+  - Cabem 14 lutadores novos (6 já vêm prontos).
+
+SE DER ERRADO
+  - Rode de novo: o que já entrou não é refeito.
+  - Para refazer um personagem: apague a pasta dele em  prontos  e rode de novo.
+  - Para tirar um personagem do jogo: apague  mods/lutadores/NOME.txt  e a pasta
+    prontos/NOME.
+  - Ficou estranho (peças voando, cor errada)? Tente {"altura": ...} ou outro
+    modelo; detalhes técnicos em GUIA_PERSONAGEM_NOVO.md no GitHub do projeto.
+
+---------------------------------------------------------------------------
+NEW CHARACTERS (English)
+  1. Put a 3D model (.glb .gltf .fbx .obj .blend) in the  novos  folder.
+  2. Run  "Adicionar personagens.bat" (Windows) or adicionar-personagens.sh (Linux).
+     Needs Python 3, and Blender for new models.
+  3. In the game: New game -> Select Difficulty -> L2/R2 to the fighter's name.

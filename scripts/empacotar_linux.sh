@@ -26,6 +26,7 @@ cp -rn "$RAIZ/extraido_full/mc0" "$RAIZ/extraido_full/mc1" "$OUT/jogo/" 2>/dev/n
 # pasta de mod (lutadores novos, GUIA_PERSONAGEM_NOVO.md): a da raiz, se houver; os arquivos da pasta portátil que não
 # estão na raiz ficam
 [[ -d "$RAIZ/mods" ]] && rsync -a "$RAIZ/mods/" "$OUT/mods/"
+"$AQUI/scripts/copiar_personagens.sh" "$OUT" # personagens/: adicionar lutadores com um clique (personagens/LEIA.txt)
 
 cat > "$OUT/jogar.sh" <<'EOF'
 #!/usr/bin/env bash

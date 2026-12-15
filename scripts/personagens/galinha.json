@@ -32,7 +32,7 @@
     ]
   },
   "uv": "UVMap",
-  "fonte": "personagens/galinha/chickenV2.blend",
+  "fonte": "modelos/originais/galinha/chickenV2.blend",
   "instalar": {
     "nome": "GALINHA",
     "numero": 97,

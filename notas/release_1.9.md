@@ -1,0 +1,24 @@
+# ShaolinMonks RPG 1.9
+
+## New fighters
+
+- **Six new fighters, numbers 92 to 97**, picked with L2/R2 on the difficulty screen (after the game's fighters): **Kleber** (a bullet with fists), **Seu Siriguejo**, **Po**, **Caranguejo** (crab), **Formiga** (ant) and **Galinha** (chicken). They are 3D models that aren't in the game, each with Liu Kang's body, moves, specials, air attacks, grab and fatality. Nobody is replaced: Liu Kang stays the same and plays together with them in Ko-op.
+- **Saves remember them:** a save made with a new fighter comes back with them (`lutadores_mc<n>_slot<k>.ini`, next to `mksm.ini`: copy it with the save).
+- **Add your own:** the new `personagens` folder has a short `LEIA.txt`. Drop a 3D model (`.glb`, `.gltf`, `.fbx`, `.obj` or `.blend`) in `personagens/novos`, run `Adicionar personagens.bat` (Windows) or `adicionar-personagens.sh` (Linux), and it shows up after the others with the next number. Needs Python 3, and Blender for new models. Best results with a one-piece model standing in a T-pose; models without arms (a chicken's wings) and shape tweaks go in a small `.json` next to the model.
+- **How they are installed:** the fighters' files are built on your PC from your own copy of the game (Liu Kang's model and textures). The installer does it at the end when Python is there; otherwise run the `personagens` shortcut once.
+- **Limits:** up to 14 new fighters for now; everyone moves like Liu Kang (the crab and the chicken stand and fight like him); the chicken has no arms, so punches don't show; in Ko-op with Liu Kang, the HUD shows "LIU KANG" for both.
+
+## Controls
+
+- **Pick a device per player:** in the Controls tab (Select → R3 or F1), each player chooses keyboard, controller 1 or controller 2. Keyboard plus one controller can play two players.
+- **Both players in one tab:** the Controls tab edits the mapping of player 1 and player 2.
+- **Analog stick on keys:** player 1 has the left stick on WASD (the arrows stay on the D-pad); player 2 has their own keys (stick on IJKL, D-pad on the numpad).
+
+## Fixes
+
+- **Fighter panel after Load Game:** the panel to pick a fighter on the difficulty screen showed up again after loading a save and going back to the title.
+- **Two of the same new fighter:** the second one uses the alternate outfit, like the game's own fighters.
+
+## Everything else
+
+Everything from [1.8](https://github.com/lagando/MKSM/releases/tag/v1.8).
