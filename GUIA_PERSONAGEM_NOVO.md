@@ -5,17 +5,26 @@ Receita geral, montada com o Kleber (`PLANO_KLEBER.md` é o histórico dele). **
 ## Caminho rápido (personagem novo chegando)
 
 1. **Avaliar** o arquivo que o usuário mandou (passo 1): triângulos, partes, texturas, esqueleto.
-2. **Preparar no Blender** (passo 2): altura humana (1,80 m), em pé, frente para −Y, cada parte rígida num objeto com o nome do osso onde ela vai (`pelvis` para o corpo; `l_hand`, `r_hand`, `l_foot`, `r_foot`, `head`, `l_forearm`… qualquer osso do corpo escolhido; ou `tronco`, `mao_e`, `mao_d`, `pe_e`, `pe_d`), textura assada num atlas de 512×256, no máximo ~2.800 triângulos no corpo do Liu Kang (~2.400 no do Kung Lao). O `kleber_blender.py` é o exemplo (feito para o Kleber: copie e ajuste partes, cores e punhos).
+2. **Preparar no Blender**, com uma configuração JSON por personagem (`scripts/personagens/<nome>.json`; exemplo: `seu_siriguejo.json`):
+
+```bash
+blender -b --python scripts/preparar_blender.py -- <modelo.fbx> modelos/<nome>/<nome>.glb scripts/personagens/<nome>.json
+```
+
+   A configuração diz: altura (1,80 m), **qual osso cada peça do modelo segue** (`"Left_hand": "l_hand"`; ossos do Liu Kang: `pelvis`, `head`, `l_bicep`, `l_forearm`, `l_hand`, `l_foot`…), a **cor de cada material** quando as texturas do modelo não vieram (pelo nome do PNG que o material pedia: Skin, Shirt, Pants…), a pupila (opcional) e os triângulos (~2.800 no Liu Kang, ~2.400 no Kung Lao). Sai o GLB, o atlas 512×256 e as prévias. Confira a prévia antes de instalar. O `kleber_blender.py` é o do Kleber (feito à mão para ele).
+
 3. **Instalar** (um comando; passos 3–10 feitos pelo script):
 
 ```bash
 python3 scripts/lutador_novo.py --nome NOME --numero 93 --corpo 0 --glb <pasta>/saida.glb --atlas <pasta>/saida_atlas.png
 ```
 
-   `--numero`: 92 em diante, um por personagem (o Kleber é o 92). `--corpo`: o lutador do jogo de quem ele herda corpo e golpes (0 Liu Kang, o mais limpo; 1 Kung Lao: o chapéu dele aparece na cabeça do personagem, ainda sem solução). O script acha os IDs do corpo, o material da textura e uma vaga cortada livre para os arquivos (`arquivos=`), e grava `mods/lutadores/<nome>.txt` e `mods/lutadores/<nome>/`. Se disser "não cabe", volte ao passo 2 com menos triângulos.
+   `--numero`: 92 em diante, um por personagem (o Kleber é o 92, o Seu Siriguejo o 93). `--ajustar-bracos`: mede onde estão as mãos do modelo e desce/estica a corrente do braço do esqueleto até lá (personagem de braços baixos ou compridos; o Seu Siriguejo desceu 322 e esticou 1,5×). `--brilho`: reflexo (60 no metal do Kleber, 30 no Seu Siriguejo). `--corpo`: o lutador do jogo de quem ele herda corpo e golpes (0 Liu Kang, o mais limpo; 1 Kung Lao: o chapéu dele aparece na cabeça do personagem, ainda sem solução). O script acha os IDs do corpo, o material da textura e uma vaga cortada livre para os arquivos (`arquivos=`), e grava `mods/lutadores/<nome>.txt` e `mods/lutadores/<nome>/`. Se disser "não cabe", volte ao passo 2 com menos triângulos.
 4. **Testar:** `MKSM_MODS=$PWD/mods MKSM_SALA=0x62 MKSM_LUTADOR=93` (sala com três Onis longe) e comparar com o lutador do corpo (passo 8, "Como conferir os golpes"). Fatality: passo 8.
 5. **Pastas portáteis:** `scripts/empacotar_linux.sh` e `scripts/build_windows.sh` (copiam o `mods/`).
 6. **Documentar** o que for novo aqui e no `PLANO_LUTADORES_NOVOS.md`.
+
+**Armadilhas da preparação (15/12, Seu Siriguejo):** o FBX trazia uma animação ("Take 001") que o exportador do glTF reaplicava por cima das transformações (as peças saíam em lugares absurdos; agora a preparação apaga as animações); peças filhas de outras peças (a preparação tira a hierarquia guardando a posição); texturas que o modelo pede e não vieram (a preparação pinta pela cor da configuração). Arquivos do personagem (FBX, GLB, atlas) ficam em `modelos/` na raiz, fora do git.
 
 ## 1. Receber e avaliar o modelo
 

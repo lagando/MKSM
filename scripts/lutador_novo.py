@@ -11,6 +11,7 @@ uso: lutador_novo.py --nome KLEBER --numero 92 --corpo 0 --glb kleber/kleber_ps2
               assim ele e o lutador do corpo jogam juntos no co-op
   --brilho    reflexo do metal/pele, 0–255 (alfa da textura; 60 no Kleber)
   --desce     quanto os braços do esqueleto descem (o Kleber, com os ombros na altura dos olhos, usou 454)
+  --ajustar-bracos  mede onde estão as mãos do modelo e desce e estica a corrente do braço até lá (Seu Siriguejo)
   --manter    objetos do modelo do corpo que ficam (pelo nome dos ossos; padrão no Liu Kang: dragon, o dragão da fatality)
 
 Faz: lê os IDs do modelo e das texturas do corpo na tabela do executável (0x4D6988), extrai os dois do WAD, converte o
@@ -20,6 +21,7 @@ Depois: scripts/empacotar_linux.sh e scripts/build_windows.sh levam o mods/ para
 """
 import argparse
 import os
+import shutil
 import struct
 import sys
 import tempfile
@@ -82,6 +84,7 @@ def main():
     ap.add_argument("--arquivos", type=int)
     ap.add_argument("--brilho", type=int, default=60)
     ap.add_argument("--desce", type=float, default=0.0)
+    ap.add_argument("--ajustar-bracos", action="store_true", help="mede as mãos do modelo e ajusta a corrente do braço (desce e estica)")
     ap.add_argument("--manter", default=None)
     ap.add_argument("--max-vertices", type=int, default=250)
     ap.add_argument("--jogo", default="extraido_full")
@@ -111,7 +114,7 @@ def main():
         mat = next(((n, t) for n, t in materiais(base) if t >= 0), (0, 0))
         kleber_ps2.TEXTURA, kleber_ps2.MAX_VERTICES = mat[0], a.max_vertices
         kleber_ps2.MANTER = [x for x in manter.split(",") if x]
-        kleber_ps2.converter(a.glb, base, f"{tmp}/modelo.ps2bin", desce=a.desce)
+        kleber_ps2.converter(a.glb, base, f"{tmp}/modelo.ps2bin", desce=a.desce, ajustar=a.ajustar_bracos)
         # atlas 512×256 com o brilho no alfa, no lugar da textura do material; as outras encolhem (teto por lutador)
         wad.extrair(a.jogo, TEXTURAS_512, f"{tmp}/t512.wad")
         p2n.pacote(f"{tmp}/t512.wad", a.atlas, f"{tmp}/t512_novo.wad", a.brilho)
@@ -122,8 +125,8 @@ def main():
         # EWDF com o cabeçalho das entradas do corpo (a entrada onde são servidos não importa)
         wad.para_mod(a.jogo, tmp, id_modelo, f"{tmp}/modelo.ps2bin")
         wad.para_mod(a.jogo, tmp, id_tex, f"{tmp}/texturas.wad")
-        os.replace(f"{tmp}/wad/{id_modelo}.bin", os.path.join(destino, "modelo.bin"))
-        os.replace(f"{tmp}/wad/{id_tex}.bin", os.path.join(destino, "texturas.bin"))
+        shutil.move(f"{tmp}/wad/{id_modelo}.bin", os.path.join(destino, "modelo.bin"))  # /tmp pode ser outro disco
+        shutil.move(f"{tmp}/wad/{id_tex}.bin", os.path.join(destino, "texturas.bin"))
     registro = os.path.join(a.mods, "lutadores", pasta_nome + ".txt")
     with open(registro, "w") as f:
         f.write(f"# {a.nome}: lutador {a.numero}, com o corpo e os golpes do lutador {a.corpo} (scripts/lutador_novo.py)\n")

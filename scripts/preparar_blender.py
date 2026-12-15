@@ -1,0 +1,240 @@
+"""Prepara um modelo 3D para o jogo no Blender, sem tela, a partir de uma configuração JSON (GUIA_PERSONAGEM_NOVO.md §2).
+
+uso: blender -b --python scripts/preparar_blender.py -- <modelo.fbx|.obj|.glb> <saida.glb> <config.json>
+
+Saída: <saida>.glb (uma malha por osso do jogo, em metros, de pé, frente para −Y, pés em z = 0), <saida>_atlas.png
+(512×256, cores assadas) e <saida>_frente.png / <saida>_lado.png (prévias). Depois: scripts/lutador_novo.py.
+
+Configuração (ex.: scripts/personagens/seu_siriguejo.json):
+  "altura": 1.80                  altura total em metros (o conversor põe 1,80 m = a altura de um lutador do jogo)
+  "partes": {"Body": "pelvis", "Left_hand": "l_hand", ...}
+                                  malha do modelo -> osso do jogo (nomes do esqueleto do Liu Kang: pelvis, chest, head,
+                                  l_bicep, l_forearm, l_hand, l_foot...; "-" tira a malha). Malha sem entrada vai no pelvis.
+  "cores": {"01": [0.8, 0.1, 0.1], ...}
+                                  começo do nome do material -> cor (quando as texturas do modelo não vieram)
+  "pupila": {"materiais": ["09"], "cor": [0, 0, 0], "limite": 0.8}
+                                  opcional: pinta a parte desses materiais virada para a frente (olho sem a textura da pupila)
+  "triangulos": 2800              total depois de reduzir (o que cabe no corpo: ~2.900 no Liu Kang)
+"""
+import json
+import math
+import os
+import sys
+
+import bpy
+import mathutils
+
+ATLAS = (512, 256)
+
+
+def importar(caminho):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    ext = os.path.splitext(caminho)[1].lower()
+    if ext == ".fbx":
+        bpy.ops.import_scene.fbx(filepath=caminho)
+    elif ext == ".obj":
+        bpy.ops.wm.obj_import(filepath=caminho)
+    else:
+        bpy.ops.import_scene.gltf(filepath=caminho)
+    # sem animação: o FBX do Seu Siriguejo traz uma ("Take 001") com posição/rotação/escala das peças, e o exportador do
+    # glTF a avaliava de novo por cima das transformações aplicadas (as peças saíam em lugares absurdos)
+    for o in bpy.data.objects:
+        o.animation_data_clear()
+    # sem hierarquia: no FBX há peças filhas de outras peças (e de vazios/esqueleto); cada uma fica com a posição do mundo
+    for o in list(bpy.data.objects):
+        mw = o.matrix_world.copy()
+        o.parent = None
+        o.matrix_world = mw
+    for o in [o for o in bpy.data.objects if o.type != "MESH"]:  # esqueleto e vazios não servem (rígido por osso)
+        bpy.data.objects.remove(o, do_unlink=True)
+    malhas = [o for o in bpy.data.objects if o.type == "MESH"]
+    for o in malhas:
+        o.modifiers.clear()
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in malhas:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = malhas[0]
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    return malhas
+
+
+def pintar(malhas, cores, pupila):
+    """Cada material com a cor da configuração (o modelo pode pedir texturas que não vieram)."""
+    for m in {m for o in malhas for m in o.data.materials if m}:
+        cor = next((c for k, c in cores.items() if m.name.startswith(k)), None)
+        if cor is None:
+            print(f"[preparar] material {m.name} sem cor na configuração: fica cinza")
+            cor = [0.6, 0.6, 0.6]
+        m.use_nodes = True
+        arv = m.node_tree
+        arv.nodes.clear()
+        saida = arv.nodes.new("ShaderNodeOutputMaterial")
+        bsdf = arv.nodes.new("ShaderNodeBsdfPrincipled")
+        arv.links.new(bsdf.outputs["BSDF"], saida.inputs["Surface"])
+        bsdf.inputs["Base Color"].default_value = (*cor, 1)
+        if pupila and any(m.name.startswith(k) for k in pupila["materiais"]):
+            # a parte virada para a frente (−Y) fica com a cor da pupila
+            geo = arv.nodes.new("ShaderNodeNewGeometry")
+            prod = arv.nodes.new("ShaderNodeVectorMath")
+            prod.operation = "DOT_PRODUCT"
+            prod.inputs[1].default_value = (0, -1, 0)
+            maior = arv.nodes.new("ShaderNodeMath")
+            maior.operation = "GREATER_THAN"
+            maior.inputs[1].default_value = pupila.get("limite", 0.8)
+            mix = arv.nodes.new("ShaderNodeMix")
+            mix.data_type = "RGBA"
+            mix.inputs[6].default_value = (*cor, 1)
+            mix.inputs[7].default_value = (*pupila["cor"], 1)
+            arv.links.new(geo.outputs["Normal"], prod.inputs[0])
+            arv.links.new(prod.outputs["Value"], maior.inputs[0])
+            arv.links.new(maior.outputs["Value"], mix.inputs[0])
+            arv.links.new(mix.outputs[2], bsdf.inputs["Base Color"])
+        m.diffuse_color = (*cor, 1)
+
+
+def juntar(nome, objs):
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    if len(objs) > 1:
+        bpy.ops.object.join()
+    o = bpy.context.view_layer.objects.active
+    o.name = o.data.name = nome
+    return o
+
+
+def triangulos(o):
+    return sum(len(p.vertices) - 2 for p in o.data.polygons)
+
+
+def escalar(partes, altura):
+    """Pés em z = 0, centro em x/y = 0 e a altura total pedida."""
+    vs = [o.matrix_world @ v.co for o in partes for v in o.data.vertices]
+    zmin, zmax = min(v.z for v in vs), max(v.z for v in vs)
+    cx = (min(v.x for v in vs) + max(v.x for v in vs)) / 2
+    cy = (min(v.y for v in vs) + max(v.y for v in vs)) / 2
+    s = altura / max(1e-9, zmax - zmin)
+    for o in partes:
+        o.location = (-cx * s, -cy * s, -zmin * s)
+        o.scale = (s, s, s)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in partes:
+        o.select_set(True)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+
+
+def reduzir(partes, total):
+    agora = sum(triangulos(o) for o in partes)
+    if not total or agora <= total:
+        return
+    for o in partes:
+        mod = o.modifiers.new("reduzir", "DECIMATE")
+        mod.ratio = total / agora
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
+def assar(partes, saida):
+    """UVs de todas as partes num atlas só, e a cor (sem luz: o jogo acende do jeito dele) assada nele."""
+    cena = bpy.context.scene
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in partes:
+        o.select_set(True)
+        o.data.uv_layers.new(name="atlas")
+        o.data.uv_layers.active = o.data.uv_layers["atlas"]
+    bpy.context.view_layer.objects.active = partes[0]
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.03)
+    bpy.ops.uv.pack_islands(margin=0.02)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    img = bpy.data.images.new("atlas", *ATLAS)
+    for o in partes:
+        for mat in o.data.materials:
+            arv = mat.node_tree
+            no = arv.nodes.new("ShaderNodeTexImage")
+            no.image = img
+            uv = arv.nodes.new("ShaderNodeUVMap")
+            uv.uv_map = "atlas"
+            arv.links.new(uv.outputs["UV"], no.inputs["Vector"])
+            arv.nodes.active = no
+    cena.render.engine = "CYCLES"
+    cena.cycles.device = "CPU"
+    cena.cycles.samples = 4
+    cena.render.bake.margin = 6
+    cena.render.bake.use_pass_direct = cena.render.bake.use_pass_indirect = False
+    cena.render.bake.use_pass_color = True
+    bpy.ops.object.bake(type="DIFFUSE")
+    caminho = f"{saida}_atlas.png"
+    img.filepath_raw = caminho
+    img.file_format = "PNG"
+    img.save()
+    for o in partes:  # material final: só o atlas
+        final = bpy.data.materials.new(f"atlas_{o.name}")
+        final.use_nodes = True
+        arv = final.node_tree
+        bsdf = arv.nodes["Principled BSDF"]
+        t = arv.nodes.new("ShaderNodeTexImage")
+        t.image = img
+        uv = arv.nodes.new("ShaderNodeUVMap")
+        uv.uv_map = "atlas"
+        arv.links.new(uv.outputs["UV"], t.inputs["Vector"])
+        arv.links.new(t.outputs["Color"], bsdf.inputs["Base Color"])
+        bsdf.inputs["Roughness"].default_value = 1.0
+        o.data.materials.clear()
+        o.data.materials.append(final)
+        for k in [u.name for u in o.data.uv_layers if u.name != "atlas"]:
+            o.data.uv_layers.remove(o.data.uv_layers[k])
+    return caminho
+
+
+def previa(saida, altura):
+    cena = bpy.context.scene
+    cena.render.engine = "BLENDER_WORKBENCH"
+    cena.display.shading.color_type = "TEXTURE"
+    cena.display.shading.light = "STUDIO"
+    cena.render.resolution_x, cena.render.resolution_y = 800, 640
+    cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+    cena.collection.objects.link(cam)
+    cena.camera = cam
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = altura * 1.9
+    for nome, pos, rot in (("frente", (0, -5, altura / 2), (math.pi / 2, 0, 0)), ("lado", (5, 0, altura / 2), (math.pi / 2, 0, math.pi / 2))):
+        cam.location, cam.rotation_euler = pos, rot
+        cena.render.filepath = f"{saida}_{nome}.png"
+        bpy.ops.render.render(write_still=True)
+        print(f"[preparar] prévia {cena.render.filepath}")
+
+
+def main():
+    a = sys.argv[sys.argv.index("--") + 1:]
+    if len(a) < 3:
+        sys.exit(__doc__)
+    modelo, saida, cfg = a[0], a[1], json.load(open(a[2]))
+    altura = cfg.get("altura", 1.80)
+    malhas = importar(modelo)
+    pintar(malhas, cfg.get("cores", {}), cfg.get("pupila"))
+    grupos = {}
+    for o in malhas:
+        osso = cfg.get("partes", {}).get(o.name, "pelvis")
+        if osso == "-":
+            bpy.data.objects.remove(o, do_unlink=True)
+            continue
+        grupos.setdefault(osso, []).append(o)
+    partes = [juntar(osso, objs) for osso, objs in grupos.items()]
+    escalar(partes, altura)
+    antes = sum(triangulos(o) for o in partes)
+    reduzir(partes, cfg.get("triangulos", 2800))
+    print(f"[preparar] partes {[o.name for o in partes]}; {antes} -> {sum(triangulos(o) for o in partes)} triângulos")
+    base = os.path.splitext(saida)[0]
+    print(f"[preparar] atlas {assar(partes, base)}")
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in partes:
+        o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=saida, export_format="GLB", use_selection=True, export_animations=False)
+    print(f"[preparar] exportado {saida}")
+    previa(base, altura)
+
+
+main()

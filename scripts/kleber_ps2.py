@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Converte o GLB preparado no Blender (scripts/kleber_blender.py) para o modelo do jogo, "2EMP" (PLANO_KLEBER.md K4).
 
-uso: kleber_ps2.py <preparado.glb> <modelo_base.ps2bin> <saida.ps2bin> [--desce-braco=454]
+uso: kleber_ps2.py <preparado.glb> <modelo_base.ps2bin> <saida.ps2bin> [--desce-braco=454] [--estica-braco=1] [--ajustar-bracos]
 
 O modelo de base dá o cabeçalho e o esqueleto (o corpo que o personagem ocupa; ver GUIA_PERSONAGEM_NOVO.md). Cada parte do
 GLB (malha com o nome da parte) vira blocos presos a um osso inteiro (PARTES), sem pesos divididos. A corrente de cada braço
@@ -86,7 +86,33 @@ def braco(ossos):
     return out
 
 
-def converter(entrada, base, saida, desce=454.0):
+def clavicula(ossos, i):
+    """Índice da clavícula de onde o osso i pende (−1 se não pende de nenhuma)."""
+    while i >= 0:
+        if ossos[i]["nome"].endswith("_clavicle"):
+            return i
+        i = ossos[i]["pai"]
+    return -1
+
+
+def ajuste_dos_bracos(partes, pos):
+    """--ajustar-bracos: mede onde estão as mãos do modelo (partes mao_e/mao_d ou l_hand/r_hand) e devolve (desce,
+    estica): quanto a corrente do braço desce e quanto ela estica para os lados (a partir da clavícula) para o osso da mão
+    cair nelas. Ex.: o Seu Siriguejo tem os braços na altura da barriga e as garras bem longe do corpo."""
+    ys, ks = [], []
+    for nomes_parte, osso, clav in ((("mao_e", "l_hand"), "l_hand", "l_clavicle"), (("mao_d", "r_hand"), "r_hand", "r_clavicle")):
+        pts = [para_jogo(p) for n in nomes_parte for p, _, _, _ in partes.get(n, [])]
+        if not pts or osso not in pos or clav not in pos:
+            continue
+        c = np.concatenate(pts).mean(axis=0)
+        ys.append(c[1] - pos[osso][1])
+        ks.append((c[0] - pos[clav][0]) / (pos[osso][0] - pos[clav][0]))
+    if not ys:
+        raise SystemExit("--ajustar-bracos: o modelo não tem partes de mão (mao_e/mao_d ou l_hand/r_hand)")
+    return float(np.mean(ys)), float(np.mean(ks))
+
+
+def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     ossos, blocos_base, d = modelo_ps2.ler(base)
     objs = modelo_ps2.objetos(d)
     if objs:  # vários objetos (Liu Kang): os blocos de cada um, para achar o centro e o objeto do corpo
@@ -97,13 +123,20 @@ def converter(entrada, base, saida, desce=454.0):
     pos = {o["nome"]: list(o["pos"]) for o in ossos}
     cen = centro(blocos_base, ossos)
     abaixa = braco(ossos)
-    for i in abaixa:  # y do jogo é negativo para cima: descer = somar
+    partes = partes_do_glb(entrada)
+    if ajustar:
+        desce, estica = ajuste_dos_bracos(partes, pos)
+        print(f"braços: descem {desce:.0f} unidades e esticam x{estica:.2f}")
+    clav = {i: clavicula(ossos, i) for i in abaixa}
+    xclav = {i: pos[nomes[c]][0] for i, c in clav.items()}
+    for i in abaixa:  # y do jogo é negativo para cima: descer = somar; esticar = afastar da clavícula (x)
         pos[nomes[i]][1] += desce
+        pos[nomes[i]][0] = xclav[i] + (pos[nomes[i]][0] - xclav[i]) * estica
     # campos 18–31 do vértice: 18–26 são as posições relativas ao 2º–4º osso (zero com um osso só); 27–31 do modelo de base
     resto = b"\0" * 18 + blocos_base[0]["brutos"][54:64]
     blocos = []
     total_tri = 0
-    for nome, prims in partes_do_glb(entrada).items():
+    for nome, prims in partes.items():
         # nome da parte (tronco, mao_e...) ou o nome de um osso do corpo (l_forearm, head...): a malha vai inteira nele
         osso = PARTES.get(nome, nome)
         if osso not in nomes:
@@ -150,11 +183,11 @@ def converter(entrada, base, saida, desce=454.0):
                 blocos.append({"ossos": [bi, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF], "brutos": bytes(brutos), "indices": indices, "nfaixas": len(tris)})
                 total_tri += len(tris)
     if objs:
-        arquivo = anexar(d, objs, ossos, abaixa, desce, blocos)
+        arquivo = anexar(d, objs, ossos, abaixa, pos, blocos)
     else:
         esq = bytearray(d[0xD4:0xD4 + 0x4C * len(ossos)])
         for i in abaixa:
-            struct.pack_into("<f", esq, i * 0x4C + 0x2C + 4, pos[nomes[i]][1])
+            struct.pack_into("<2f", esq, i * 0x4C + 0x2C, pos[nomes[i]][0], pos[nomes[i]][1])
         cab = bytearray(d[:0xD4])
         struct.pack_into("<I", cab, 0xC8, len(blocos))
         arquivo = modelo_ps2.gravar(cab, esq, blocos)
@@ -163,7 +196,7 @@ def converter(entrada, base, saida, desce=454.0):
     return arquivo
 
 
-def anexar(d, objs, ossos, abaixa, desce, blocos):
+def anexar(d, objs, ossos, abaixa, pos, blocos):
     """Modelo de vários objetos (Liu Kang): nada muda de lugar (há ponteiros absolutos no arquivo). Os braços descem em
     todas as cópias do esqueleto; os outros objetos (tiras de pano, o dragão) ficam com os vértices no osso (somem); os
     blocos do personagem vão no fim do arquivo, e o descritor do objeto do corpo passa a apontar para eles."""
@@ -171,9 +204,8 @@ def anexar(d, objs, ossos, abaixa, desce, blocos):
     corpo = None
     for desc, nblk, prim, prox in objs:
         esq = desc + 0x18
-        for i in abaixa:
-            y = struct.unpack_from("<f", out, esq + i * 0x4C + 0x30)[0]
-            struct.pack_into("<f", out, esq + i * 0x4C + 0x30, y + desce)
+        for i in abaixa:  # as cópias do esqueleto são iguais à primeira: a mesma posição ajustada em todas
+            struct.pack_into("<2f", out, esq + i * 0x4C + 0x2C, pos[ossos[i]["nome"]][0], pos[ossos[i]["nome"]][1])
         nomes_obj = {ossos[b["osso"]]["nome"] for b in modelo_ps2.ler_blocos(d, prim, nblk) if b["osso"] < len(ossos)}
         if "head" in nomes_obj:
             corpo = (desc, prox)
@@ -222,7 +254,8 @@ if __name__ == "__main__":
     assert autoteste()
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     desce = next((float(a.split("=")[1]) for a in sys.argv if a.startswith("--desce-braco=")), 454.0)
+    estica = next((float(a.split("=")[1]) for a in sys.argv if a.startswith("--estica-braco=")), 1.0)
     if len(args) != 3:
         print(__doc__)
         sys.exit(2)
-    converter(*args, desce=desce)
+    converter(*args, desce=desce, estica=estica, ajustar="--ajustar-bracos" in sys.argv)

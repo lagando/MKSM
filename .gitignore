@@ -40,3 +40,4 @@ mksm.ini
 .claude/settings.local.json
 __pycache__/
 /mods/
+/modelos/
