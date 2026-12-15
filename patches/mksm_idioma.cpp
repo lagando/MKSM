@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <fstream>
 #include <map>
+#include <mutex>
 #include <sstream>
 #include <unordered_map>
 #include <vector>
@@ -529,7 +530,12 @@ namespace mksm_idioma
             int idioma = -1;
             std::vector<std::pair<uint32_t, uint32_t>> trocados; // número, ponteiro original
             bool original = false;                              // jogo_original.txt já gravado
+            int extraVersao = -1;
         } g_jogo;
+        // textos trocados pelo runtime por cima do idioma (nome do lutador novo na vaga emprestada); outra thread grava
+        std::mutex g_extraMutex;
+        std::map<uint32_t, std::string> g_extra;
+        std::atomic<int> g_extraVersao{0};
 
         // falas_<código>.json para cada idioma menos o inglês: as falas e a narração que ele ainda não tem, com o original e
         // "traducao" vazia. Só é criado quando não existe: o arquivo de quem está traduzindo nunca é regravado.
@@ -607,6 +613,18 @@ namespace mksm_idioma
     }
     const char *tr(const std::string &pt) { return tr(pt.c_str()); }
 
+    void sobrepoe(uint32_t num, const char *texto)
+    {
+        {
+            std::lock_guard<std::mutex> trava(g_extraMutex);
+            if (texto)
+                g_extra[num] = texto;
+            else
+                g_extra.erase(num);
+        }
+        g_extraVersao.fetch_add(1, std::memory_order_release);
+    }
+
     void aplicaJogo(uint8_t *rd)
     {
         const uint32_t tab = rd32(rd, kTabela), crc = rd32(rd, kTabela + 4u);
@@ -622,14 +640,22 @@ namespace mksm_idioma
         const int idioma = atual(); // antes de gravar: carrega os idiomas e cria a pasta idiomas/
         if (!g_jogo.original && g_jogo.trocados.empty())
             gravaOriginal(rd, tab, n), gravaFalas(rd, tab, n), g_jogo.original = true;
-        if (g_jogo.idioma == idioma)
+        const int extraVersao = g_extraVersao.load(std::memory_order_acquire);
+        if (g_jogo.idioma == idioma && g_jogo.extraVersao == extraVersao)
             return;
+        g_jogo.extraVersao = extraVersao;
         for (const auto &[num, original] : g_jogo.trocados) // volta ao texto do jogo
             wr32(rd, tab + num * 4u, original);
         g_jogo.trocados.clear();
         g_jogo.idioma = idioma;
         uint32_t livre = kBase;
-        for (const auto &[num, texto] : lista()[static_cast<size_t>(idioma)].jogo)
+        auto textos = lista()[static_cast<size_t>(idioma)].jogo;
+        {
+            std::lock_guard<std::mutex> trava(g_extraMutex);
+            for (const auto &[num, texto] : g_extra)
+                textos[num] = paraJogo(texto);
+        }
+        for (const auto &[num, texto] : textos)
         {
             const uint32_t original = num < n ? rd32(rd, tab + num * 4u) : 0u;
             if (!ponteiroDoJogo(original))

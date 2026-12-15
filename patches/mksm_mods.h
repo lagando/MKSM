@@ -18,4 +18,19 @@ namespace mksm_mods
     void corrige(uint32_t lbn, uint8_t *dst, size_t bytes);
     // Lê a pasta de mods e planeja onde cada um fica (uma vez; pastaJogo = a pasta do ELF, com os pedaços do WAD).
     void prepara(const std::filesystem::path &pastaJogo);
+
+    // Lutadores novos (PLANO_LUTADORES_NOVOS.md §1b, L2): mods/lutadores/<nome>.txt com numero=, nome=, vaga=, modelo=,
+    // texturas= (arquivos EWDF do scripts/wad.py mod, caminho relativo ao .txt). O número é o do lado de fora (92 em
+    // diante); o jogo só vê a vaga física emprestada.
+    struct Lutador
+    {
+        int numero = -1, vaga = -1;
+        std::string nome;
+    };
+    const Lutador *lutador(int numero);           // nullptr se não for um lutador registrado
+    int lutadorNoIndice(int i);                   // i-ésimo registrado (número), -1 depois do último
+    // Antes de montar a sala: os lutadores novos escolhidos (até 2; -1 = nenhum) pegam a vaga deles no índice do WAD na
+    // RAM (modelo e texturas, IDs lidos da tabela de pacotes 0x4D6988); as vagas não usadas voltam às entradas originais.
+    // Devolve a vaga física de cada um (ou o próprio número, se não for lutador novo).
+    void aplica(uint8_t *rdram, const int numeros[2], int vagas[2]);
 }

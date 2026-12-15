@@ -33,7 +33,22 @@ namespace mksm_mods
             int pedaco = -1;      // onde coube
             uint64_t offset = 0;  // no arquivo lógico do WAD
             uint32_t descomprimido = 0; // EWDF: tamanho descomprimido (0 = arquivo cru)
+            int lutador = -1;     // arquivo de lutador novo (não entra no índice no boot, só por aplica)
         };
+        struct LutadorReg
+        {
+            Lutador info;
+            std::filesystem::path modelo, texturas;
+        };
+        std::vector<LutadorReg> g_lutadores;
+        uint8_t *g_indice = nullptr; // índice do WAD na RAM (cópia do jogo), achado na leitura
+        uint32_t g_nIndice = 0;
+        struct Troca
+        {
+            uint32_t id;
+            uint64_t original, nova;
+        };
+        std::vector<Troca> g_trocas; // entradas trocadas por aplica()
         struct Pedaco
         {
             uint64_t tamanho = 0; // real
@@ -76,6 +91,51 @@ namespace mksm_mods
                     std::memcpy(&m.descomprimido, cab + 4, 4);
                 g_mods.push_back(m);
             }
+            for (const auto &e : std::filesystem::directory_iterator(raiz / "lutadores", ec))
+            {
+                if (!e.is_regular_file() || e.path().extension() != ".txt")
+                    continue;
+                LutadorReg r;
+                std::ifstream f(e.path());
+                for (std::string linha; std::getline(f, linha);)
+                {
+                    const size_t eq = linha.find('=');
+                    if (linha.empty() || linha[0] == '#' || eq == std::string::npos)
+                        continue;
+                    std::string k = linha.substr(0, eq), v = linha.substr(eq + 1);
+                    while (!v.empty() && (v.back() == '\r' || v.back() == ' '))
+                        v.pop_back();
+                    if (k == "numero") r.info.numero = std::atoi(v.c_str());
+                    else if (k == "vaga") r.info.vaga = std::atoi(v.c_str());
+                    else if (k == "nome") r.info.nome = v;
+                    else if (k == "modelo") r.modelo = e.path().parent_path() / v;
+                    else if (k == "texturas") r.texturas = e.path().parent_path() / v;
+                }
+                // 92 em diante: abaixo disso são os números do jogo
+                if (r.info.numero < 92 || r.info.vaga < 0 || r.info.vaga > 90 || r.info.nome.empty() || lutador(r.info.numero))
+                {
+                    std::fprintf(stderr, "[mods] %s: registro incompleto ou número repetido (numero>=92, nome, vaga 0-90)\n", e.path().string().c_str());
+                    continue;
+                }
+                const int k = static_cast<int>(g_lutadores.size());
+                for (const auto *arq : {&r.modelo, &r.texturas})
+                    if (!arq->empty())
+                    {
+                        Mod m{0, *arq, std::filesystem::file_size(*arq, ec)};
+                        char cab[8] = {};
+                        std::ifstream a(*arq, std::ios::binary);
+                        if (!a.read(cab, 8) || std::memcmp(cab, "EWDF", 4) != 0)
+                        {
+                            std::fprintf(stderr, "[mods] %s: precisa estar em EWDF (scripts/wad.py mod)\n", arq->string().c_str());
+                            continue;
+                        }
+                        std::memcpy(&m.descomprimido, cab + 4, 4);
+                        m.lutador = k;
+                        m.id = arq == &r.modelo ? 1u : 2u; // 1 = modelo, 2 = texturas (o ID de verdade vem da vaga)
+                        g_mods.push_back(m);
+                    }
+                g_lutadores.push_back(r);
+            }
             if (g_mods.empty())
                 return;
             for (int i = 0; i < 7; ++i)
@@ -107,7 +167,7 @@ namespace mksm_mods
                 wad.read(reinterpret_cast<char *>(&n), 4);
                 for (size_t k = 0; wad && k < g_mods.size(); ++k)
                 {
-                    if (g_mods[k].id - kPrimeiroId >= n)
+                    if (g_mods[k].lutador >= 0 || g_mods[k].id - kPrimeiroId >= n)
                         continue;
                     uint64_t e = 0;
                     wad.seekg(0x20 + static_cast<std::streamoff>(g_mods[k].id - kPrimeiroId) * 8);
@@ -126,8 +186,8 @@ namespace mksm_mods
             {
                 const int pref = m.pedaco;
                 int melhor = pref >= 0 && pref < 7 && g_pedacos[pref].tamanho && usado[pref] + m.bytes <= kPedaco ? pref : -1;
-                for (int i = 0; pref != melhor && i < 7; ++i) // sem espaço no pedaço da original: o de maior sobra
-                    if (g_pedacos[i].tamanho && usado[i] + m.bytes <= kPedaco && (melhor < 0 || kPedaco - usado[i] > kPedaco - usado[melhor]))
+                for (int i = 0; (pref < 0 || melhor != pref) && i < 7; ++i) // sem espaço no pedaço da original (ou sem original): o de maior sobra
+                    if (g_pedacos[i].tamanho && usado[i] + m.bytes <= kPedaco && (melhor < 0 || usado[i] < usado[melhor]))
                         melhor = i;
                 if (melhor < 0)
                 {
@@ -140,7 +200,68 @@ namespace mksm_mods
             }
             for (int i = 0; i < 7; ++i)
                 g_pedacos[i].extras = static_cast<uint32_t>((usado[i] - (g_pedacos[i].tamanho + kSetor - 1) / kSetor * kSetor) / kSetor);
-            std::fprintf(stderr, "[mods] %zu entradas do WAD em %s\n", g_mods.size(), (raiz / "wad").string().c_str());
+            std::fprintf(stderr, "[mods] %zu arquivos (%zu lutadores novos) em %s\n", g_mods.size(), g_lutadores.size(), raiz.string().c_str());
+        }
+
+        // entrada do índice que aponta para o mod: cru = simples (offset e tamanho de 32 bits); EWDF = comprimida (bit 63;
+        // setor nos bits 0–21; EWDF + 8 nos bits 22–40; buffer de saída nos 41–62), como as do jogo (MODDING.md §8)
+        uint64_t entrada(const Mod &m)
+        {
+            const uint64_t saida = ((static_cast<uint64_t>(m.descomprimido) + 15) & ~15ull) + 16;
+            return m.descomprimido ? (1ull << 63) | (saida << 41) | ((m.bytes + 8) << 22) | (m.offset / kSetor)
+                                   : (static_cast<uint64_t>(m.bytes) << 32) | static_cast<uint32_t>(m.offset);
+        }
+    }
+
+    const Lutador *lutador(int numero)
+    {
+        for (const LutadorReg &r : g_lutadores)
+            if (r.info.numero == numero)
+                return &r.info;
+        return nullptr;
+    }
+
+    int lutadorNoIndice(int i) { return i >= 0 && i < static_cast<int>(g_lutadores.size()) ? g_lutadores[static_cast<size_t>(i)].info.numero : -1; }
+
+    void aplica(uint8_t *rdram, const int numeros[2], int vagas[2])
+    {
+        std::lock_guard<std::mutex> trava(g_mutex);
+        for (int j = 0; j < 2; ++j)
+        {
+            const Lutador *l = lutador(numeros[j]);
+            vagas[j] = l ? l->vaga : numeros[j];
+        }
+        if (!g_indice)
+            return;
+        auto escreve = [](uint32_t id, uint64_t valor) {
+            if (id >= kPrimeiroId && id - kPrimeiroId < g_nIndice)
+                std::memcpy(g_indice + 0x20 + static_cast<size_t>(id - kPrimeiroId) * 8, &valor, 8);
+        };
+        for (const Troca &t : g_trocas) // volta tudo e reaplica: troca de lutador entre salas
+            escreve(t.id, t.original);
+        g_trocas.clear();
+        for (int j = 0; j < 2; ++j)
+        {
+            const Lutador *l = lutador(numeros[j]);
+            if (!l)
+                continue;
+            // linha da vaga na tabela de pacotes (0x30 bytes): +0xC modelo, +0x10 texturas
+            uint32_t ids[3] = {};
+            std::memcpy(&ids[1], rdram + 0x4D6988u + static_cast<uint32_t>(l->vaga) * 0x30u + 0xCu, 4);
+            std::memcpy(&ids[2], rdram + 0x4D6988u + static_cast<uint32_t>(l->vaga) * 0x30u + 0x10u, 4);
+            for (const Mod &m : g_mods)
+            {
+                if (m.lutador < 0 || m.pedaco < 0 || g_lutadores[static_cast<size_t>(m.lutador)].info.numero != l->numero)
+                    continue;
+                const uint32_t id = ids[m.id];
+                if (id < kPrimeiroId || id - kPrimeiroId >= g_nIndice)
+                    continue;
+                uint64_t antes = 0;
+                std::memcpy(&antes, g_indice + 0x20 + static_cast<size_t>(id - kPrimeiroId) * 8, 8);
+                g_trocas.push_back({id, antes, entrada(m)});
+                escreve(id, entrada(m));
+            }
+            std::fprintf(stderr, "[mods] %s (%d) na vaga %d\n", l->nome.c_str(), l->numero, l->vaga);
         }
     }
 
@@ -192,19 +313,20 @@ namespace mksm_mods
             return;
         uint32_t n = 0;
         std::memcpy(&n, dst + 0xC, 4);
+        std::lock_guard<std::mutex> trava(g_mutex);
         for (const Mod &m : g_mods)
         {
             const uint64_t pos = 0x20 + static_cast<uint64_t>(m.id - kPrimeiroId) * 8;
-            if (m.pedaco < 0 || m.id - kPrimeiroId >= n || pos + 8 > bytes)
+            if (m.lutador >= 0 || m.pedaco < 0 || m.id - kPrimeiroId >= n || pos + 8 > bytes)
                 continue;
-            // cru: entrada simples (offset e tamanho de 32 bits). EWDF: comprimida (bit 63; setor nos bits 0–21; EWDF + 8 nos
-            // bits 22–40; buffer de saída nos 41–62), como as do jogo (MODDING.md §8)
-            const uint64_t saida = ((static_cast<uint64_t>(m.descomprimido) + 15) & ~15ull) + 16;
-            const uint64_t entrada = m.descomprimido
-                ? (1ull << 63) | (saida << 41) | ((m.bytes + 8) << 22) | (m.offset / kSetor)
-                : (static_cast<uint64_t>(m.bytes) << 32) | static_cast<uint32_t>(m.offset);
-            std::memcpy(dst + pos, &entrada, 8);
+            const uint64_t e = entrada(m);
+            std::memcpy(dst + pos, &e, 8);
         }
+        // o jogo guarda o índice e consulta a cada carga: aplica() reescreve aqui as entradas das vagas emprestadas
+        g_indice = dst, g_nIndice = static_cast<uint32_t>(std::min<uint64_t>(n, (bytes - 0x20) / 8));
+        for (const Troca &t : g_trocas) // índice relido: as vagas emprestadas continuam emprestadas
+            if (t.id - kPrimeiroId < g_nIndice)
+                std::memcpy(dst + 0x20 + static_cast<size_t>(t.id - kPrimeiroId) * 8, &t.nova, 8);
         std::fprintf(stderr, "[mods] índice do WAD corrigido\n");
     }
 

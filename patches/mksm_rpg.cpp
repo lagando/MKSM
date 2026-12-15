@@ -8,6 +8,7 @@
 // Com o modo desligado, cada troca chama a original sem tocar em nada (regra 1 do plano).
 #include "mksm_rpg.h"
 #include "mksm_idioma.h"
+#include "mksm_mods.h"
 #include "ps2x/iop/savestate_io.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -661,9 +662,21 @@ namespace mksm_rpg
                 if (g_fighterPending || testEveryRoom)
                     if (const uint32_t save = saveBlock(rdram))
                     {
+                        // lutador novo (92 em diante, mods/lutadores): o jogo recebe a vaga física, com o modelo e as
+                        // texturas dele no índice do WAD (PLANO_LUTADORES_NOVOS.md L2)
+                        int vagas[2] = {g_fighter[0], g_fighter[1]};
+                        mksm_mods::aplica(rdram, g_fighter, vagas);
+                        // nome no HUD: texto 0x67C + número; o da vaga emprestada vira o do lutador novo
+                        static int nomeTrocado[2] = {-1, -1};
                         for (int j = 0; j < 2; ++j)
-                            if (g_fighter[j] >= 0)
-                                wr32(rdram, save + (j ? 0xD0u : 0xCCu), static_cast<uint32_t>(g_fighter[j]));
+                            if (nomeTrocado[j] >= 0)
+                                mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(nomeTrocado[j]), nullptr), nomeTrocado[j] = -1;
+                        for (int j = 0; j < 2; ++j)
+                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(g_fighter[j]))
+                                mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(l->vaga), l->nome.c_str()), nomeTrocado[j] = l->vaga;
+                        for (int j = 0; j < 2; ++j)
+                            if (vagas[j] >= 0)
+                                wr32(rdram, save + (j ? 0xD0u : 0xCCu), static_cast<uint32_t>(vagas[j]));
                         g_fighterPending = false;
                     }
             }

@@ -123,9 +123,25 @@ Animação só toca num corpo com o mesmo esqueleto (os golpes do Kung Lao deixa
 
 Se as animações não tiverem os eventos de acerto (as cortadas não têm), o runtime injeta: `golpesShiva` em `mksm_rpg.cpp` é a receita (`ARQUITETURA.md`, "Acerto vem de eventos da animação"). Animação de um lutador completo já traz os eventos.
 
-## 10. Nome e lista
+## 10. Número novo, nome e lista (lutador novo de verdade)
 
-Nome no HUD: texto do jogo `0x67c + número do lutador`, nas tabelas de idioma. Painel de escolha: `kFighters` em `ps2_runtime.cpp`, com a região da árvore em `mksm_arvore.inc`.
+O personagem entra com um número próprio (92 em diante) sem trocar ninguém do jogo: ele pega emprestada uma **vaga** (um lutador que a história não usa; o corpo, as animações e os golpes vêm dela) e só enquanto estiver escolhido (`PLANO_LUTADORES_NOVOS.md` L2).
+
+```bash
+python3 scripts/wad.py mod extraido_full /tmp/x <ID_modelo_da_vaga> personagem.ps2bin     # embrulha em EWDF
+python3 scripts/wad.py mod extraido_full /tmp/x <ID_texturas_da_vaga> texturas.wad
+mkdir -p mods/lutadores/kleber && cp /tmp/x/wad/<ID_modelo>.bin mods/lutadores/kleber/modelo.bin && cp /tmp/x/wad/<ID_texturas>.bin mods/lutadores/kleber/texturas.bin
+cat > mods/lutadores/kleber.txt <<'EOF'
+numero=92
+nome=KLEBER
+vaga=6
+modelo=kleber/modelo.bin
+texturas=kleber/texturas.bin
+EOF
+MKSM_MODS=$PWD/mods MKSM_LUTADOR=92 ...      # ou L2/R2 na tela de dificuldade: aparece depois dos lutadores do jogo
+```
+
+Os IDs da vaga estão na tabela de pacotes (`0x4D6988 + vaga × 0x30`: `+0xC` modelo, `+0x10` texturas; vaga 6 = 5981 e 5980). O nome aparece no HUD (o texto da vaga é trocado só enquanto ela está emprestada). Provado com o Kleber: 92 mostra o Kleber, 6 continua o Homem de Terno.
 
 ## Futuro: mais personagens e fases (pergunta do usuário, 14/12)
 

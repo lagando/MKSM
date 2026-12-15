@@ -188,6 +188,7 @@ cortada · golpes, bugada = cut · moves, buggy
 cortado · golpes, bugado = cut · moves, buggy
 cortado · golpes, anda bugado = cut · moves, buggy walk
 cortado · golpes, muito bugado = cut · moves, very buggy
+lutador novo = new fighter
 golpes do Kung Lao = Kung Lao's moves
 golpes do Kung Lao · meio bugado = Kung Lao's moves · a bit buggy
 cortado · golpes do Kung Lao = cut · Kung Lao's moves
