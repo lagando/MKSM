@@ -1,0 +1,14 @@
+{
+  "_sobre": "Kleber (modelo do usuário): o GLB já preparado fica em kleber/ (feito pelo kleber_blender.py), não passa pelo preparar_blender.py.",
+  "pronto": {
+    "glb": "kleber/kleber_ps2_2800.glb",
+    "atlas": "kleber/kleber_ps2_2800_atlas.png"
+  },
+  "instalar": {
+    "nome": "KLEBER",
+    "numero": 92,
+    "corpo": 0,
+    "brilho": 60,
+    "sem_colar": true
+  }
+}

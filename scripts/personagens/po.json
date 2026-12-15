@@ -19,5 +19,13 @@
   },
   "protege": [
     "eyes"
-  ]
+  ],
+  "fonte": "personagens/po/kung-_fu_panda_-_po.glb",
+  "instalar": {
+    "nome": "PO",
+    "numero": 94,
+    "brilho": 0,
+    "ajustar_bracos": true,
+    "corpo": 0
+  }
 }

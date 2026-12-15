@@ -86,6 +86,7 @@ def main():
     ap.add_argument("--desce", type=float, default=0.0)
     ap.add_argument("--ajustar-bracos", action="store_true", help="mede as mãos do modelo e ajusta a corrente do braço (desce e estica)")
     ap.add_argument("--sem-bracos", action="store_true", help="pele: modelo sem braços (asas coladas, Galinha); nada segue o braço")
+    ap.add_argument("--sem-colar", action="store_true", help="peças rígidas sem as emendas com a vizinha (o Kleber, feito antes delas)")
     ap.add_argument("--manter", default=None)
     ap.add_argument("--max-vertices", type=int, default=250)
     ap.add_argument("--jogo", default="extraido_full")
@@ -116,6 +117,7 @@ def main():
         kleber_ps2.TEXTURA, kleber_ps2.MAX_VERTICES = mat[0], a.max_vertices
         kleber_ps2.MANTER = [x for x in manter.split(",") if x]
         kleber_ps2.SEM_BRACOS = a.sem_bracos
+        kleber_ps2.COLAR = not a.sem_colar
         kleber_ps2.converter(a.glb, base, f"{tmp}/modelo.ps2bin", desce=a.desce, ajustar=a.ajustar_bracos)
         # atlas 512×256 com o brilho no alfa, no lugar da textura do material; as outras encolhem (teto por lutador)
         wad.extrair(a.jogo, TEXTURAS_512, f"{tmp}/t512.wad")

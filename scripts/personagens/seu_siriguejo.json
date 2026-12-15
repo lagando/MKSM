@@ -1,26 +1,98 @@
 {
   "_sobre": "Seu Siriguejo (Mr_Krabs.fbx do usuário, 15/12): sem as texturas PNG que o modelo pede, cada material ganha a cor da peça pelo nome do PNG (Skin, Shirt, Pants, Belt, Eyes, Mouth). Corpo e golpes do Liu Kang (scripts/lutador_novo.py --corpo 0 --ajustar-bracos).",
-  "altura": 1.80,
+  "altura": 1.8,
   "triangulos": 2800,
   "partes": {
     "Body": "pelvis",
-    "Cylinder002": "head", "Object002": "head",
-    "Left_shoulder": "l_bicep", "Left_arm": "l_forearm", "Left_hand": "l_hand", "Left_claw": "l_hand",
-    "Right_shoulder": "r_bicep", "Right_arm": "r_forearm", "Right_hand": "r_hand", "Right_claw": "r_hand",
-    "Left_leg": "l_foot", "Left_foot": "l_foot", "Right_leg": "r_foot", "Right_foot": "r_foot"
+    "Cylinder002": "head",
+    "Object002": "head",
+    "Left_shoulder": "l_bicep",
+    "Left_arm": "l_forearm",
+    "Left_hand": "l_hand",
+    "Left_claw": "l_hand",
+    "Right_shoulder": "r_bicep",
+    "Right_arm": "r_forearm",
+    "Right_hand": "r_hand",
+    "Right_claw": "r_hand",
+    "Left_leg": "l_foot",
+    "Left_foot": "l_foot",
+    "Right_leg": "r_foot",
+    "Right_foot": "r_foot"
   },
   "cores": {
-    "01": [0.80, 0.10, 0.07],
-    "02": [0.55, 0.75, 0.92],
-    "19": [0.45, 0.65, 0.86],
-    "03": [0.20, 0.30, 0.70],
-    "20": [0.18, 0.26, 0.62],
-    "07": [0.05, 0.04, 0.04],
-    "21": [0.85, 0.65, 0.15],
-    "08": [0.70, 0.08, 0.06],
-    "09": [0.96, 0.96, 0.92],
-    "13": [0.80, 0.10, 0.07],
-    "15": [0.25, 0.03, 0.03]
+    "01": [
+      0.8,
+      0.1,
+      0.07
+    ],
+    "02": [
+      0.55,
+      0.75,
+      0.92
+    ],
+    "19": [
+      0.45,
+      0.65,
+      0.86
+    ],
+    "03": [
+      0.2,
+      0.3,
+      0.7
+    ],
+    "20": [
+      0.18,
+      0.26,
+      0.62
+    ],
+    "07": [
+      0.05,
+      0.04,
+      0.04
+    ],
+    "21": [
+      0.85,
+      0.65,
+      0.15
+    ],
+    "08": [
+      0.7,
+      0.08,
+      0.06
+    ],
+    "09": [
+      0.96,
+      0.96,
+      0.92
+    ],
+    "13": [
+      0.8,
+      0.1,
+      0.07
+    ],
+    "15": [
+      0.25,
+      0.03,
+      0.03
+    ]
   },
-  "pupila": {"materiais": ["09"], "cor": [0.03, 0.03, 0.03], "limite": 0.75}
+  "pupila": {
+    "materiais": [
+      "09"
+    ],
+    "cor": [
+      0.03,
+      0.03,
+      0.03
+    ],
+    "limite": 0.75
+  },
+  "fonte": "personagens/seu_siriguejo/Mr_Krabs.fbx",
+  "instalar": {
+    "nome": "SEU SIRIGUEJO",
+    "numero": 93,
+    "brilho": 30,
+    "ajustar_bracos": true,
+    "corpo": 0
+  }
 }

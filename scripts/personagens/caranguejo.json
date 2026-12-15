@@ -23,5 +23,13 @@
   },
   "protege": [
     "pernas_laterais"
-  ]
+  ],
+  "fonte": "personagens/caranguejo/Crab.glb",
+  "instalar": {
+    "nome": "CARANGUEJO",
+    "numero": 95,
+    "brilho": 0,
+    "ajustar_bracos": true,
+    "corpo": 0
+  }
 }

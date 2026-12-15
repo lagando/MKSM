@@ -14,5 +14,13 @@
       0.02,
       0.02
     ]
+  },
+  "fonte": "personagens/formiga/Ant_free_2_.fbx",
+  "instalar": {
+    "nome": "FORMIGA",
+    "numero": 96,
+    "brilho": 0,
+    "ajustar_bracos": true,
+    "corpo": 0
   }
 }

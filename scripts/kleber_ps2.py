@@ -509,7 +509,9 @@ def anexar(d, objs, ossos, abaixa, pos, blocos):
     modelo_ps2.anexa_blocos(novo, blocos, corpo[0], final)
     # shortcut: limite medido, não entendido: no Liu Kang 309 KB de blocos carregam e 319 KB (do espaço de 323 KB)
     # travaram a carga (15/12, Po); 95% do espaço. Descobrir o que mais ocupa o fim do corpo se precisar do resto.
-    espaco = int((final - prim) * 0.95)
+    # só com blocos de 2 ossos: o Kleber (um osso por bloco) carrega com 320 KB no mesmo espaço
+    dois = any(sum(1 for x in b["ossos"] if x != 0xFFFFFFFF) > 1 for b in blocos)
+    espaco = int((final - prim) * (0.95 if dois else 1.0))
     if len(novo) - prim > espaco:
         raise SystemExit(f"não cabe: {len(novo) - prim} bytes de blocos, o espaço do corpo é {espaco} "
                          f"(~{int(len(blocos) and sum(b['nfaixas'] for b in blocos) * espaco / (len(novo) - prim))} triângulos)")
