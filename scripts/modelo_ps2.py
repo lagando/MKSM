@@ -24,7 +24,9 @@ import sys
 def ler(caminho):
     d = open(caminho, "rb").read()
     assert d[:4] == b"2EMP", "não é um modelo 2EMP"
-    ossos, off = [], 0xD4
+    # o esqueleto começa no registro da bacia (em 0xD4 no Homem de Terno; o Liu Kang e o Kabal têm seções antes)
+    inicio = d.find(b"pelvis\0") - 0xC
+    ossos, off = [], inicio if inicio > 0 else 0xD4
     while 0 < off < len(d) - 0x4C:
         nxt, k, pai = struct.unpack_from("<IIi", d, off)
         nome = d[off + 12:off + 44].split(b"\0")[0].decode("latin-1")
@@ -35,7 +37,7 @@ def ler(caminho):
             break
         off = nxt
     # a malha começa logo depois do último osso
-    off = 0xD4 + 0x4C * len(ossos)
+    off = (inicio if inicio > 0 else 0xD4) + 0x4C * len(ossos)
     blocos = []
     while off and off < len(d) - 0x34:
         h = struct.unpack_from("<13I", d, off)
