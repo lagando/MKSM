@@ -1,6 +1,20 @@
 {
-  "_sobre": "Po (kung-_fu_panda_-_po.glb do usuário, 15/12): malha inteira com pesos automáticos (pose T), texturas embutidas. Corpo e golpes do Liu Kang.",
-  "altura": 1.80,
+  "_sobre": "Po (kung-_fu_panda_-_po.glb do usuário, 15/12): malha inteira com pesos automáticos (pose T), texturas embutidas. Corpo e golpes do Liu Kang. UVs originais (o rosto do autor), corpo em 3/4 do atlas e olho no canto.",
+  "altura": 1.8,
   "triangulos": 2200,
-  "pele": true
+  "pele": true,
+  "regioes": {
+    "body": [
+      0,
+      0,
+      0.75,
+      1
+    ],
+    "eyes": [
+      0.75,
+      0,
+      0.25,
+      0.5
+    ]
+  }
 }

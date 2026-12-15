@@ -17,6 +17,8 @@ Configuração (ex.: scripts/personagens/seu_siriguejo.json):
   "triangulos": 2800              total depois de reduzir (o que cabe no corpo: ~2.900 no Liu Kang)
   "pele": true                    opcional: o modelo inteiro numa malha "pele", com pesos automáticos no conversor (modelo
                                   em pose T, braços abertos; Po, Caranguejo, Formiga). Sem "partes".
+  "regioes": {"body": [0, 0, 0.75, 1], ...}   opcional: mantém os UVs originais, cada material numa região do atlas
+                                  (x, y, largura, altura em frações); sem isso os UVs são recortados de novo
   Material com a textura que veio fica com ela; os outros, a cor de "cores" ou a que o material já tem.
 """
 import json
@@ -163,20 +165,32 @@ def reduzir(partes, total):
         bpy.ops.object.modifier_apply(modifier=mod.name)
 
 
-def assar(partes, saida):
-    """UVs de todas as partes num atlas só, e a cor (sem luz: o jogo acende do jeito dele) assada nele."""
+def assar(partes, saida, regioes=None):
+    """UVs de todas as partes num atlas só, e a cor (sem luz: o jogo acende do jeito dele) assada nele.
+    regioes {prefixo do material: [x, y, largura, altura] em frações do atlas}: em vez de recortar os UVs de novo, os UVs
+    originais de cada material vão inteiros para a região dele (textura como o autor pintou; Po, 15/12)."""
     cena = bpy.context.scene
     bpy.ops.object.select_all(action="DESELECT")
     for o in partes:
         o.select_set(True)
+        orig = o.data.uv_layers.active
         o.data.uv_layers.new(name="atlas")
+        if regioes and orig:
+            src, dst = orig.data, o.data.uv_layers["atlas"].data
+            for pol in o.data.polygons:
+                nome = o.data.materials[pol.material_index].name
+                x, y, w, h = next((r for k, r in regioes.items() if nome.startswith(k)), (0, 0, 1, 1))
+                for i in pol.loop_indices:
+                    u, v = src[i].uv
+                    dst[i].uv = (x + min(max(u, 0.0), 1.0) * w, y + min(max(v, 0.0), 1.0) * h)
         o.data.uv_layers.active = o.data.uv_layers["atlas"]
-    bpy.context.view_layer.objects.active = partes[0]
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.03)
-    bpy.ops.uv.pack_islands(margin=0.02)
-    bpy.ops.object.mode_set(mode="OBJECT")
+    if not regioes:
+        bpy.context.view_layer.objects.active = partes[0]
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.03)
+        bpy.ops.uv.pack_islands(margin=0.02)
+        bpy.ops.object.mode_set(mode="OBJECT")
     img = bpy.data.images.new("atlas", *ATLAS)
     for o in partes:
         for mat in o.data.materials:
@@ -257,7 +271,7 @@ def main():
     reduzir(partes, cfg.get("triangulos", 2800))
     print(f"[preparar] partes {[o.name for o in partes]}; {antes} -> {sum(triangulos(o) for o in partes)} triângulos")
     base = os.path.splitext(saida)[0]
-    print(f"[preparar] atlas {assar(partes, base)}")
+    print(f"[preparar] atlas {assar(partes, base, cfg.get('regioes'))}")
     bpy.ops.object.select_all(action="DESELECT")
     for o in partes:
         o.select_set(True)

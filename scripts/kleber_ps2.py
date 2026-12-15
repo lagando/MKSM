@@ -117,11 +117,16 @@ def ajuste_dos_bracos(partes, pos):
 
 # Pele (malha "pele" do preparar_blender.py, modelo em pose T): cada vértice segue os 2 ossos mais perto, pela distância
 # ao segmento de cada osso (do osso até o filho). Ossos do Liu Kang; os de um lado só pegam vértices desse lado.
-SEGMENTOS = [("pelvis", "abdomen"), ("abdomen", "chest"), ("chest", "neck"), ("neck", "head"), ("head", "head_end"),
+# O tronco inteiro (quadril ao pescoço) num osso só, a pelve: a postura do Liu torce o peito em relação ao quadril, e numa
+# barriga redonda a calça (presa à pelve) atravessava a barriga (presa ao peito) na frente (Po, 15/12).
+SEGMENTOS = [("pelvis", "neck"), ("neck", "head"), ("head", "head_end"),
              ("l_bicep", "l_forearm"), ("l_forearm", "l_hand"), ("l_hand", "l_finger00"),
              ("r_bicep", "r_forearm"), ("r_forearm", "r_hand"), ("r_hand", "r_finger00"),
              ("l_thigh", "l_calf"), ("l_calf", "l_foot"), ("l_foot", "l_toe"),
              ("r_thigh", "r_calf"), ("r_calf", "r_foot"), ("r_foot", "r_toe")]
+
+
+FAIXA = 30.0
 
 
 def pesos_pele(g, pos, nomes):
@@ -132,6 +137,14 @@ def pesos_pele(g, pos, nomes):
         ab = b - a
         t = np.clip(((g - a) @ ab) / max(float(ab @ ab), 1e-9), 0.0, 1.0)
         dist[:, k] = np.linalg.norm(g - (a + t[:, None] * ab), axis=1)
+        nome_k = nomes[segs[k][0]]
+        # perna só abaixo do quadril e braço só para fora do ombro (numa barriga larga a frente da calça fica mais perto
+        # da coxa que da espinha, e a coxa dobrada da postura a puxava por cima da barriga; Po, 15/12)
+        lado_k = nome_k[:2]
+        if any(x in nome_k for x in ("thigh", "calf", "foot")) and lado_k + "thigh" in pos:
+            dist[g[:, 1] > pos[lado_k + "thigh"][1], k] = np.inf
+        if any(x in nome_k for x in ("bicep", "forearm", "hand")) and lado_k + "bicep" in pos:
+            dist[np.abs(g[:, 0]) < abs(pos[lado_k + "bicep"][0]), k] = np.inf
         lado = nomes[segs[k][0]][:2]
         if lado == "l_":
             dist[g[:, 0] < -20.0, k] = np.inf  # osso esquerdo (x > 0 no jogo) não pega o lado direito
@@ -142,10 +155,11 @@ def pesos_pele(g, pos, nomes):
     for i in range(len(g)):
         k0, k1 = ordem[i, 0], ordem[i, 1]
         d0, d1 = dist[i, k0], dist[i, k1]
+        # só divide com o 2º osso numa faixa estreita da junta (FAIXA unidades): com faixa larga a axila da pose T
+        # virava uma "capa" esticada entre o braço e o tronco quando o braço desce (Po, 15/12)
         w1 = 0.0
-        if np.isfinite(d1) and d1 < 2.0 * d0 + 25.0:  # perto de uma junta: divide com o 2º
-            a0, a1 = 1.0 / max(d0, 1.0) ** 4, 1.0 / max(d1, 1.0) ** 4
-            w1 = a1 / (a0 + a1)
+        if np.isfinite(d1) and d1 - d0 < FAIXA:
+            w1 = 0.5 * (1.0 - (d1 - d0) / FAIXA)
         b0, b1 = segs[k0][0], segs[k1][0]
         out.append((b0, b1 if w1 > 0.02 else -1, w1 if w1 > 0.02 else 0.0))
     return out
@@ -286,6 +300,17 @@ def pele_em_blocos(p, nrm, uv, tri, pos, nomes, ossos, cen, resto, varios, bloco
     n = para_jogo(nrm)
     n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]
     pv = pesos_pele(g, pos, nomes)
+    # triângulo com a ordem dos cantos contra a normal dos vértices (sai assim do Decimate ou do arquivo): o jogo descarta
+    # a frente dele e mostra o que está dentro (a calça do Po aparecia na barriga, 15/12); vira para concordar com a normal
+    tri = [list(t) for t in tri]
+    viradas = 0
+    for t in tri:
+        a_, b_, c_ = g[t[0]], g[t[1]], g[t[2]]
+        if np.dot(np.cross(b_ - a_, c_ - a_), n[t[0]] + n[t[1]] + n[t[2]]) < 0:
+            t[1], t[2] = t[2], t[1]
+            viradas += 1
+    if viradas:
+        print(f"pele: {viradas} triângulos virados para concordar com a normal")
     # cantos de cada triângulo: (vértice, osso 0, osso 1, peso 1). Se o triângulo passa de MAX_OSSOS_BLOCO ossos, perde os
     # 2ºs ossos; se ainda passa (3 cantos em 3 ossos), vai inteiro no osso do 1º canto. A chave inclui os ossos, então um
     # vértice dividido entre triângulos diferentes vira cópias (cada bloco tem os vértices dele de qualquer jeito).
