@@ -6,6 +6,9 @@ uso: p2n.py png <entrada.p2n> <saida.png>
      p2n.py pacote <texturas_orig.wad> <atlas.png> <saida.wad> [--brilho=0-255|png]
          monta o WAD interno de texturas do lutador: textura 0 = atlas com o brilho (quanto reflexo) no alfa.
          Sem isso o reflexo do jogo soma o próprio atlas por cima, em manchas (ver pacote()).
+     p2n.py troca <texturas.wad> <i> <nova.p2n> <saida.wad>
+         põe um P2N de qualquer tamanho na posição i do WAD interno, refazendo os deslocamentos (ex.: o atlas de
+         512×256 do Kleber no lugar da textura 0, de 128×128, do pacote do Liu Kang)
 
 Formato: cabeçalho de 0x80 bytes ("P2N", largura em +0x10, altura em +0x14, bits por pixel em +0x18, tamanho dos pixels em
 +0x24, da paleta em +0x28, total em +0x40), depois a paleta (256 cores RGBA, alfa 0–0x80 como no GS) e os pixels (um
@@ -97,6 +100,25 @@ def pacote(orig, atlas, saida, brilho=40):
     print(f"{saida}: textura 0 = {atlas}, brilho no alfa ({brilho})")
 
 
+def troca(wad, i, nova, saida):
+    d = open(wad, "rb").read()
+    assert d[:4] == b"PWF ", "não é WAD interno"
+    n = struct.unpack_from("<I", d, 0xC)[0]
+    setor = struct.unpack_from("<I", d, 0x14)[0] or 0x80
+    ents = [struct.unpack_from("<2I", d, 0x20 + 8 * k) for k in range(n)]
+    dados = [d[o:o + t] for o, t in ents]
+    dados[int(i)] = open(nova, "rb").read()
+    out = bytearray(d[:ents[0][0]])  # cabeçalho e tabela, até o 1º arquivo (0x800)
+    for k, x in enumerate(dados):
+        while len(out) % setor:
+            out += b"\0"
+        struct.pack_into("<2I", out, 0x20 + 8 * k, len(out), len(x))
+        out += x
+    struct.pack_into("<I", out, 4, len(out))
+    open(saida, "wb").write(out)
+    print(f"{saida}: textura {i} = {nova} ({len(out)} bytes, eram {len(d)})")
+
+
 def autoteste():
     assert [csm1(i) for i in (0, 7, 8, 15, 16, 23, 24, 40)] == [0, 7, 16, 23, 8, 15, 24, 48]
     assert all(csm1(csm1(i)) == i for i in range(256))
@@ -110,6 +132,8 @@ if __name__ == "__main__":
         para_png(a[1], a[2])
     elif len(a) == 4 and a[0] == "p2n":
         de_png(a[1], a[2], a[3])
+    elif len(a) == 5 and a[0] == "troca":
+        troca(*a[1:])
     elif len(a) in (4, 5) and a[0] == "pacote":
         pacote(a[1], a[2], a[3], a[4].split("=", 1)[1] if len(a) == 5 else None)
     else:

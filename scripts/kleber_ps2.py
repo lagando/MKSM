@@ -26,6 +26,7 @@ ALTURA_JOGO, ALTURA_BLENDER = 873.0, 1.80
 CENTRO = (0, 465, 22)  # medido no Homem de Terno: posição gravada = posição do jogo + CENTRO
 PARTES = {"tronco": "pelvis", "mao_e": "l_hand", "mao_d": "r_hand", "pe_e": "l_foot", "pe_d": "r_foot", "arma": "r_hand"}
 BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end")
+TEXTURA = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--textura=")), 1))  # campo 6 nos modelos de vários objetos
 MAX_VERTICES = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--max-vertices=")), 400))  # por bloco (o maior do Homem de Terno tem 627)
 
 
@@ -60,18 +61,42 @@ def para_jogo(v):
     return np.stack([x * k, -v[:, 1] * k, -z * k], axis=1)
 
 
+def centro(blocos, ossos):
+    """Posição gravada − (osso + posição relativa ao osso), nos vértices de um osso só: o "centro" do modelo de base
+    (Homem de Terno (0, 465, 22); Liu Kang (0, 451, 4))."""
+    c = [(v[0] - ossos[b["osso"]]["pos"][0] - v[15], v[1] - ossos[b["osso"]]["pos"][1] - v[16], v[2] - ossos[b["osso"]]["pos"][2] - v[17])
+         for b in blocos for v in b["vertices"] if v[9] == 4096 and b["osso"] < len(ossos)]
+    return tuple(round(float(x)) for x in np.median(np.array(c), axis=0)) if c else CENTRO
+
+
+def braco(ossos):
+    """Índices da corrente de cada braço: as clavículas e tudo que pende delas (mão, dedos)."""
+    out = set()
+    for i, o in enumerate(ossos):
+        k = i
+        while k >= 0:
+            if ossos[k]["nome"].endswith("_clavicle"):
+                out.add(i)
+                break
+            k = ossos[k]["pai"]
+    return out
+
+
 def converter(entrada, base, saida, desce=454.0):
-    ossos, _, d = modelo_ps2.ler(base)
+    ossos, blocos_base, d = modelo_ps2.ler(base)
+    objs = modelo_ps2.objetos(d)
+    if objs:  # vários objetos (Liu Kang): os blocos de cada um, para achar o centro e o objeto do corpo
+        blocos_base = []
+        for desc, nblk, prim, _ in objs:
+            blocos_base += modelo_ps2.ler_blocos(d, prim, nblk)
     nomes = [o["nome"] for o in ossos]
     pos = {o["nome"]: list(o["pos"]) for o in ossos}
-    # esqueleto com os braços abaixados (y do jogo é negativo para cima: descer = somar)
-    esq = bytearray(d[0xD4:0xD4 + 0x4C * len(ossos)])
-    for i, o in enumerate(ossos):
-        if any(o["nome"].endswith("_" + b) for b in BRACO):
-            pos[o["nome"]][1] += desce
-            struct.pack_into("<f", esq, i * 0x4C + 0x2C + 4, pos[o["nome"]][1])
-    _, blocos_base, _ = modelo_ps2.ler(base)
-    resto = blocos_base[0]["brutos"][36:64]  # bytes 36–63 de um vértice do modelo de base (cor, campos fixos)
+    cen = centro(blocos_base, ossos)
+    abaixa = braco(ossos)
+    for i in abaixa:  # y do jogo é negativo para cima: descer = somar
+        pos[nomes[i]][1] += desce
+    # campos 18–31 do vértice: 18–26 são as posições relativas ao 2º–4º osso (zero com um osso só); 27–31 do modelo de base
+    resto = b"\0" * 18 + blocos_base[0]["brutos"][54:64]
     blocos = []
     total_tri = 0
     for nome, prims in partes_do_glb(entrada).items():
@@ -99,25 +124,86 @@ def converter(entrada, base, saida, desce=454.0):
                     tris.append(t)
                     k += 1
                 brutos = bytearray()
-                for vi in usados:
+                for nvi, vi in enumerate(usados):
                     x, y, z = g[vi]
-                    h = [round(x + CENTRO[0]), round(y + CENTRO[1]), round(z + CENTRO[2]),
-                         round(n[vi][0] * 4096), round(n[vi][1] * 4096), round(n[vi][2] * 4096), 0,
+                    # campo 6 = textura (0 = a primeira do pacote, onde vai o atlas)
+                    h = [round(x + cen[0]), round(y + cen[1]), round(z + cen[2]),
+                         round(n[vi][0] * 4096), round(n[vi][1] * 4096), round(n[vi][2] * 4096), TEXTURA if objs else 0,
                          round(uv[vi][0] * 4096), round(uv[vi][1] * 4096), 4096, 0, 0, 0, bi - 256, -1,
                          round(x - bx), round(y - by), round(z - bz)]
-                    brutos += struct.pack("<18h", *[max(-32768, min(32767, int(v))) for v in h]) + resto
+                    r = bytearray(resto)
+                    if objs:
+                        # modelo de vários objetos (Liu Kang): campo 29 por bloco (0 serve; o significado falta) e, no 1º
+                        # vértice, campo 30 = triângulos × 3 (o carregador usa; sem isso a carga trava)
+                        struct.pack_into("<h", r, (29 - 18) * 2, 0)
+                        struct.pack_into("<h", r, (30 - 18) * 2, 3 * len(tris) if nvi == 0 else 0)
+                    brutos += struct.pack("<18h", *[max(-32768, min(32767, int(v))) for v in h]) + r
                 indices = []
                 for t in tris:
                     # ordem invertida: na ordem do glTF o jogo descartava a frente e mostrava o lado de dentro (14/12)
                     indices += [t[0] | 0x8000, t[2], t[1]]
                 blocos.append({"ossos": [bi, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF], "brutos": bytes(brutos), "indices": indices, "nfaixas": len(tris)})
                 total_tri += len(tris)
-    cab = bytearray(d[:0xD4])
-    struct.pack_into("<I", cab, 0xC8, len(blocos))
-    arquivo = modelo_ps2.gravar(cab, esq, blocos)
+    if objs:
+        arquivo = anexar(d, objs, ossos, abaixa, desce, blocos)
+    else:
+        esq = bytearray(d[0xD4:0xD4 + 0x4C * len(ossos)])
+        for i in abaixa:
+            struct.pack_into("<f", esq, i * 0x4C + 0x2C + 4, pos[nomes[i]][1])
+        cab = bytearray(d[:0xD4])
+        struct.pack_into("<I", cab, 0xC8, len(blocos))
+        arquivo = modelo_ps2.gravar(cab, esq, blocos)
     open(saida, "wb").write(arquivo)
-    print(f"{len(blocos)} blocos, {total_tri} triângulos, {len(arquivo)} bytes -> {saida} (base: {len(d)} bytes)")
+    print(f"{len(blocos)} blocos, {total_tri} triângulos, {len(arquivo)} bytes -> {saida} (base: {len(d)} bytes, centro {tuple(round(c) for c in cen)})")
     return arquivo
+
+
+def anexar(d, objs, ossos, abaixa, desce, blocos):
+    """Modelo de vários objetos (Liu Kang): nada muda de lugar (há ponteiros absolutos no arquivo). Os braços descem em
+    todas as cópias do esqueleto; os outros objetos (tiras de pano, o dragão) ficam com os vértices no osso (somem); os
+    blocos do personagem vão no fim do arquivo, e o descritor do objeto do corpo passa a apontar para eles."""
+    out = bytearray(d)
+    corpo = None
+    for desc, nblk, prim, prox in objs:
+        esq = desc + 0x18
+        for i in abaixa:
+            y = struct.unpack_from("<f", out, esq + i * 0x4C + 0x30)[0]
+            struct.pack_into("<f", out, esq + i * 0x4C + 0x30, y + desce)
+        nomes_obj = {ossos[b["osso"]]["nome"] for b in modelo_ps2.ler_blocos(d, prim, nblk) if b["osso"] < len(ossos)}
+        if "head" in nomes_obj:
+            corpo = (desc, prox)
+    assert corpo, "objeto do corpo (com a cabeça) não achado"
+    for desc, nblk, prim, prox in objs:
+        if desc == corpo[0]:
+            continue
+        off = prim
+        for _ in range(nblk):  # some: posição e posições relativas a zero
+            h = struct.unpack_from("<13I", out, off)
+            for v in range(h[4]):
+                a = h[11] + v * 64
+                out[a:a + 6] = bytes(6)
+                out[a + 30:a + 54] = bytes(24)
+            off = h[0]
+    # o jogo acha o 1º bloco logo depois da cópia do esqueleto (não pelo +0x14 do descritor) e o carregador quer os
+    # ponteiros sempre para a frente (com o último bloco apontando para trás, a carga travou; 15/12). O objeto do corpo é
+    # o último da corrente: os blocos do personagem entram no lugar dos dele, e o que vinha depois (lista de registros de
+    # 0x70 bytes, caixas de colisão, com ponteiros em +0x00, +0x40 e +0x60 só para dentro dela) anda para depois deles.
+    prim = next(p for desc, _, p, _ in objs if desc == corpo[0])
+    final = corpo[1]
+    assert all(p < prim for desc, _, p, _ in objs if desc != corpo[0]), "o objeto do corpo não é o último"
+    # o que vem depois do corpo (lista de caixas de colisão) não pode mudar de lugar: com ela 256 bytes adiante, a carga
+    # trava (15/12; o jogo a acha por outro caminho além do ponteiro). Os blocos do personagem cabem no espaço dos blocos
+    # do corpo original, ou o personagem precisa de menos triângulos (--triangulos no kleber_blender.py)
+    novo = bytearray(out[:prim])
+    modelo_ps2.anexa_blocos(novo, blocos, corpo[0], final)
+    espaco = final - prim
+    if len(novo) - prim > espaco:
+        raise SystemExit(f"não cabe: {len(novo) - prim} bytes de blocos, o espaço do corpo é {espaco} "
+                         f"(~{int(len(blocos) and sum(b['nfaixas'] for b in blocos) * espaco / (len(novo) - prim))} triângulos)")
+    out[prim:prim + len(novo) - prim] = novo[prim:]
+    # o resto do espaço antigo fica como estava (não é lido: a corrente pula para a cauda)
+    struct.pack_into("<I", out, corpo[0] + 0xC, len(blocos))
+    return bytes(out)
 
 
 def autoteste():

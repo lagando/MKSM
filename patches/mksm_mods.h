@@ -21,10 +21,12 @@ namespace mksm_mods
 
     // Lutadores novos (PLANO_LUTADORES_NOVOS.md §1b, L2): mods/lutadores/<nome>.txt com numero=, nome=, vaga=, modelo=,
     // texturas= (arquivos EWDF do scripts/wad.py mod, caminho relativo ao .txt). O número é o do lado de fora (92 em
-    // diante); o jogo só vê a vaga física emprestada.
+    // diante); o jogo só vê a vaga física emprestada. corpo=<n> usa o pacote do lutador n do jogo (as linhas dele nas
+    // tabelas 0x4D6988 e 0x4D5E2C são copiadas para a vaga enquanto ela estiver emprestada; o lutador n não muda).
     struct Lutador
     {
         int numero = -1, vaga = -1;
+        int corpo = -1; // pacote (esqueleto, animações, efeitos) de outro lutador do jogo, copiado para a vaga; -1 = o da vaga
         std::string nome;
     };
     const Lutador *lutador(int numero);           // nullptr se não for um lutador registrado

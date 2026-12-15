@@ -49,6 +49,9 @@ namespace mksm_mods
             uint64_t original, nova;
         };
         std::vector<Troca> g_trocas; // entradas trocadas por aplica()
+        // linhas das tabelas de pacote trocadas por aplica() (corpo=): endereço e bytes originais
+        constexpr uint32_t kTabPacote = 0x4D6988u, kLinhaPacote = 0x30u, kTabArquivos = 0x4D5E2Cu, kLinhaArquivos = 0x20u;
+        std::vector<std::pair<uint32_t, std::vector<uint8_t>>> g_linhas;
         struct Pedaco
         {
             uint64_t tamanho = 0; // real
@@ -107,6 +110,7 @@ namespace mksm_mods
                         v.pop_back();
                     if (k == "numero") r.info.numero = std::atoi(v.c_str());
                     else if (k == "vaga") r.info.vaga = std::atoi(v.c_str());
+                    else if (k == "corpo") r.info.corpo = std::atoi(v.c_str());
                     else if (k == "nome") r.info.nome = v;
                     else if (k == "modelo") r.modelo = e.path().parent_path() / v;
                     else if (k == "texturas") r.texturas = e.path().parent_path() / v;
@@ -240,15 +244,34 @@ namespace mksm_mods
         for (const Troca &t : g_trocas) // volta tudo e reaplica: troca de lutador entre salas
             escreve(t.id, t.original);
         g_trocas.clear();
+        for (const auto &[ender, bytes] : g_linhas)
+            std::memcpy(rdram + ender, bytes.data(), bytes.size());
+        g_linhas.clear();
         for (int j = 0; j < 2; ++j)
         {
             const Lutador *l = lutador(numeros[j]);
             if (!l)
                 continue;
-            // linha da vaga na tabela de pacotes (0x30 bytes): +0xC modelo, +0x10 texturas
+            // IDs de modelo (+0xC) e texturas (+0x10) da própria vaga: os arquivos do lutador novo vão sempre nas entradas
+            // dela (nunca nas do corpo, que é um lutador do jogo e continua igual)
+            const uint32_t linha = kTabPacote + static_cast<uint32_t>(l->vaga) * kLinhaPacote;
             uint32_t ids[3] = {};
-            std::memcpy(&ids[1], rdram + 0x4D6988u + static_cast<uint32_t>(l->vaga) * 0x30u + 0xCu, 4);
-            std::memcpy(&ids[2], rdram + 0x4D6988u + static_cast<uint32_t>(l->vaga) * 0x30u + 0x10u, 4);
+            std::memcpy(&ids[1], rdram + linha + 0xCu, 4);
+            std::memcpy(&ids[2], rdram + linha + 0x10u, 4);
+            // corpo de outro lutador: as duas linhas dele (arquivos do pacote) vão para a vaga, menos modelo e texturas
+            // quando o lutador novo traz os dele
+            if (l->corpo >= 0 && l->corpo <= 90 && l->corpo != l->vaga)
+            {
+                for (const auto [tab, tam] : {std::pair{kTabPacote, kLinhaPacote}, std::pair{kTabArquivos, kLinhaArquivos}})
+                {
+                    const uint32_t de = tab + static_cast<uint32_t>(l->corpo) * tam, para = tab + static_cast<uint32_t>(l->vaga) * tam;
+                    g_linhas.emplace_back(para, std::vector<uint8_t>(rdram + para, rdram + para + tam));
+                    std::memmove(rdram + para, rdram + de, tam);
+                }
+                for (const Mod &m : g_mods)
+                    if (m.lutador >= 0 && g_lutadores[static_cast<size_t>(m.lutador)].info.numero == l->numero)
+                        std::memcpy(rdram + linha + (m.id == 1u ? 0xCu : 0x10u), &ids[m.id], 4);
+            }
             for (const Mod &m : g_mods)
             {
                 if (m.lutador < 0 || m.pedaco < 0 || g_lutadores[static_cast<size_t>(m.lutador)].info.numero != l->numero)

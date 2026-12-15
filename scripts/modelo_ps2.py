@@ -38,8 +38,13 @@ def ler(caminho):
         off = nxt
     # a malha começa logo depois do último osso
     off = (inicio if inicio > 0 else 0xD4) + 0x4C * len(ossos)
+    return ossos, ler_blocos(d, off), d
+
+
+def ler_blocos(d, off, limite=None):
+    """Blocos encadeados a partir de off (até limite blocos, ou até a corrente acabar)."""
     blocos = []
-    while off and off < len(d) - 0x34:
+    while off and off < len(d) - 0x34 and (limite is None or len(blocos) < limite):
         h = struct.unpack_from("<13I", d, off)
         if h[1] != 0x0B:
             break
@@ -52,13 +57,13 @@ def ler(caminho):
             if i & 0x8000 and atual:
                 faixas.append(atual)
                 atual = []
-            atual.append(i & 0x7FFF)
+            atual.append(i & 0x3FFF)  # 0x4000: outra marca do começo da faixa (Liu Kang), não faz parte do índice
         if atual:
             faixas.append(atual)
         blocos.append({"osso": h[6], "ossos": list(h[6:10]), "vertices": vs, "faixas": faixas,
                        "brutos": d[ini:ini + nv * 64], "indices": list(ind), "nfaixas": nfaixas, "cab": h})
         off = h[0]
-    return ossos, blocos, d
+    return blocos
 
 
 def triangulos(faixa):
@@ -96,6 +101,13 @@ def gravar(cabecalho, ossos_bytes, blocos):
     """Monta o arquivo: cabeçalho (0xD4) + esqueleto (0x4C por osso) + blocos. Bloco: cabeçalho de 0x34, vértices de 64
     bytes, cabeçalho das faixas (0x14), índices de 16 bits (bit 0x8000 = começo de faixa), alinhado a 4 bytes."""
     out = bytearray(cabecalho) + bytearray(ossos_bytes)
+    anexa_blocos(out, blocos, 0xBC, 0)
+    return bytes(out)
+
+
+def anexa_blocos(out, blocos, descritor, proximo_final):
+    """Grava os blocos no fim de out (bytearray). descritor: +0x28 de cada bloco (0xBC no Homem de Terno; num modelo de
+    vários objetos, o descritor do objeto). O último bloco aponta para proximo_final (0 = fim da corrente)."""
     for k, b in enumerate(blocos):
         ini = len(out)
         nv = len(b["brutos"]) // 64
@@ -108,12 +120,31 @@ def gravar(cabecalho, ossos_bytes, blocos):
         o = (list(b["ossos"]) + [0xFFFFFFFF] * 4)[:4]
         ntri = ni - 2 * b["nfaixas"]  # +0xC: triângulos (índices − 2 por faixa)
         nossos = sum(1 for x in o if x != 0xFFFFFFFF)  # +0x14: quantos ossos o bloco usa (até 4)
-        out += struct.pack("<13I", 0 if k == len(blocos) - 1 else prox, 0x0B, 2, ntri, nv, nossos, *o, 0xBC, vtx, fx)
+        out += struct.pack("<13I", proximo_final if k == len(blocos) - 1 else prox, 0x0B, 2, ntri, nv, nossos, *o, descritor, vtx, fx)
         out += b["brutos"]
         out += struct.pack("<5I", 0, 0x10, b["nfaixas"], ni, ptr)
         out += struct.pack(f"<{ni}H", *b["indices"])
         out += b"\0" * (prox - fim if k < len(blocos) - 1 else 0)
-    return bytes(out)
+
+
+def objetos(d):
+    """Modelos de vários objetos (Liu Kang): descritores [esqueleto, 5, nº de ossos, nº de blocos, esqueleto, 1º bloco]
+    encadeados pelo +0 do último bloco de cada um. Devolve [(descritor, nº de blocos, 1º bloco, próximo do último)]."""
+    ini = d.find(b"pelvis\0") - 0xC - 0x18  # o descritor vem logo antes do 1º esqueleto
+    out = []
+    while 0 < ini < len(d) - 0x18:
+        esq, cinco, nossos, nblk, esq2, prim = struct.unpack_from("<6I", d, ini)
+        if cinco != 5 or esq != ini + 0x18 or esq2 != esq:
+            break
+        off, ultimo_prox = prim, 0
+        for _ in range(nblk):
+            if not 0 < off <= len(d) - 0x34 or struct.unpack_from("<I", d, off + 4)[0] != 0x0B:
+                return []  # não é a corrente de objetos (o Homem de Terno tem um objeto só, em outro arranjo)
+            ultimo_prox = struct.unpack_from("<I", d, off)[0]
+            off = ultimo_prox
+        out.append((ini, nblk, prim, ultimo_prox))
+        ini = ultimo_prox
+    return out
 
 
 def ida_e_volta(caminho):

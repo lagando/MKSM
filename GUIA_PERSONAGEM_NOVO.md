@@ -115,9 +115,34 @@ cd PS2Recomp && MKSM_MODS=<pasta>/mods MKSM_SALA=0x61 MKSM_LUTADOR=6 MKSM_SKIP_I
 
 O Homem de Terno é só corpo de teste: o Kleber de verdade vai num número novo (`PLANO_LUTADORES_NOVOS.md` L7). **Armadilhas:** a ordem dos vértices do triângulo é a inversa da do glTF (o script já grava assim; ao contrário aparece o lado de dentro); os campos 18–26 do vértice são as posições relativas ao 2º, 3º e 4º osso (zero com um osso só).
 
-## 8. Animações de outro lutador (em andamento)
+## 8. Corpo e golpes de outro lutador (o Kleber com os do Liu Kang)
 
-Animação só toca num corpo com o mesmo esqueleto (os golpes do Kung Lao deixam a Shiva e o Homem de Terno de braços abertos). Para o personagem novo usar os golpes de um lutador (o Kleber usa os do Liu Kang), ele precisa do esqueleto desse lutador e da cópia das animações dele carregada à parte, sem mexer no lutador original.
+Animação só toca num corpo com o mesmo esqueleto. Para usar as animações e os golpes de um lutador do jogo sem mexer nele:
+
+1. **Registro com `corpo=<n>`** (passo 10): enquanto a vaga estiver emprestada, ela recebe as linhas do lutador n nas duas tabelas de pacote (arquivos, animações, efeitos); modelo e texturas continuam nas entradas da própria vaga, onde vão os arquivos do personagem. O lutador n não muda.
+2. **Modelo sobre o do lutador n** (o mesmo conversor; ele reconhece um modelo de vários objetos):
+
+```bash
+python3 scripts/wad.py extract extraido_full 5917 liu.ps2bin            # modelo do Liu Kang
+python3 scripts/kleber_ps2.py saida.glb liu.ps2bin kleber_liu.ps2bin --max-vertices=250
+```
+
+   O conversor abaixa os braços em todas as cópias do esqueleto (com os dedos), some com os outros objetos (tiras de pano, dragão: vértices no osso) e grava os blocos no lugar dos do corpo. Se avisar "não cabe", refaça no Blender com menos triângulos (`--triangulos=2800` no Liu Kang).
+3. **Texturas:** o campo 6 do vértice é o **material** (registros no começo do modelo: `+0xC` número, `+0x10` textura; no Liu Kang o material 1, "pants", usa a textura 0). O conversor usa o material 1 (`--textura=` muda); o atlas vai na textura dele:
+
+```bash
+python3 scripts/p2n.py pacote 5980.wad atlas.png terno_tex.wad --brilho=60      # gera o P2N 512×256 com o brilho no alfa
+python3 scripts/wad.py extract extraido_full 5916 liu_es.wad
+python3 scripts/p2n.py troca liu_es.wad 0 atlas.p2n kleber_liu_es.wad            # (atlas.p2n tirado do terno_tex.wad)
+```
+
+**Armadilhas (15/12):**
+- O jogo acha o 1º bloco de cada objeto logo depois da cópia do esqueleto (o `+0x14` do descritor não vale).
+- O último bloco do corpo aponta para uma lista de caixas de colisão que não pode mudar de lugar, nem 256 bytes.
+- No 1º vértice de cada bloco, o campo 30 = triângulos × 3 (o conversor grava).
+- Nos índices das faixas, `0xC000` também começa faixa: o índice é `& 0x3FFF`.
+
+Para testar sem o jogo inteiro, `MKSM_LUTADOR=<número>` com o registro e a captura do HUD (a barra verde só aparece se carregou).
 
 ## 9. Golpes que acertam
 
@@ -135,6 +160,7 @@ cat > mods/lutadores/kleber.txt <<'EOF'
 numero=92
 nome=KLEBER
 vaga=6
+corpo=0                 # opcional: pacote (esqueleto, animações, golpes) do Liu Kang (passo 8)
 modelo=kleber/modelo.bin
 texturas=kleber/texturas.bin
 EOF
