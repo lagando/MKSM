@@ -15,6 +15,7 @@ Gráfico = Graphics
 Controles = Controls
 Árvore = Tree
 L1/R1: aba = L1/R1: tab
+L1/R1 ou PgUp/PgDn: aba = L1/R1 or PgUp/PgDn: tab
 R3: Gráfico = R3: Graphics
 R3: Gráfico · RPG = R3: Graphics · RPG
 * vale ao reiniciar o jogo = * applies after restarting the game

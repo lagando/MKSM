@@ -12,6 +12,7 @@ Gráfico = Gráficos
 Controles = Controles
 Árvore = Árbol
 L1/R1: aba = L1/R1: pestaña
+L1/R1 ou PgUp/PgDn: aba = L1/R1 o RePág/AvPág: pestaña
 R3: Gráfico = R3: Gráficos
 R3: Gráfico · RPG = R3: Gráficos · RPG
 * vale ao reiniciar o jogo = * se aplica al reiniciar el juego

@@ -12,6 +12,7 @@
 
 - **Pick a device per player:** in the Controls tab (Select → R3 or F1), each player chooses keyboard, controller 1 or controller 2. Keyboard plus one controller can play two players.
 - **Both players in one tab:** the Controls tab edits the mapping of player 1 and player 2.
+- **The R3 window always answers the keyboard:** arrows move, Enter confirms, Page Up / Page Down (or Tab) switch tabs and Esc closes, whatever device is chosen. Picking a controller that is not plugged in no longer locks you out of the settings.
 - **Analog stick on keys:** player 1 has the left stick on WASD (the arrows stay on the D-pad); player 2 has their own keys (stick on IJKL, D-pad on the numpad).
 
 ## Graphics menu
