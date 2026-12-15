@@ -87,3 +87,9 @@ Se as animações não tiverem os eventos de acerto (as cortadas não têm), o r
 ## 10. Nome e lista
 
 Nome no HUD: texto do jogo `0x67c + número do lutador`, nas tabelas de idioma. Painel de escolha: `kFighters` em `ps2_runtime.cpp`, com a região da árvore em `mksm_arvore.inc`.
+
+## Futuro: mais personagens e fases (pergunta do usuário, 14/12)
+
+- **Camada de mod no runtime (em vez de mexer no WAD):** quando o jogo pedir uma entrada do WAD que exista em `mods/` (por ID), o runtime entrega o arquivo de lá, de qualquer tamanho, e aceita entradas novas além das 7.139 (acrescentadas ao índice na RAM depois que o jogo o lê). Tira o limite do passo 4 ("tem de caber no lugar") sem refazer os 2,8 GB do WAD nem tocar na ISO do usuário; liga e desliga pela pasta. Onde: o `sceCdRead` do runtime (`Kernel/Stubs/CD.cpp`) e a leitura do índice do WAD.
+- **Mais personagens:** primeiro, nos números de lutador que existem e ninguém usa (uns 26 cortados, "NULL", e o Homem de Terno): as tabelas por lutador já têm a vaga. Números novos, além dos do jogo, pedem aumentar e mudar de lugar as tabelas (`0x62EEA8 + n×0x370` animações, `0x5CCF88 + n×0x6C` listas de golpes, `0x4D6908 + n×32` descrições, nomes em `0x67C + n`) e todo código que as indexa: possível pelo runtime, mas grande.
+- **Fases:** cenário, colisão, câmeras, roteiro, inimigos e gatilhos têm formatos próprios ainda não decifrados. Ordem: trocar o visual de salas existentes (texturas e modelos), depois inimigos e roteiro, e só então uma sala nova.
