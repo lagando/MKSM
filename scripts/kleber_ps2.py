@@ -173,6 +173,8 @@ def pesos_pele(g, pos, nomes):
         lado_k = nome_k[:2]
         if any(x in nome_k for x in ("thigh", "calf", "foot")) and lado_k + "thigh" in pos:
             dist[g[:, 1] > pos[lado_k + "thigh"][1], k] = np.inf
+            # nem o que está para fora do corpo (patinhas do lado do casco do Caranguejo ficam no tronco, 15/12)
+            dist[np.abs(g[:, 0]) > 0.85 * ombro, k] = np.inf
         if any(x in nome_k for x in ("bicep", "forearm", "hand")):
             dist[np.abs(g[:, 0]) < ombro - RAMPA, k] = np.inf
             # perto do corpo, o braço só pega a altura do braço: a lateral da barriga embaixo dele fica no tronco (no Po o

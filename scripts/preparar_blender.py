@@ -155,6 +155,89 @@ def escalar(partes, altura):
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 
 
+def deformar(partes, cfg):
+    """Mudanças de forma da configuração, em coordenadas relativas ao modelo já escalado (xn = x / meia largura, zn =
+    z / altura). Caranguejo (15/12): "alargar_tronco" {z_min, x0, fator, fundo}: acima de z_min, |xn| < x0 alarga por
+    fator (e fundo na profundidade) e o que está além (braços) anda para fora junto; "aumentar_pontas" {x0, fator}: o que
+    passa de |xn| = x0 (garras) cresce em volta da base; "pernas_laterais" {pares, cor}: patinhas finas dobradas dos
+    lados do casco até o chão."""
+    alarga, pontas, pernas = cfg.get("alargar_tronco"), cfg.get("aumentar_pontas"), cfg.get("pernas_laterais")
+    if not (alarga or pontas or pernas):
+        return
+    vs = [v.co for o in partes for v in o.data.vertices]
+    meia = max(abs(v.x) for v in vs)
+    altura = max(v.z for v in vs)
+    if pontas:  # antes de alargar: a base da garra no lugar original
+        x0 = pontas["x0"] * meia
+        for o in partes:
+            base = {}
+            for lado in (1, -1):
+                sel = [v.co for v in o.data.vertices if lado * v.co.x > x0]
+                if sel:
+                    base[lado] = (x0 * lado, sum(c.y for c in sel) / len(sel), sum(c.z for c in sel) / len(sel))
+            for v in o.data.vertices:
+                lado = 1 if v.co.x > 0 else -1
+                if lado * v.co.x > x0 and lado in base:
+                    bx, by, bz = base[lado]
+                    v.co.x = bx + (v.co.x - bx) * pontas["fator"]
+                    v.co.y = by + (v.co.y - by) * pontas["fator"]
+                    v.co.z = bz + (v.co.z - bz) * pontas["fator"]
+    casco = None
+    if alarga:
+        x0, f, fundo, zmin = alarga["x0"] * meia, alarga["fator"], alarga.get("fundo", 1.0), alarga["z_min"] * altura
+        zs = [v.co.z for o in partes for v in o.data.vertices if v.co.z > zmin and abs(v.co.x) < x0]
+        casco = (x0 * f, min(zs), max(zs)) if zs else None
+        for o in partes:
+            for v in o.data.vertices:
+                if v.co.z <= zmin:
+                    continue
+                # transição suave de 8% da altura acima de z_min, para o tronco não descolar das pernas
+                t = min(1.0, (v.co.z - zmin) / (0.08 * altura))
+                ax = abs(v.co.x)
+                nx = ax * f if ax <= x0 else ax + x0 * (f - 1)
+                v.co.x = (1 if v.co.x > 0 else -1) * (ax + (nx - ax) * t)
+                if ax <= x0:
+                    v.co.y *= 1 + (fundo - 1) * t
+    if pernas and casco:
+        import bmesh
+        from mathutils import Vector
+        mat = bpy.data.materials.new("pernas_laterais")
+        mat.use_nodes = True
+        b = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        b.inputs["Base Color"].default_value = (*pernas.get("cor", [0.5, 0.06, 0.03]), 1)
+        bm = bmesh.new()
+        borda, zb, zt = casco
+        raio = pernas.get("grossura", 0.035) * altura
+        n = pernas.get("pares", 3)
+        def segmento(a, c, r1, r2):
+            d = c - a
+            m = bmesh.ops.create_cone(bm, cap_ends=True, segments=6, radius1=r1, radius2=r2, depth=d.length)
+            rot = d.to_track_quat("Z", "Y").to_matrix().to_4x4()
+            bmesh.ops.transform(bm, matrix=rot, verts=m["verts"])
+            bmesh.ops.translate(bm, vec=(a + c) / 2, verts=m["verts"])
+        for k in range(n):
+            y = (k - (n - 1) / 2) * 0.09 * altura
+            for lado in (1, -1):
+                ombro = Vector((lado * borda * 0.85, y, zb + 0.25 * (zt - zb)))
+                joelho = Vector((lado * (borda + 0.16 * altura), y * 1.3, zb + 0.05 * altura))
+                pe = Vector((lado * (borda + 0.22 * altura), y * 1.5, 0.12 * altura))
+                segmento(ombro, joelho, raio, raio * 0.8)
+                segmento(joelho, pe, raio * 0.8, raio * 0.25)
+        me = bpy.data.meshes.new("pernas_laterais")
+        bm.to_mesh(me)
+        bm.free()
+        ob = bpy.data.objects.new("pernas_laterais", me)
+        bpy.context.scene.collection.objects.link(ob)
+        me.materials.append(mat)
+        alvo = partes[0]
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        alvo.select_set(True)
+        bpy.context.view_layer.objects.active = alvo
+        bpy.ops.object.join()
+    print("[preparar] forma ajustada:", ", ".join(k for k in ("alargar_tronco", "aumentar_pontas", "pernas_laterais") if cfg.get(k)))
+
+
 def reduzir(partes, total, protege=()):
     """protege: prefixos de material que o Decimate não mexe (olhos do Po saíam espetados)."""
     agora = sum(triangulos(o) for o in partes)
@@ -277,6 +360,7 @@ def main():
         grupos.setdefault(osso, []).append(o)
     partes = [juntar(osso, objs) for osso, objs in grupos.items()]
     escalar(partes, altura)
+    deformar(partes, cfg)
     antes = sum(triangulos(o) for o in partes)
     reduzir(partes, cfg.get("triangulos", 2800), cfg.get("protege", ()))
     print(f"[preparar] partes {[o.name for o in partes]}; {antes} -> {sum(triangulos(o) for o in partes)} triângulos")
