@@ -3,10 +3,9 @@
 
 uso: p2n.py png <entrada.p2n> <saida.png>
      p2n.py p2n <entrada.png> <modelo.p2n> <saida.p2n>   mesmo tamanho e formato do modelo (8 bits, 256 cores)
-     p2n.py pacote <texturas_orig.wad> <atlas.png> <saida.wad> [--brilho=png]
-         monta o WAD interno de texturas do lutador: textura 0 = atlas, textura 1 = máscara de brilho no mesmo
-         mapeamento (cinza: quanto reflexo; sem --brilho, tirada da luminância do atlas). Sem trocar a máscara, o
-         reflexo do jogo usa a do lutador antigo e aparece em manchas no personagem novo.
+     p2n.py pacote <texturas_orig.wad> <atlas.png> <saida.wad> [--brilho=0-255|png]
+         monta o WAD interno de texturas do lutador: textura 0 = atlas com o brilho (quanto reflexo) no alfa.
+         Sem isso o reflexo do jogo soma o próprio atlas por cima, em manchas (ver pacote()).
 
 Formato: cabeçalho de 0x80 bytes ("P2N", largura em +0x10, altura em +0x14, bits por pixel em +0x18, tamanho dos pixels em
 +0x24, da paleta em +0x28, total em +0x40), depois a paleta (256 cores RGBA, alfa 0–0x80 como no GS) e os pixels (um
@@ -67,29 +66,35 @@ def de_png(entrada, modelo, saida):
     print(f"{entrada} -> {saida} ({w}x{h}, 256 cores)")
 
 
-def pacote(orig, atlas, saida, brilho=None):
+def pacote(orig, atlas, saida, brilho=40):
+    """Troca a textura 0 do WAD interno pelo atlas, com o brilho no alfa (a textura 1 fica a do lutador original).
+
+    O jogo desenha o personagem em passadas: a 1ª põe a textura nos UVs do modelo e grava o alfa dela na tela; a 2ª
+    lê a MESMA textura como mapa de reflexo (UV tirado das normais) e soma Cs·Ad, ou seja, pesada por esse alfa. O
+    Homem de Terno tem alfa 0x80 em tudo (escuro, o reflexo quase não aparece); num atlas claro isso vira manchas.
+    O alfa abaixo de 4 reprova o teste de alfa da 1ª passada e o pixel some, por isso o mínimo é 4.
+    brilho: número 0–255 (igual em tudo) ou PNG em tons de cinza no mapeamento do atlas."""
     d = bytearray(open(orig, "rb").read())
     assert d[:4] == b"PWF ", "não é WAD interno"
-    texs = [struct.unpack_from("<2I", d, 0x20 + 8 * i) for i in range(2)]
-    assert all(d[o:o + 3] == b"P2N" for o, _ in texs), "esperava duas texturas P2N"
-    import os
+    o, n = struct.unpack_from("<I", d, 0x20)[0], struct.unpack_from("<I", d, 0x24)[0]
+    assert d[o:o + 3] == b"P2N", "esperava P2N na textura 0"
     import tempfile
+    img = Image.open(atlas).convert("RGBA")
+    if isinstance(brilho, str) and not brilho.isdigit():
+        b = Image.open(brilho).convert("L").resize(img.size)
+    else:
+        b = Image.new("L", img.size, int(brilho))
+    # alfa no PNG 8..255 vira 4..0x80 no GS (de_png grava (a+1)//2)
+    img.putalpha(b.point(lambda v: 8 + v * 247 // 255))
     with tempfile.TemporaryDirectory() as tmp:
-        for i, (o, n) in enumerate(texs):
-            open(f"{tmp}/{i}.p2n", "wb").write(d[o:o + n])
-        if brilho is None:
-            # metal claro reflete mais, arranhão escuro menos (60–210)
-            lum = Image.open(atlas).convert("L")
-            lum.point(lambda v: 60 + v * 150 // 255).save(f"{tmp}/brilho.png")
-            brilho = f"{tmp}/brilho.png"
-        for i, png in enumerate((atlas, brilho)):
-            de_png(png, f"{tmp}/{i}.p2n", f"{tmp}/{i}.novo")
-            novo = open(f"{tmp}/{i}.novo", "rb").read()
-            o, n = texs[i]
-            assert len(novo) == n
-            d[o:o + n] = novo
+        open(f"{tmp}/0.p2n", "wb").write(d[o:o + n])
+        img.save(f"{tmp}/atlas.png")
+        de_png(f"{tmp}/atlas.png", f"{tmp}/0.p2n", f"{tmp}/0.novo")
+        novo = open(f"{tmp}/0.novo", "rb").read()
+    assert len(novo) == n
+    d[o:o + n] = novo
     open(saida, "wb").write(d)
-    print(f"{saida}: textura 0 = {os.path.basename(atlas)}, textura 1 = brilho")
+    print(f"{saida}: textura 0 = {atlas}, brilho no alfa ({brilho})")
 
 
 def autoteste():

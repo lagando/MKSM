@@ -49,3 +49,5 @@ mksm_idioma_pt.inc           ps2xRuntime/src/lib
 mksm_idioma_es.inc           ps2xRuntime/src/lib
 mksm_determinismo.h          ps2xRuntime/src/lib/online
 mksm_determinismo.cpp        ps2xRuntime/src/lib/online
+mksm_mods.h                  ps2xRuntime/src/lib
+mksm_mods.cpp                ps2xRuntime/src/lib

@@ -52,7 +52,16 @@ python3 scripts/wad.py extract extraido_full 5981 modelo.ps2bin
 python3 scripts/wad.py replace extraido_full extraido_mod <ID> <arquivo>
 ```
 
-Rode o jogo com `extraido_mod/SLUS_210.87`. **Armadilhas:** o dado novo tem de caber no lugar do original (até a próxima entrada) e no buffer de saída do índice; acrescentar no fim de um pedaço do WAD não funciona (cai no arquivo seguinte da ISO); o tamanho comprimido no índice tem de ser o novo, senão o jogo trava no boot (o `wad.py` já grava).
+**Melhor: a pasta de mod** (`PLANO_LUTADORES_NOVOS.md` L1, sem tocar em arquivo do jogo e sem limite de tamanho):
+
+```bash
+python3 scripts/wad.py mod extraido_full mods <ID> <arquivo>     # grava mods/wad/<ID>.bin (EWDF como o original)
+MKSM_MODS=$PWD/mods MKSM_SALA=0x61 MKSM_LUTADOR=6 ...             # o runtime serve a entrada nova no lugar da original
+```
+
+O runtime reserva setores depois de cada pedaço do WAD e aponta a entrada do índice para lá (`mksm_mods.cpp`). Por enquanto só troca entradas que existem (IDs novos além do índice: falta).
+
+Troca no lugar (antiga): rode o jogo com `extraido_mod/SLUS_210.87`. **Armadilhas:** o dado novo tem de caber no lugar do original (até a próxima entrada) e no buffer de saída do índice; acrescentar no fim de um pedaço do WAD não funciona (cai no arquivo seguinte da ISO); o tamanho comprimido no índice tem de ser o novo, senão o jogo trava no boot (o `wad.py` já grava).
 
 ## 5. Texturas
 
@@ -64,6 +73,18 @@ python3 scripts/p2n.py p2n nova.png textura.p2n nova.p2n    # trocar (mesmo tama
 ```
 
 Prova feita: o xadrez colorido no Homem de Terno, no jogo.
+
+**Pacote de texturas de um personagem novo (use este):**
+
+```bash
+python3 scripts/wad.py extract extraido_full <ID_texturas> texturas_orig.wad
+python3 scripts/p2n.py pacote texturas_orig.wad atlas.png texturas.wad --brilho=60
+python3 scripts/wad.py mod extraido_full mods <ID_texturas> texturas.wad
+```
+
+**Armadilha (15/12):** o jogo desenha o lutador em passadas, e a 2ª soma a **própria textura** como mapa de reflexo (UV tirado das normais), pesada pelo **alfa** da textura. O Homem de Terno tem alfa cheio mas é escuro, então quase não aparece; o atlas claro do Kleber virava manchas e listras ("camuflagem"). O `pacote` grava o brilho no alfa (`--brilho=0–255` igual em tudo, ou um PNG cinza no mapeamento do atlas; 60 ficou bom no Kleber). Alfa abaixo de 4 no GS reprova o teste de alfa e o pixel some (o script nunca grava menos). A textura 1 (128×64) fica a original. Detalhe das passadas: `ARQUITETURA.md` §5.
+
+**Como achar um problema de textura no jogo:** (1) textura de gradiente (vermelho = u, verde = v): se o rosto aparece no lugar, os UVs estão certos; (2) xadrez fino comparado com o Blender; (3) se os dois divergem, um log temporário no `GS::buildDrawBatch` (`gs_frontend.cpp`) com TEX0/ALPHA/S/T/Q dos triângulos da textura (filtrar por `tbp`) e redesenhar o quadro em Python a partir do log diz se o erro está no que o jogo manda ou no renderizador.
 
 ## 6. Ler o modelo do jogo
 
@@ -80,7 +101,19 @@ python3 scripts/kleber_ps2.py <pasta>/saida.glb modelo_base.ps2bin personagem.ps
 python3 scripts/modelo_ps2.py personagem.ps2bin conferir.obj atlas.png     # ver no Blender
 ```
 
-O modelo de base dá o esqueleto (o corpo cujas animações o personagem vai usar). Cada parte do GLB vira blocos presos a um osso (`PARTES` no script); os braços do esqueleto descem `--desce-braco` unidades (o mesmo que o passo 2 mediu). **Tamanho:** 64 bytes por vértice; um personagem de 5.000 triângulos dá ~530 KB, mais que o modelo do Homem de Terno (206 KB). **Não dá para trocar no lugar** (passo 4): nem o modelo original recomprimido pelo zlib cabe no espaço dele (o compressor do jogo era melhor). Entra pela pasta de mod (`PLANO_LUTADORES_NOVOS.md` L1).
+O modelo de base dá o esqueleto (o corpo cujas animações o personagem vai usar). Cada parte do GLB vira blocos presos a um osso (`PARTES` no script); os braços do esqueleto descem `--desce-braco` unidades (o mesmo que o passo 2 mediu). **Tamanho:** 64 bytes por vértice; um personagem de 5.000 triângulos dá ~530 KB, mais que o modelo do Homem de Terno (206 KB). **Não dá para trocar no lugar** (passo 4): nem o modelo original recomprimido pelo zlib cabe no espaço dele (o compressor do jogo era melhor). Entra pela pasta de mod (passo 4).
+
+**Prova (15/12):** o Kleber (22 blocos, 5.000 triângulos) no corpo do Homem de Terno, na sala do tutorial, parado, andando e lutando, com a textura certa (`capturas/kleber_no_jogo.png`, fora do git):
+
+```bash
+python3 scripts/kleber_ps2.py kleber/kleber_ps2.glb terno.ps2bin kleber.ps2bin
+python3 scripts/wad.py mod extraido_full mods 5981 kleber.ps2bin
+python3 scripts/p2n.py pacote 5980.wad kleber/kleber_ps2_atlas.png texturas.wad --brilho=60
+python3 scripts/wad.py mod extraido_full mods 5980 texturas.wad
+cd PS2Recomp && MKSM_MODS=<pasta>/mods MKSM_SALA=0x61 MKSM_LUTADOR=6 MKSM_SKIP_INTRO=1 ./out/build/ps2xRuntime/ps2EntryRunner ../extraido_full/SLUS_210.87
+```
+
+O Homem de Terno é só corpo de teste: o Kleber de verdade vai num número novo (`PLANO_LUTADORES_NOVOS.md` L7). **Armadilhas:** a ordem dos vértices do triângulo é a inversa da do glTF (o script já grava assim; ao contrário aparece o lado de dentro); os campos 18–26 do vértice são as posições relativas ao 2º, 3º e 4º osso (zero com um osso só).
 
 ## 8. Animações de outro lutador (em andamento)
 
