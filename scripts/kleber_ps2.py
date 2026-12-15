@@ -129,12 +129,38 @@ SEGMENTOS = [("pelvis", "neck"), ("neck", "head_end"),
 
 
 FAIXA = 30.0
+RAMPA = 45.0  # meia largura da transição tronco→braço no ombro
+
+
+def onde_comeca_o_braco(g):
+    """|x| onde o tronco acaba e começa o braço (pose T): andando do centro para fora, onde a altura do corte vertical
+    cai para menos de 2,5x a grossura do braço (medida perto da mão). Devolve também a faixa de y do braço ali. Antes o
+    limite era o x do osso do bíceps, que depois de esticar o braço fica longe do tronco: no Po o ombro entre os dois
+    ficava no tronco, na horizontal, e virava "asas" com o braço abaixado (15/12)."""
+    x = np.abs(g[:, 0])
+    xmax = x.max()
+    passo = xmax / 40
+    def altura(a, b):
+        s = g[(x >= a) & (x < b), 1]
+        return (s.max() - s.min()) if len(s) > 2 else None
+    grossura = altura(0.75 * xmax, 0.9 * xmax) or 1.0
+    ombro = 0.5 * xmax
+    xs = np.arange(0, xmax, passo)
+    for a in xs:
+        h = altura(a, a + 2 * passo)
+        if h is not None and h < 2.5 * grossura and a > 0.15 * xmax:
+            ombro = a
+            break
+    s = g[(x >= ombro) & (x < ombro + 4 * passo), 1]
+    faixa = (s.min() - 20, s.max() + 20) if len(s) else (-1e9, 1e9)
+    return ombro, faixa
 
 
 def pesos_pele(g, pos, nomes):
     """Para cada vértice (coordenadas do jogo): (osso 0, osso 1, peso 1 de 0 a 1), osso 1 = -1 se um só."""
     # o segmento pescoço→topo da cabeça vai no osso "head" (o nome da esquerda só marca onde o segmento começa)
     osso_seg = {"neck": "head"}
+    ombro, faixa_y = onde_comeca_o_braco(g)
     segs = [(nomes.index(osso_seg.get(a, a)), np.array(pos[a]), np.array(pos[b])) for a, b in SEGMENTOS if a in pos and b in pos]
     dist = np.empty((len(g), len(segs)))
     for k, (_, a, b) in enumerate(segs):
@@ -147,14 +173,20 @@ def pesos_pele(g, pos, nomes):
         lado_k = nome_k[:2]
         if any(x in nome_k for x in ("thigh", "calf", "foot")) and lado_k + "thigh" in pos:
             dist[g[:, 1] > pos[lado_k + "thigh"][1], k] = np.inf
-        if any(x in nome_k for x in ("bicep", "forearm", "hand")) and lado_k + "bicep" in pos:
-            dist[np.abs(g[:, 0]) < abs(pos[lado_k + "bicep"][0]), k] = np.inf
+        if any(x in nome_k for x in ("bicep", "forearm", "hand")):
+            dist[np.abs(g[:, 0]) < ombro - RAMPA, k] = np.inf
+            # perto do corpo, o braço só pega a altura do braço: a lateral da barriga embaixo dele fica no tronco (no Po o
+            # braço puxava a lateral da barriga junto, 15/12)
+            fora_da_faixa = (g[:, 1] < faixa_y[0]) | (g[:, 1] > faixa_y[1])
+            dist[(np.abs(g[:, 0]) < ombro + 3 * RAMPA) & fora_da_faixa, k] = np.inf
         lado = nomes[segs[k][0]][:2]
         if lado == "l_":
             dist[g[:, 0] < -20.0, k] = np.inf  # osso esquerdo (x > 0 no jogo) não pega o lado direito
         elif lado == "r_":
             dist[g[:, 0] > 20.0, k] = np.inf
     ordem = np.argsort(dist, axis=1)
+    tronco = nomes.index("pelvis")
+
     out = []
     for i in range(len(g)):
         k0, k1 = ordem[i, 0], ordem[i, 1]
@@ -165,6 +197,13 @@ def pesos_pele(g, pos, nomes):
         if np.isfinite(d1) and d1 - d0 < FAIXA:
             w1 = 0.5 * (1.0 - (d1 - d0) / FAIXA)
         b0, b1 = segs[k0][0], segs[k1][0]
+        x, y = abs(g[i, 0]), g[i, 1]
+        if abs(x - ombro) < RAMPA and faixa_y[0] <= y <= faixa_y[1]:
+            # ombro: do tronco para o bíceps aos poucos, pela distância ao começo do braço
+            biceps = nomes.index(("l_" if g[i, 0] > 0 else "r_") + "bicep")
+            t = (x - (ombro - RAMPA)) / (2 * RAMPA)
+            out.append((biceps, tronco, 1.0 - t))
+            continue
         out.append((b0, b1 if w1 > 0.02 else -1, w1 if w1 > 0.02 else 0.0))
     return out
 
@@ -198,6 +237,23 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     for i in abaixa:  # y do jogo é negativo para cima: descer = somar; esticar = afastar da clavícula (x)
         pos[nomes[i]][1] += desce
         pos[nomes[i]][0] = xclav[i] + (pos[nomes[i]][0] - xclav[i]) * estica
+    if "pele" in partes:
+        # pele: o pivô do braço (bíceps) vai para onde o tronco acaba no modelo, e o resto do braço estica para a mão ficar
+        # onde estava. Com o bíceps fora do corpo (x 290 com o tronco acabando em 223 no Po), o braço girava em volta de
+        # um ponto fora do ombro e puxava a pele das costas numa "capa" (15/12).
+        ombro, _ = onde_comeca_o_braco(np.concatenate([para_jogo(p) for p, _, _, _ in partes["pele"]]))
+        for lado in ("l_", "r_"):
+            if lado + "bicep" not in pos or lado + "hand" not in pos:
+                continue
+            xb, xm = abs(pos[lado + "bicep"][0]), abs(pos[lado + "hand"][0])
+            if xm - xb < 1:
+                continue
+            f = (xm - ombro) / (xm - xb)
+            for k in abaixa:
+                x = pos[nomes[k]][0]
+                if nomes[k].startswith(lado) and abs(x) >= xb - 0.5:
+                    pos[nomes[k]][0] = np.sign(x) * (ombro + (abs(x) - xb) * f)
+        print(f"pele: ombro em x {ombro:.0f}")
     # campos 18–31 do vértice: 18–26 são as posições relativas ao 2º–4º osso (zero com um osso só); 27–31 do modelo de base
     resto = b"\0" * 18 + blocos_base[0]["brutos"][54:64]
     blocos = []
