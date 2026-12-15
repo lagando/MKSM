@@ -218,6 +218,18 @@ namespace mksm_rpg
         // (lutadores_mc<n>_slot<k>.ini) e, ao carregar o save, volta na próxima sala montada (g_logicoPendente).
         int g_logico[2] = {-1, -1};
         bool g_logicoPendente = false;
+        // Nome do lutador novo no HUD (texto 0x67C + vaga): vale só durante a partida da história/co-op (setInStory); fora
+        // dela (menu, Versus, seleção) volta o do jogo, senão o Liu Kang ficava com o nome do Kleber depois de jogar com ele.
+        int g_nomeVaga[2] = {-1, -1};
+        std::string g_nomeTexto[2];
+        bool g_nomeAplicado = false;
+        void aplicaNomes(bool ligar)
+        {
+            for (int j = 0; j < 2; ++j)
+                if (g_nomeVaga[j] >= 0)
+                    mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(g_nomeVaga[j]), ligar ? g_nomeTexto[j].c_str() : nullptr);
+            g_nomeAplicado = ligar;
+        }
         bool g_fighterPending = false; // jogo novo começou: gravar na primeira sala montada
 
         int levelLocked(const Player &p) { return levelFor(cfg(), p.xpGained); }
@@ -683,15 +695,22 @@ namespace mksm_rpg
                         for (int j = 0; j < 2; ++j)
                             g_logico[j] = mksm_mods::lutador(escolhidos[j]) ? escolhidos[j] : -1;
                         g_logicoPendente = false;
-                        // nome no HUD: texto 0x67C + número; o da vaga emprestada vira o do lutador novo
-                        static int nomeTrocado[2] = {-1, -1};
+                        // nome no HUD: texto 0x67C + número; o da vaga emprestada vira o do lutador novo (só na partida)
+                        aplicaNomes(false);
+                        // o outro jogador: o escolhido no painel ou, sem escolha, o da seleção do jogo (no save, antes de gravarmos);
+                        // se ele é o lutador do jogo da mesma vaga (Liu Kang com o Kleber), o nome fica o do jogo nos dois
+                        const bool coop = rd32(rdram, save + 0x88u) == 1u;
+                        int real[2];
                         for (int j = 0; j < 2; ++j)
-                            if (nomeTrocado[j] >= 0)
-                                mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(nomeTrocado[j]), nullptr), nomeTrocado[j] = -1;
+                            real[j] = vagas[j] >= 0 ? vagas[j] : (coop || j == 0) ? static_cast<int>(rd32(rdram, save + (j ? 0xD0u : 0xCCu))) : -1;
                         for (int j = 0; j < 2; ++j)
-                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(escolhidos[j]);
-                                l && vagas[j] >= 0 && !(vagas[1 - j] == vagas[j] && !mksm_mods::lutador(escolhidos[1 - j]) && escolhidos[1 - j] >= 0))
-                                mksm_idioma::sobrepoe(0x67Cu + static_cast<uint32_t>(vagas[j]), l->nome.c_str()), nomeTrocado[j] = vagas[j];
+                        {
+                            g_nomeVaga[j] = -1;
+                            const bool doJogoNaMesmaVaga = (j == 0 || coop) && real[1 - j] == vagas[j] && !mksm_mods::lutador(escolhidos[1 - j]);
+                            if (const mksm_mods::Lutador *l = mksm_mods::lutador(escolhidos[j]); l && vagas[j] >= 0 && !doJogoNaMesmaVaga)
+                                g_nomeVaga[j] = vagas[j], g_nomeTexto[j] = l->nome;
+                        }
+                        aplicaNomes(true);
                         for (int j = 0; j < 2; ++j)
                             if (vagas[j] >= 0)
                                 wr32(rdram, save + (j ? 0xD0u : 0xCCu), static_cast<uint32_t>(vagas[j]));
@@ -2857,7 +2876,15 @@ namespace mksm_rpg
         return open;
     }
 
-    void setInStory(bool on) { g_inStory.store(on, std::memory_order_relaxed); }
+    void setInStory(bool on)
+    {
+        if (g_inStory.exchange(on, std::memory_order_relaxed) != on)
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            if (on != g_nomeAplicado)
+                aplicaNomes(on);
+        }
+    }
     bool inStory() { return g_inStory.load(std::memory_order_relaxed); }
 
     int fighterPick(int player)
