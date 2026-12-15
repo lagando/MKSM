@@ -24,6 +24,7 @@ import modelo_ps2  # noqa: E402
 
 ALTURA_JOGO, ALTURA_BLENDER = 873.0, 1.80
 CENTRO = (0, 465, 22)  # medido no Homem de Terno: posição gravada = posição do jogo + CENTRO
+# partes do kleber_blender.py -> osso; uma malha com o nome de um osso do corpo também serve (sem pesos divididos)
 PARTES = {"tronco": "pelvis", "mao_e": "l_hand", "mao_d": "r_hand", "pe_e": "l_foot", "pe_d": "r_foot", "arma": "r_hand"}
 BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end")
 # objetos do modelo de base que ficam (pelo nome dos ossos; ex.: --manter=dragon, o dragão da fatality do Liu Kang, que o
@@ -103,7 +104,8 @@ def converter(entrada, base, saida, desce=454.0):
     blocos = []
     total_tri = 0
     for nome, prims in partes_do_glb(entrada).items():
-        osso = PARTES.get(nome)
+        # nome da parte (tronco, mao_e...) ou o nome de um osso do corpo (l_forearm, head...): a malha vai inteira nele
+        osso = PARTES.get(nome, nome)
         if osso not in nomes:
             print(f"aviso: parte {nome} sem osso, fica de fora")
             continue
@@ -192,10 +194,9 @@ def anexar(d, objs, ossos, abaixa, desce, blocos):
     # o jogo acha o 1º bloco logo depois da cópia do esqueleto (não pelo +0x14 do descritor) e o carregador quer os
     # ponteiros sempre para a frente (com o último bloco apontando para trás, a carga travou; 15/12). O objeto do corpo é
     # o último da corrente: os blocos do personagem entram no lugar dos dele, e o que vinha depois (lista de registros de
-    # 0x70 bytes, caixas de colisão, com ponteiros em +0x00, +0x40 e +0x60 só para dentro dela) anda para depois deles.
+    # 0x70 bytes, caixas de colisão) não muda de lugar; no Kung Lao o corpo não é o último objeto, e o próximo também fica.
     prim = next(p for desc, _, p, _ in objs if desc == corpo[0])
     final = corpo[1]
-    assert all(p < prim for desc, _, p, _ in objs if desc != corpo[0]), "o objeto do corpo não é o último"
     # o que vem depois do corpo (lista de caixas de colisão) não pode mudar de lugar: com ela 256 bytes adiante, a carga
     # trava (15/12; o jogo a acha por outro caminho além do ponteiro). Os blocos do personagem cabem no espaço dos blocos
     # do corpo original, ou o personagem precisa de menos triângulos (--triangulos no kleber_blender.py)

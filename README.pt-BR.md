@@ -48,6 +48,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | 🌐 | **Inglês, português e espanhol** | Menus, menu Start, tutoriais, avisos e as telas do RPG trocam de idioma na hora. Outras línguas entram por arquivo de texto, sem recompilar. [Detalhes](#idiomas) |
 | 🥋 | **73 lutadores na história e no Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, as versões Boss do Versus, inimigos da história e personagens cortados, escolhidos com L2/R2 na tela de dificuldade. [Detalhes](#outros-lutadores) |
 | 🗡️ | **Todo lutador joga como os do Versus** | R2 pega cabeça, espada e outros itens e faz o agarrão, L1 abre a fatality, os especiais ficam em R1 + botão e cada um tem a própria lista de golpes no menu Start. |
+| 🔫 | **Kleber, o primeiro lutador novo** | Um personagem 3D que não existe no jogo (uma bala com punhos, de metal gasto), com o corpo, os golpes, os especiais e a fatality do Liu Kang, sem trocar ninguém: o Liu Kang continua igual e os dois jogam juntos no Ko-op. Outros entram do mesmo jeito, sem recompilar. [Detalhes](#lutadores-novos-kleber) |
 | 🗿 | **Lutas secretas nas estátuas** | Na Warrior Shrine, falar três vezes com uma estátua chama Shao Kahn, Jax, Johnny Cage e outros para a luta. |
 | 🔓 | **Versus todo liberado** | E Sub-Zero e Scorpion já na seleção da história. |
 | 🎮 | **Ko-op com dois controles** | Cada jogador remapeia os próprios botões, e o direcional para cima do controle 2 liga a defesa contínua. |
@@ -318,6 +319,15 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 
 - **Ainda não é perfeito:** os lutadores do Versus foram feitos para luta 1 contra 1. A loja de golpes, as fatalities da história e as cutscenes (que continuam mostrando os monges) podem não casar. Quem não tem golpes próprios usa os golpes, os golpes no ar, os especiais e as fatalities do Kung Lao ([`PLANO_AJUSTES.md`](PLANO_AJUSTES.md)); consertar a animação parada do Goro exige misturar os pacotes de dados de dois personagens, o que ainda não foi descoberto. Situação, números dos personagens e a fórmula de dano do jogo: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 - **Teste:** a pasta portátil do Windows traz o `TESTAR.txt`, um roteiro passo a passo (RPG, lutadores, Ko-op, Versus, saves).
+
+## Lutadores novos (Kleber)
+
+<p align="center"><img src="imagens/kleber.png" alt="O Kleber" width="400"><br><sub>O Kleber (prévia do modelo, renderizada no Blender).</sub></p>
+
+- **O Kleber** é o primeiro personagem novo de verdade: um modelo 3D feito fora do jogo (uma bala de metal gasto com punhos e pés), convertido para o formato do PS2. Por dentro ele é uma cópia do **Liu Kang**: golpes, especiais, golpes no ar, agarrão e fatalities são os dele, com outro modelo e outra textura. O Liu Kang original não muda, e os dois jogam juntos no Ko-op (o Liu Kang vem com a roupa alternativa, como sempre que o mesmo lutador aparece duas vezes).
+- **Como jogar com ele:** na tela *Select Difficulty*, L2/R2 até **KLEBER** (depois dos lutadores do jogo). Os arquivos dele ficam em `mods/lutadores/` (pastas portáteis já trazem) e nada do jogo é alterado. Um save com o Kleber volta com ele (o número fica em `lutadores_mc0_slot<n>.ini`, ao lado do `mksm.ini`: copie junto com o save).
+- **Limites de agora:** 2.800 triângulos (o que cabe no espaço do corpo do Liu Kang); no Ko-op com o Liu Kang, o nome no HUD sai "LIU KANG" nos dois.
+- **Outros personagens:** cada um é um arquivo de texto e dois arquivos em `mods/lutadores/`, sem recompilar; o `scripts/lutador_novo.py` monta tudo a partir do modelo preparado. Passo a passo em [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md); plano em [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md).
 
 ## Modo RPG (opcional)
 

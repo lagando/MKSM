@@ -48,6 +48,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | 🌐 | **English, Portuguese and Spanish** | Menus, the Start menu, tutorials, messages and the RPG screens switch language on the spot. More languages come from a text file, with no rebuild. [Details](#languages) |
 | 🥋 | **73 fighters in the story and Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, the Boss versions of the Versus fighters, story enemies and cut characters, picked with L2/R2 on the difficulty screen. [Details](#other-fighters) |
 | 🗡️ | **Every fighter plays like the Versus ones** | R2 picks up heads, swords and other items and does the grab, L1 starts a fatality, specials sit on R1 + button, and each one has their own move list in the Start menu. |
+| 🔫 | **Kleber, the first new fighter** | A 3D character that isn't in the game (a bullet with fists, in worn metal), with Liu Kang's body, moves, specials and fatality, without replacing anyone: Liu Kang stays the same and both can play together in Ko-op. Others are added the same way, without recompiling. [Details](#new-fighters-kleber) |
 | 🗿 | **Secret statue fights** | In the Warrior Shrine, talking to a statue three times calls Shao Kahn, Jax, Johnny Cage and others to fight. |
 | 🔓 | **Whole Versus roster unlocked** | Plus Sub-Zero and Scorpion right away in the story select. |
 | 🎮 | **Ko-op with two controllers** | Each player remaps their own buttons, and up on controller 2's D-pad toggles a held block. |
@@ -316,6 +317,15 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 
 - **Not perfect yet:** Versus fighters were made for 1-on-1 fights. The move shop, story fatalities and cutscenes (which still show the monks) may not fit. Those without moves of their own borrow Kung Lao's attacks, air attacks, specials and fatalities ([`PLANO_AJUSTES.md`](PLANO_AJUSTES.md)); fixing Goro's idle animation would mean mixing two characters' data packs, which hasn't been figured out yet. Status, character IDs and the game's damage formula: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 - **Testing:** the Windows portable folder includes `TESTAR.txt`, a step-by-step checklist (RPG, fighters, Ko-op, Versus, saves).
+
+## New fighters (Kleber)
+
+<p align="center"><img src="imagens/kleber.png" alt="Kleber" width="400"><br><sub>Kleber (model preview, rendered in Blender).</sub></p>
+
+- **Kleber** is the first truly new character: a 3D model made outside the game (a worn-metal bullet with fists and feet), converted to the PS2 format. Inside, he is a copy of **Liu Kang**: his moves, specials, air attacks, grab and fatalities, with a different model and texture. The original Liu Kang does not change, and both can play together in Ko-op (Liu Kang uses his alternate outfit, as always when the same fighter appears twice).
+- **How to play him:** on the *Select Difficulty* screen, L2/R2 until **KLEBER** (after the game's fighters). His files live in `mods/lutadores/` (the portable folders include them) and nothing from the game is changed. A save made with Kleber comes back with him (the number is kept in `lutadores_mc0_slot<n>.ini`, next to `mksm.ini`: copy it with the save).
+- **Current limits:** 2,800 triangles (what fits in Liu Kang's body); in Ko-op with Liu Kang, the HUD shows "LIU KANG" for both.
+- **More characters:** each one is a text file plus two files in `mods/lutadores/`, no recompiling; `scripts/lutador_novo.py` builds everything from the prepared model. Step by step in [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md) (Portuguese); plan in [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md).
 
 ## RPG mode (optional)
 

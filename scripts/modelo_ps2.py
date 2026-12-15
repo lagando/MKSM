@@ -128,22 +128,32 @@ def anexa_blocos(out, blocos, descritor, proximo_final):
 
 
 def objetos(d):
-    """Modelos de vários objetos (Liu Kang): descritores [esqueleto, 5, nº de ossos, nº de blocos, esqueleto, 1º bloco]
-    encadeados pelo +0 do último bloco de cada um. Devolve [(descritor, nº de blocos, 1º bloco, próximo do último)]."""
-    ini = d.find(b"pelvis\0") - 0xC - 0x18  # o descritor vem logo antes do 1º esqueleto
+    """Modelos de vários objetos (Liu Kang, Kung Lao): descritores [esqueleto, 5, nº de ossos, nº de blocos, esqueleto,
+    1º bloco], cada um com a sua cópia do esqueleto logo depois; os blocos de malha (tipo 0x0B) encadeados pelo +0. Acha os
+    descritores pelo formato; no Kung Lao cada objeto começa com um registro "SPRING_WINDINF" de 0x2D0 bytes antes dos blocos. Devolve [(descritor, nº de blocos, 1º bloco,
+    próximo do último)] dos objetos de malha; [] num modelo de um objeto só (Homem de Terno)."""
     out = []
-    while 0 < ini < len(d) - 0x18:
-        esq, cinco, nossos, nblk, esq2, prim = struct.unpack_from("<6I", d, ini)
-        if cinco != 5 or esq != ini + 0x18 or esq2 != esq:
-            break
-        off, ultimo_prox = prim, 0
-        for _ in range(nblk):
-            if not 0 < off <= len(d) - 0x34 or struct.unpack_from("<I", d, off + 4)[0] != 0x0B:
-                return []  # não é a corrente de objetos (o Homem de Terno tem um objeto só, em outro arranjo)
-            ultimo_prox = struct.unpack_from("<I", d, off)[0]
-            off = ultimo_prox
-        out.append((ini, nblk, prim, ultimo_prox))
-        ini = ultimo_prox
+    i = d.find(b"pelvis\0") - 0xC - 0x18
+    if i < 0:
+        return out
+    while i <= len(d) - 0x18:
+        esq, cinco, nossos, nblk, esq2, prim = struct.unpack_from("<6I", d, i)
+        if cinco == 5 and esq == i + 0x18 and esq2 == esq and 0 < nossos < 300 and 0 < nblk < 1000 and 0 < prim < len(d) - 0x34:
+            # Kung Lao: antes dos blocos, um registro "SPRING_WINDINF" de 0x2D0 bytes (pano ao vento); os blocos vêm depois
+            if d[prim + 0x1C:prim + 0x2A] == b"SPRING_WINDINF":
+                prim += 0x2D0
+            off, ultimo_prox, malha = prim, 0, True
+            for _ in range(nblk):
+                if not 0 < off <= len(d) - 0x34 or struct.unpack_from("<I", d, off + 4)[0] != 0x0B:
+                    malha = False
+                    break
+                ultimo_prox = struct.unpack_from("<I", d, off)[0]
+                off = ultimo_prox
+            if malha:
+                out.append((i, nblk, prim, ultimo_prox))
+            i = esq + 0x4C * nossos  # pula a cópia do esqueleto
+        else:
+            i += 4
     return out
 
 

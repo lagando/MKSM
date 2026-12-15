@@ -1,13 +1,21 @@
 # Guia: pôr um personagem 3D novo no jogo
 
-Receita geral, montada com o Kleber (`PLANO_KLEBER.md` é o histórico dele). Cada passo diz o comando, o que conferir e as armadilhas já encontradas. **Estado em 14/12:** os passos 1 a 6 funcionam; o 7 (gravar o modelo no formato do jogo) e o 8 (animações de outro lutador) estão em andamento. Atualize este guia quando um passo novo funcionar.
+Receita geral, montada com o Kleber (`PLANO_KLEBER.md` é o histórico dele). **Estado em 15/12:** funciona de ponta a ponta. O Kleber é o lutador 92, com o corpo, os golpes, os especiais e a fatality do Liu Kang, joga junto com o Liu Kang no co-op, é lembrado no save e vai nas pastas portáteis. Atualize este guia quando um passo novo funcionar.
 
-## Regras
+## Caminho rápido (personagem novo chegando)
 
-- **Nada do jogo vai para o git** (`CLAUDE.md`, "Legal"): extratores, conversores e o modelo do usuário entram; arquivos tirados do WAD, não.
-- **Vaga segura (pergunta do usuário, 14/12):** trocar os arquivos de um número de lutador troca tudo que usa esse número. Use só vagas que a história nunca carrega. Pelo teste de 17/11 (`PLANO_PERSONAGENS.md`), o Homem de Terno (6), a Shiva (23) e os cortados ("NULL") só aparecem pelo nosso painel; **falta confirmar na história inteira**: um registro opcional de cada lutador carregado por sala (no carregador do jogador, `hookLoadChar`, e no dos inimigos, a fila do `modelstream`), rodado fase por fase a partir dos saves do cartão, dá a lista dos números que a história usa. Vaga fora dessa lista = segura.
-- **Não mexer em lutador que já funciona:** o personagem novo ocupa o lugar de um corpo que ninguém usa (o Homem de Terno, lutador 6). O Liu Kang e os outros não podem mudar.
-- **A pasta do jogo nunca é alterada:** as trocas vão para `extraido_mod/` (links para o jogo + cópias só do que muda).
+1. **Avaliar** o arquivo que o usuário mandou (passo 1): triângulos, partes, texturas, esqueleto.
+2. **Preparar no Blender** (passo 2): altura humana (1,80 m), em pé, frente para −Y, cada parte rígida num objeto com o nome do osso onde ela vai (`pelvis` para o corpo; `l_hand`, `r_hand`, `l_foot`, `r_foot`, `head`, `l_forearm`… qualquer osso do corpo escolhido; ou `tronco`, `mao_e`, `mao_d`, `pe_e`, `pe_d`), textura assada num atlas de 512×256, no máximo ~2.800 triângulos no corpo do Liu Kang (~2.400 no do Kung Lao). O `kleber_blender.py` é o exemplo (feito para o Kleber: copie e ajuste partes, cores e punhos).
+3. **Instalar** (um comando; passos 3–10 feitos pelo script):
+
+```bash
+python3 scripts/lutador_novo.py --nome NOME --numero 93 --corpo 0 --glb <pasta>/saida.glb --atlas <pasta>/saida_atlas.png
+```
+
+   `--numero`: 92 em diante, um por personagem (o Kleber é o 92). `--corpo`: o lutador do jogo de quem ele herda corpo e golpes (0 Liu Kang, o mais limpo; 1 Kung Lao: o chapéu dele aparece na cabeça do personagem, ainda sem solução). O script acha os IDs do corpo, o material da textura e uma vaga cortada livre para os arquivos (`arquivos=`), e grava `mods/lutadores/<nome>.txt` e `mods/lutadores/<nome>/`. Se disser "não cabe", volte ao passo 2 com menos triângulos.
+4. **Testar:** `MKSM_MODS=$PWD/mods MKSM_SALA=0x62 MKSM_LUTADOR=93` (sala com três Onis longe) e comparar com o lutador do corpo (passo 8, "Como conferir os golpes"). Fatality: passo 8.
+5. **Pastas portáteis:** `scripts/empacotar_linux.sh` e `scripts/build_windows.sh` (copiam o `mods/`).
+6. **Documentar** o que for novo aqui e no `PLANO_LUTADORES_NOVOS.md`.
 
 ## 1. Receber e avaliar o modelo
 
