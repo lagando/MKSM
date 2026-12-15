@@ -4,6 +4,8 @@
 uso: wad.py list    <pasta do jogo> [filtro]          tabela: ID, tipo, tamanhos, nome (o fim que o EWDF guarda)
      wad.py extract <pasta do jogo> ID <saída>         grava a entrada descomprimida
      wad.py replace <pasta do jogo> <pasta mod> ID <arquivo>   pasta mod = cópia leve do jogo com a entrada trocada
+     wad.py mod     <pasta do jogo> <pasta mods> ID <arquivo>  grava mods/wad/<ID>.bin para o runtime (PLANO_LUTADORES_NOVOS L1):
+                                                              qualquer tamanho, sem mexer no jogo nem copiar pedaços
 
 Formato (conferido em 14/12): cabeçalho "PWF " com o número de entradas em +0x0C, o tamanho de cada pedaço em +0x10
 (0x19000000: .WAD, .WAE, ..., .WAJ) e o índice em +0x20, 8 bytes por entrada (ID = índice + 30).
@@ -166,6 +168,25 @@ def trocar(pasta, mod, ident, arquivo):
     print(f"{ident}: {len(dados)} bytes ({len(bloco)} gravados de {livre} livres) em {offset:#x}, pasta {mod}")
 
 
+def para_mod(pasta, mods, ident, arquivo):
+    """mods/wad/<ID>.bin no formato que a pasta de mod do runtime (mksm_mods.cpp) serve: entrada comprimida da original vira
+    EWDF com o mesmo cabeçalho (nome) e os dados novos; entrada simples vai crua."""
+    w = Wad(pasta)
+    dados = open(arquivo, "rb").read()
+    comp, offset, _ = w.entrada(ident)
+    if comp:
+        _, hs, _, _ = w.ewdf(offset)
+        cab = bytearray(w.ler_logico(offset, hs))
+        struct.pack_into("<I", cab, 4, len(dados))
+        z = zlib.compressobj(9, zlib.DEFLATED, -15)
+        dados = bytes(cab) + z.compress(dados) + z.flush()
+    destino = os.path.join(mods, "wad")
+    os.makedirs(destino, exist_ok=True)
+    with open(os.path.join(destino, f"{ident}.bin"), "wb") as f:
+        f.write(dados)
+    print(f"{ident}: {len(dados)} bytes em {destino}/{ident}.bin ({'EWDF' if comp else 'cru'})")
+
+
 def autoteste():
     # entrada simples e comprimida montadas como no índice
     e = (4096 << 32) | 0xA7800
@@ -182,6 +203,8 @@ if __name__ == "__main__":
         listar(a[1], a[2] if len(a) > 2 else None)
     elif len(a) == 4 and a[0] == "extract":
         extrair(a[1], int(a[2], 0), a[3])
+    elif len(a) == 5 and a[0] == "mod":
+        para_mod(a[1], a[2], int(a[3], 0), a[4])
     elif len(a) == 5 and a[0] == "replace":
         trocar(a[1], a[2], int(a[3], 0), a[4])
     else:

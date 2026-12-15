@@ -26,7 +26,7 @@ ALTURA_JOGO, ALTURA_BLENDER = 873.0, 1.80
 CENTRO = (0, 465, 22)  # medido no Homem de Terno: posição gravada = posição do jogo + CENTRO
 PARTES = {"tronco": "pelvis", "mao_e": "l_hand", "mao_d": "r_hand", "pe_e": "l_foot", "pe_d": "r_foot", "arma": "r_hand"}
 BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end")
-MAX_VERTICES = 400  # por bloco (o maior do Homem de Terno tem 627)
+MAX_VERTICES = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--max-vertices=")), 400))  # por bloco (o maior do Homem de Terno tem 627)
 
 
 def partes_do_glb(caminho):
@@ -48,10 +48,16 @@ def partes_do_glb(caminho):
     return out
 
 
+# teste: personagem girado em volta do eixo vertical (graus), para ver a frente com a câmera do jogo
+GIRAR = next((float(a.split("=")[1]) for a in sys.argv if a.startswith("--girar=")), 0.0)
+
+
 def para_jogo(v):
     """(x, y, z) do glTF (Y para cima, frente +Z depois do exportador do Blender) → jogo."""
     k = ALTURA_JOGO / ALTURA_BLENDER
-    return np.stack([v[:, 0] * k, -v[:, 1] * k, -v[:, 2] * k], axis=1)
+    c, s = np.cos(np.radians(GIRAR)), np.sin(np.radians(GIRAR))
+    x, z = v[:, 0] * c + v[:, 2] * s, -v[:, 0] * s + v[:, 2] * c
+    return np.stack([x * k, -v[:, 1] * k, -z * k], axis=1)
 
 
 def converter(entrada, base, saida, desce=454.0):
@@ -102,7 +108,8 @@ def converter(entrada, base, saida, desce=454.0):
                     brutos += struct.pack("<18h", *[max(-32768, min(32767, int(v))) for v in h]) + resto
                 indices = []
                 for t in tris:
-                    indices += [t[0] | 0x8000, t[1], t[2]]
+                    # ordem invertida: na ordem do glTF o jogo descartava a frente e mostrava o lado de dentro (14/12)
+                    indices += [t[0] | 0x8000, t[2], t[1]]
                 blocos.append({"ossos": [bi, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF], "brutos": bytes(brutos), "indices": indices, "nfaixas": len(tris)})
                 total_tri += len(tris)
     cab = bytearray(d[:0xD4])
