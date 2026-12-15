@@ -30,6 +30,8 @@ BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end"
 # objetos do modelo de base que ficam (pelo nome dos ossos; ex.: --manter=dragon, o dragão da fatality do Liu Kang, que o
 # jogo só mostra na hora com o lutador no número do Liu Kang); os outros que não são o corpo somem
 MANTER = [x for a in sys.argv if a.startswith("--manter=") for x in a.split("=", 1)[1].split(",") if x]
+CRESCER = True  # corpo que não cabe cresce o arquivo (L9; só com o corpo no fim do arquivo)
+OMBRO_MAIS = 0.0  # unidades do jogo; ver pesos_pele
 POSE_A = False  # pele em pose A (braços inclinados para baixo): endireitar_bracos antes dos pesos (Lulu)
 SEM_BRACOS = False  # pele sem braços (asas coladas no corpo, Galinha): os ossos do braço não pegam vértice nenhum
 MAX_VERTICES_2 = 120
@@ -163,6 +165,9 @@ def pesos_pele(g, pos, nomes):
     # o segmento pescoço→topo da cabeça vai no osso "head" (o nome da esquerda só marca onde o segmento começa)
     osso_seg = {"neck": "head"}
     ombro, faixa_y = onde_comeca_o_braco(g)
+    # --ombro-mais N: o braço começa N unidades além do ombro, só na divisão dos pesos (o pivô fica no ombro): a gola
+    # de pele da Lulu ia até o começo do braço e esticava em "asas" quando o braço mexia (15/12)
+    ombro += OMBRO_MAIS
     segs = [(nomes.index(osso_seg.get(a, a)), np.array(pos[a]), np.array(pos[b])) for a, b in SEGMENTOS if a in pos and b in pos]
     dist = np.empty((len(g), len(segs)))
     for k, (_, a, b) in enumerate(segs):
@@ -577,6 +582,25 @@ def anexar(d, objs, ossos, abaixa, pos, blocos):
     # só com blocos de 2 ossos: o Kleber (um osso por bloco) carrega com 320 KB no mesmo espaço
     dois = any(sum(1 for x in b["ossos"] if x != 0xFFFFFFFF) > 1 for b in blocos)
     espaco = int((final - prim) * (0.95 if dois else 1.0))
+    ultimo = all(desc < final for desc, _, _, _ in objs)  # o corpo é o último objeto: depois dele só a cauda
+    if len(novo) - prim > espaco and ultimo and CRESCER:
+        # Arquivo maior (L9, 15/12): a cauda (registros de 0x70 bytes ligados, caixas de colisão) vai para depois dos
+        # blocos novos. Ela aponta para ela mesma (+0 próximo registro, +0x40 e +0x60 campos dele): esses ponteiros
+        # andam junto; com só o "próximo" do último bloco corrigido, a carga travava (era o "outro caminho").
+        cauda = bytearray(out[final:])
+        novo_final = (len(novo) + 15) & ~15
+        novo = bytearray(out[:prim])
+        modelo_ps2.anexa_blocos(novo, blocos, corpo[0], novo_final)
+        novo += b"\0" * (novo_final - len(novo))
+        delta = novo_final - final
+        for k in range(0, len(cauda) - 3, 4):
+            v = struct.unpack_from("<I", cauda, k)[0]
+            if final <= v <= len(out):
+                struct.pack_into("<I", cauda, k, v + delta)
+        novo += cauda
+        struct.pack_into("<I", novo, corpo[0] + 0xC, len(blocos))
+        print(f"blocos: {novo_final - prim} bytes (o corpo cresceu {delta} bytes; arquivo {len(novo)} bytes)")
+        return bytes(novo)
     if len(novo) - prim > espaco:
         raise SystemExit(f"não cabe: {len(novo) - prim} bytes de blocos, o espaço do corpo é {espaco} "
                          f"(~{int(len(blocos) and sum(b['nfaixas'] for b in blocos) * espaco / (len(novo) - prim))} triângulos)")

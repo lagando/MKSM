@@ -4,5 +4,6 @@
   "corpo": 88,
   "brilho": 0,
   "ajustar_bracos": true,
-  "pose_a": true
+  "pose_a": true,
+  "ombro_mais": 45
 }
