@@ -24,6 +24,8 @@ python3 scripts/lutador_novo.py --nome NOME --numero 93 --corpo 0 --glb <pasta>/
 5. **Pastas portáteis:** `scripts/empacotar_linux.sh` e `scripts/build_windows.sh` (copiam o `mods/`).
 6. **Documentar** o que for novo aqui e no `PLANO_LUTADORES_NOVOS.md`.
 
+**Emendas (15/12):** cada peça segue um osso inteiro, e na animação as peças se afastavam nas juntas (o Seu Siriguejo "soltando"). O conversor dá a cada peça um 2º osso, o da peça vizinha mais perto da raiz no esqueleto (antebraço → bíceps → corpo, olhos → corpo, pés → corpo): o que encosta na vizinha segue o osso dela e o peso cai com a distância, então as pontas ficam coladas e a peça estica. Ligado de fábrica; `--sem-colar` desliga.
+
 **Armadilhas da preparação (15/12, Seu Siriguejo):** o FBX trazia uma animação ("Take 001") que o exportador do glTF reaplicava por cima das transformações (as peças saíam em lugares absurdos; agora a preparação apaga as animações); peças filhas de outras peças (a preparação tira a hierarquia guardando a posição); texturas que o modelo pede e não vieram (a preparação pinta pela cor da configuração). Arquivos do personagem (FBX, GLB, atlas) ficam em `modelos/` na raiz, fora do git.
 
 ## 1. Receber e avaliar o modelo

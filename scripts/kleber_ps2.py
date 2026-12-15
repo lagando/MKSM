@@ -30,6 +30,7 @@ BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end"
 # objetos do modelo de base que ficam (pelo nome dos ossos; ex.: --manter=dragon, o dragão da fatality do Liu Kang, que o
 # jogo só mostra na hora com o lutador no número do Liu Kang); os outros que não são o corpo somem
 MANTER = [x for a in sys.argv if a.startswith("--manter=") for x in a.split("=", 1)[1].split(",") if x]
+COLAR = "--sem-colar" not in sys.argv  # emendas com o osso vizinho (ver converter)
 TEXTURA = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--textura=")), 1))  # campo 6 nos modelos de vários objetos
 MAX_VERTICES = int(next((a.split("=")[1] for a in sys.argv if a.startswith("--max-vertices=")), 400))  # por bloco (o maior do Homem de Terno tem 627)
 
@@ -136,6 +137,23 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
     resto = b"\0" * 18 + blocos_base[0]["brutos"][54:64]
     blocos = []
     total_tri = 0
+    # Emendas (--colar, padrão ligado): cada parte presa a um osso ganha um 2º osso, o da parte vizinha mais perto da raiz
+    # no esqueleto (antebraço -> bíceps, bíceps -> corpo, olhos -> corpo...). Os vértices que encostam na vizinha seguem o
+    # osso dela inteiro, e o peso cai com a distância: as pontas ficam coladas e a parte estica, em vez de soltar na
+    # junta quando a animação dobra o braço ou gira o tronco (pedido do usuário, 15/12, Seu Siriguejo). Formato dos
+    # vértices de dois ossos lido no Liu Kang: campos 9–12 pesos, campo 13 = osso do peso 0 e do peso 1 (um byte cada,
+    # 0xFF = nenhum), 15–17 posição relativa ao 1º osso, 18–20 ao 2º.
+    ossos_partes = {}
+    for nome in partes:
+        osso = PARTES.get(nome, nome)
+        if osso in nomes:
+            ossos_partes.setdefault(nomes.index(osso), []).append(nome)
+    pontos = {bi: np.concatenate([para_jogo(p) for n in ns for p, _, _, _ in partes[n]]) for bi, ns in ossos_partes.items()}
+    def vizinho(bi):
+        k = ossos[bi]["pai"]
+        while k >= 0 and k not in ossos_partes:
+            k = ossos[k]["pai"]
+        return k
     for nome, prims in partes.items():
         # nome da parte (tronco, mao_e...) ou o nome de um osso do corpo (l_forearm, head...): a malha vai inteira nele
         osso = PARTES.get(nome, nome)
@@ -144,8 +162,16 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
             continue
         bi = nomes.index(osso)
         bx, by, bz = pos[osso]
+        ni = vizinho(bi) if COLAR else -1
         for p, nrm, uv, tri in prims:
             g = para_jogo(p)
+            peso_viz = np.zeros(len(g))
+            if ni >= 0:
+                raio = min(0.35 * float((g.max(axis=0) - g.min(axis=0)).max()), 140.0)
+                outros = pontos[ni]
+                dist = np.array([np.sqrt(((outros - v) ** 2).sum(axis=1)).min() for v in g])
+                peso_viz = np.clip(1.0 - dist / max(raio, 1e-6), 0.0, 1.0)
+                nx, ny, nz = pos[nomes[ni]]
             n = para_jogo(nrm)
             n /= np.maximum(1e-9, np.linalg.norm(n, axis=1))[:, None]
             # divide os triângulos em blocos de até MAX_VERTICES vértices
@@ -165,11 +191,16 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
                 for nvi, vi in enumerate(usados):
                     x, y, z = g[vi]
                     # campo 6 = textura (0 = a primeira do pacote, onde vai o atlas)
+                    w1 = int(round(peso_viz[vi] * 4096))
+                    w0 = 4096 - w1
+                    ossos_v = (bi if w0 else 0xFF) | ((ni if w1 else 0xFF) << 8)
                     h = [round(x + cen[0]), round(y + cen[1]), round(z + cen[2]),
                          round(n[vi][0] * 4096), round(n[vi][1] * 4096), round(n[vi][2] * 4096), TEXTURA if objs else 0,
-                         round(uv[vi][0] * 4096), round(uv[vi][1] * 4096), 4096, 0, 0, 0, bi - 256, -1,
+                         round(uv[vi][0] * 4096), round(uv[vi][1] * 4096), w0, w1, 0, 0, ossos_v - 65536 if ossos_v >= 32768 else ossos_v, -1,
                          round(x - bx), round(y - by), round(z - bz)]
                     r = bytearray(resto)
+                    if w1:  # posição relativa ao 2º osso (campos 18–20)
+                        struct.pack_into("<3h", r, 0, *[max(-32768, min(32767, round(c))) for c in (x - nx, y - ny, z - nz)])
                     if objs:
                         # modelo de vários objetos (Liu Kang): campo 29 por bloco (0 serve; o significado falta) e, no 1º
                         # vértice, campo 30 = triângulos × 3 (o carregador usa; sem isso a carga trava)
@@ -180,7 +211,8 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
                 for t in tris:
                     # ordem invertida: na ordem do glTF o jogo descartava a frente e mostrava o lado de dentro (14/12)
                     indices += [t[0] | 0x8000, t[2], t[1]]
-                blocos.append({"ossos": [bi, 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF], "brutos": bytes(brutos), "indices": indices, "nfaixas": len(tris)})
+                usa_viz = ni >= 0 and any(peso_viz[vi] > 0 and round(peso_viz[vi] * 4096) for vi in usados)
+                blocos.append({"ossos": [bi, ni if usa_viz else 0xFFFFFFFF, 0xFFFFFFFF, 0xFFFFFFFF], "brutos": bytes(brutos), "indices": indices, "nfaixas": len(tris)})
                 total_tri += len(tris)
     if objs:
         arquivo = anexar(d, objs, ossos, abaixa, pos, blocos)

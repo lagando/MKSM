@@ -64,6 +64,16 @@ O jogo carrega poucos lutadores por sala (jogadores, escondidos e inimigos: meno
   - *Pronta quando:* um lutador novo com o modelo inteiro (o Kleber tem 108 mil) roda e o desempenho medido está anotado aqui.
 - [ ] **L8 Muitos lutadores** (começado em 15/12). **Segundo personagem (15/12): o Seu Siriguejo (93)**, do `Mr_Krabs.fbx` do usuário (sem as texturas: cores por material), com o corpo e os golpes do Liu Kang, preparado pelo `scripts/preparar_blender.py` (configuração `scripts/personagens/seu_siriguejo.json`) e instalado pelo `lutador_novo.py --ajustar-bracos`. Antes: `scripts/lutador_novo.py` instala um personagem a partir do GLB preparado e do atlas (IDs do corpo, material, vaga cortada livre para os arquivos, registro). Conferido: refaz o Kleber idêntico, e o Kleber no corpo do Kung Lao (93) carrega e luta. Por corpo: Liu Kang ~2.900 triângulos e limpo; Kung Lao ~2.460, com o chapéu dele (um objeto à parte, com a mesma textura) na cabeça do personagem. As vagas cortadas para os arquivos (`VAGAS_LIVRES` no script) são 14: dois lutadores novos com a mesma vaga de arquivos não jogam juntos. Falta: 200+ registrados (gerados de teste), memória e tempo de carga medidos; o painel de escolha com rolagem/busca.
 
+## 3b. Fila de personagens (modelos do usuário, na raiz do projeto; fora do git)
+
+| Ordem | Arquivo | Personagem | Situação |
+|---|---|---|---|
+| 1 | `Mr_Krabs.fbx` | Seu Siriguejo (93) | no jogo (15/12); sem as texturas PNG (cores por material) |
+| 2 | `kung-_fu_panda_-_po.glb` | Po | na fila |
+| 3 | `Crab.glb` | Caranguejo | na fila |
+| 4 | `Ant_free_2_.fbx` | Formiga | na fila |
+| 5 | `Sonic.max` | Sonic | na fila; `.max` é projeto do 3ds Max (o Blender não abre): pedir exportado em FBX/OBJ |
+
 ## 4. Riscos
 
 - **Um ponto que lê uma tabela sem redirecionar:** trava ou troca dados de lutador. Mitigação: a L0 lista as leituras pelo código gerado, e cada tarefa tem teste com os lutadores de sempre.
