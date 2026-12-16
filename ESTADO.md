@@ -7,6 +7,13 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 16/12 (noite): Lagando travava sempre que o vídeo de abertura tocava
+
+- **Sintoma:** na pasta portátil, com o Lagando, a tela de LOADING parava (o mesmo `pc=0xE2E2E2E2` de ontem). Nos testes não aparecia: eles pulam a abertura (`MKSM_SKIP_INTRO=1`).
+- **Causa:** depois do vídeo de abertura o jogo carrega o jogador 1 na área `0x14`, e não na `0x21`; a correção de ontem só movia a `0x21`/`0x22` para a área de 4 MB, e o pacote de animações do Lagando ficava sem lugar.
+- **Correção:** o `hookLoadChar` move a área que vem na carga (se for de jogador, 2,64 MB); o carregamento escondido copia a área do jogador 2 da carga como modelo.
+- **Medido:** com a abertura, antes 3 de 3 travavam (também sem o doador; o Liu Kang não trava); depois, 3 de 3 carregam (área `0x14` na de 4 MB) e 2 de 2 pelo `jogar.sh` da pasta portátil. Sem a abertura, 17 de 17 cargas boas antes e 1 de 1 depois. Testes 462/465.
+
 ## 16/12: golpes no L2 + botão do lutador novo
 
 - `golpe_l2q/t/o` no registro (Lagando: L2 + quadrado = R1 + quadrado do Kintaro, L2 + triângulo = R1 + triângulo, L2 + bola = R1 + R2). O jogo só usava o L2 + X (esquiva). O doador tem de ser o do L3 (um por sala). Testado por roteiro: os três entram na fila. Falta o usuário ver no jogo se ficam bons no corpo e se acertam (Kintaro é de fora do Versus, A4).

@@ -1268,14 +1268,15 @@ namespace mksm_rpg
         // 0x3000000 e 0x3800000 (8 MB cada; um lutador carregado assim usa ~3,3 MB), com as vagas de pedido 0xD e 0xE (livres).
         constexpr uint32_t kDonorArea = 0x61u, kDonorSlot = 0xDu;
         // lutadores novos (92+) nos jogadores 1 e 2: área própria de 4 MB cada em 0x2800000 (a do Kung Lao reserva encolheu a 8 MB)
-        constexpr uint32_t kAreaNovo = 0x2800000u, kTamAreaNovo = 0x400000u;
+        constexpr uint32_t kAreaNovo = 0x2800000u, kTamAreaNovo = 0x400000u, kTamAreaJogador = 0x2A3C00u; // área de jogador do jogo: 2,64 MB
         PS2Runtime::RecompiledFunction g_origLoadChar, g_origRequest, g_origRegAnims;
         // Carrega `fighter` como o jogador escondido `player` (func_1CE6E8 com os argumentos da carga do jogador 2) na área `area`,
-        // criada em [base, base + size) dos 32 MB extras (cópia da área 0x21 com outro lugar). Falso se a área não estiver livre.
+        // criada em [base, base + size) dos 32 MB extras (cópia da área do jogador 2 desta carga com outro lugar). Falso se a área não estiver livre.
         bool loadHidden(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, const R5900Context &args, uint32_t player, int32_t fighter,
                         uint32_t area, uint32_t base, uint32_t size)
         {
-            const uint32_t e = 0x64E998u + area * 0x68u, model = 0x64E998u + 0x21u * 0x68u, e0 = rd32(rdram, e);
+            // modelo: a área do jogador desta carga (t1 da carga do jogador 2; a 0x21 fixa era outra coisa depois do vídeo de abertura)
+            const uint32_t e = 0x64E998u + area * 0x68u, model = 0x64E998u + (getRegU32(&args, 9) & 0x7Fu) * 0x68u, e0 = rd32(rdram, e);
             if (e0 != 0u && e0 != 0xFFFFFFFFu && e0 != base)
                 return false; // a área não está livre: não arrisca (0xFFFFFFFF = "UNDEFINED MEMORY BLOCK", livre)
             std::memcpy(rdram + e, rdram + model, 0x68u);
@@ -1309,17 +1310,26 @@ namespace mksm_rpg
                     if (k == 0 || (antes[k][0] && antes[k][1]))
                         wr32(rdram, linha + kPares[k][0], idModelo), wr32(rdram, linha + kPares[k][1], idTexturas);
                 }
-                // Área maior nos 32 MB extras: a área do jogador (0x21/0x22, 2,64 MB) guarda modelo, texturas, o que o jogo monta
-                // do modelo e o pacote de animações (~1,5 MB). Com o Po sobram ~62 KB; o Lagando passava, o pacote ficava sem
-                // lugar (endereço 0), o registro dos nomes lia lixo e estourava a pilha (16/12). 4 MB por jogador.
+                // Área maior nos 32 MB extras: a área do jogador (2,64 MB) guarda modelo, texturas, o que o jogo monta do modelo e
+                // o pacote de animações (~1,5 MB). Com o Po sobram ~62 KB; o Lagando passava, o pacote ficava sem lugar (endereço
+                // 0), o registro dos nomes lia lixo e estourava a pilha (16/12). 4 MB por jogador. O número da área vem na carga
+                // (t1) e muda: 0x21/0x22 no caminho comum, 0x14 para o jogador 1 depois do vídeo de abertura (16/12, noite).
                 const uint32_t area = getRegU32(ctx, 9);
-                if (area == 0x21u || area == 0x22u)
+                if ((player == 1 || player == 2) && area < 0x80u)
                 {
-                    const uint32_t e = 0x64E998u + area * 0x68u, base = kAreaNovo + (area - 0x21u) * kTamAreaNovo;
+                    const uint32_t e = 0x64E998u + area * 0x68u, base = kAreaNovo + static_cast<uint32_t>(player - 1) * kTamAreaNovo;
                     if (rd32(rdram, e) != base) // ainda na área original, vazia ou não (com L2 na dificuldade, o Liu Kang já estava lá; 16/12)
                     {
-                        wr32(rdram, e + 0x0u, base); wr32(rdram, e + 0x4u, kTamAreaNovo);
-                        wr32(rdram, e + 0x8u, base); wr32(rdram, e + 0xCu, base + kTamAreaNovo); wr32(rdram, e + 0x44u, kTamAreaNovo);
+                        const uint32_t tam = rd32(rdram, e + 0x4u), b0 = rd32(rdram, e);
+                        // só a área de jogador do jogo (2,64 MB) ou a de 4 MB do outro jogador; nunca uma área dividida com outras coisas
+                        if (tam == kTamAreaJogador || (tam == kTamAreaNovo && (b0 == kAreaNovo || b0 == kAreaNovo + kTamAreaNovo)))
+                        {
+                            wr32(rdram, e + 0x0u, base); wr32(rdram, e + 0x4u, kTamAreaNovo);
+                            wr32(rdram, e + 0x8u, base); wr32(rdram, e + 0xCu, base + kTamAreaNovo); wr32(rdram, e + 0x44u, kTamAreaNovo);
+                        }
+                        else
+                            std::fprintf(stderr, "[mods] área %X do jogador %d com tamanho %X: o lutador novo fica nela (pode faltar memória)\n",
+                                         area, static_cast<int>(player), tam);
                     }
                 }
                 g_origLoadChar(rdram, ctx, runtime);
