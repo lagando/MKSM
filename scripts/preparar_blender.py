@@ -78,6 +78,18 @@ def importar(caminho, remover=()):
         o.select_set(True)
     bpy.context.view_layer.objects.active = malhas[0]
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    # solda os vértices na mesma posição: o importador separa a malha nas costuras da textura (o UV fica por canto de
+    # triângulo, então a costura continua), e a redução simplificava cada lado de um jeito e abria buracos em todas as
+    # costuras: dava para ver através dos braços na corrida (Lagando, 15/12; Po, 18 e Formiga também tinham)
+    import bmesh
+    for o in malhas:
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        tam = max(o.dimensions) or 1.0
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5 * tam)
+        bm.to_mesh(o.data)
+        bm.free()
+        o.data.update()
     return malhas
 
 
@@ -325,6 +337,9 @@ def reduzir(partes, total, protege=()):
             print(f"[preparar] cabeça: {cab} -> {sum(1 for pol in o.data.polygons if na_cabeca(o, pol))} triângulos")
         else:
             passada(alvo / triangulos(o), "protege" if protege else None, bool(protege))
+
+UV_PEDACOS = (66.0, 0.03)  # "uv_pedacos": ângulo e margem do recorte do atlas (ver assar)
+
 
 def assar(partes, saida, regioes=None, alta=None):
     """UVs de todas as partes num atlas só, e a cor (sem luz: o jogo acende do jeito dele) assada nele.

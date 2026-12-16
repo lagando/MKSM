@@ -1,7 +1,7 @@
 {
   "_sobre": "Lagando (modelo do próprio usuário, projetos/lagando.glb, 15/12): 63 mil triângulos, pose T, cor assada da malha original. Corpo e golpes do Liu Kang.",
   "altura": 1.8,
-  "triangulos": 2600,
+  "triangulos": 3300,
   "pele": true,
   "assar_do_original": true,
   "fonte": "../lagando.glb",
@@ -19,7 +19,7 @@
   ],
   "cabeca": {
     "fracao": 0.13,
-    "triangulos": 1100,
+    "triangulos": 1400,
     "uv_escala": 2.0
   }
 }
