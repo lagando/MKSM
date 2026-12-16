@@ -4,5 +4,6 @@
   "corpo": 0,
   "brilho": 0,
   "ajustar_bracos": true,
-  "pesos_blender": true
+  "pesos_blender": true,
+  "tronco_coluna": true
 }
