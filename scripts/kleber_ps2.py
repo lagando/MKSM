@@ -207,7 +207,10 @@ def pesos_pele(g, pos, nomes, tri=None):
         # da coxa que da espinha, e a coxa dobrada da postura a puxava por cima da barriga; Po, 15/12)
         lado_k = nome_k[:2]
         if any(x in nome_k for x in ("thigh", "calf", "foot")) and lado_k + "thigh" in pos:
-            dist[g[:, 1] > pos[lado_k + "thigh"][1], k] = np.inf
+            # y do jogo é negativo para cima: "acima do quadril" é y MENOR que o da coxa. Com o sinal trocado (antes de 15/12)
+            # a perna só pegava o que estava acima do quadril, ou seja, nada: as pernas ficavam presas no tronco e não
+            # mexiam na corrida (Lagando)
+            dist[g[:, 1] < pos[lado_k + "thigh"][1], k] = np.inf
             # nem o que está para fora do corpo (patinhas do lado do casco do Caranguejo ficam no tronco, 15/12)
             dist[np.abs(g[:, 0]) > 0.85 * ombro, k] = np.inf
         if any(x in nome_k for x in ("bicep", "forearm", "hand")) and SEM_BRACOS:
