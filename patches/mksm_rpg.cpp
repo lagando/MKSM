@@ -224,6 +224,19 @@ namespace mksm_rpg
             const mksm_mods::Lutador *l = j >= 0 && j < 2 && g_logico[j] >= 0 ? mksm_mods::lutador(g_logico[j]) : nullptr;
             return l && !l->golpeL3.empty();
         }
+        // Doador dos golpes do lutador novo do jogador j (L3 e L2 + botão; um só por sala), -1 = nenhum
+        int doadorGolpes(int j)
+        {
+            const mksm_mods::Lutador *l = j >= 0 && j < 2 && g_logico[j] >= 0 ? mksm_mods::lutador(g_logico[j]) : nullptr;
+            if (!l)
+                return -1;
+            if (!l->golpeL3.empty())
+                return std::atoi(l->golpeL3.c_str());
+            for (const std::string &g : l->golpeL2)
+                if (!g.empty())
+                    return std::atoi(g.c_str());
+            return -1;
+        }
         // Nome do lutador novo no HUD (texto 0x67C + vaga): vale só durante a partida da história/co-op (setInStory); fora
         // dela (menu, Versus, seleção) volta o do jogo, senão o Liu Kang ficava com o nome do Kleber depois de jogar com ele.
         int g_nomeVaga[2] = {-1, -1};
@@ -544,6 +557,8 @@ namespace mksm_rpg
             if (s[0] == 'R' && (s[1] == '1' || s[1] == '2'))
                 b.f8 = s[1] == '1' ? 0x10000u : 0x20000u, s += 2;
             b.bt = s[0] == 'Q' ? 0x80u : s[0] == 'T' ? 0x10u : s[0] == 'O' ? 0x20u : 0u;
+            if (b.f8 == 0x10000u && s[0] == 'R' && s[1] == '2') // R1R2: o especial de R1 + R2 (nó com R1 no +0x08 e o R2 no +0x14)
+                b.bt = 0x2u, ++s;
             return b.bt && s[1] == '\0';
         }
         constexpr const char *kBotoes[9] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O"};
@@ -1159,6 +1174,25 @@ namespace mksm_rpg
                                 return;
                             }
                 }
+                // L2 + quadrado, triângulo ou bola do lutador novo (golpe_l2q/t/o, pedido do usuário, 16/12): o jogo só tem L2 + X
+                // (esquiva) e, com o L2 segurado, o botão casa o golpe comum; vai para a fila o nó do doador no lugar dele.
+                if (const mksm_mods::Lutador *l = (held & 0x1u) && g_logico[own] >= 0 ? mksm_mods::lutador(g_logico[own]) : nullptr)
+                {
+                    const uint32_t face = bt & 0xFFFFu;
+                    const int i = face == 0x80u ? 0 : face == 0x10u ? 1 : face == 0x20u ? 2 : -1;
+                    const std::string *g = i >= 0 && !l->golpeL2[i].empty() ? &l->golpeL2[i] : nullptr;
+                    Botao b{};
+                    if (g && std::atoi(g->c_str()) == doadorGolpes(static_cast<int>(own)) && g->find('_') != std::string::npos &&
+                        lerBotao(g->c_str() + g->find('_') + 1, b))
+                        if (const uint32_t dn = donorNode(rdram, donorList(rdram, std::atoi(g->c_str())), b); dn && dn != node)
+                        {
+                            ctx->r[5] = _mm_set_epi64x(0, dn);
+                            g_origMatch(rdram, ctx, runtime);
+                            ctx->r[4] = _mm_set_epi64x(0, obj); ctx->r[5] = _mm_set_epi64x(0, node);
+                            setReturnU32(ctx, 0u);
+                            return;
+                        }
+                }
                 const uint32_t mods = (held & 0x8u ? 0x10000u : 0u) | (held & 0x2u ? 0x20000u : 0u); // R1/R2 segurados, no formato do +0x08
                 if (!copia && mods && !(rd32(rdram, node + 0x8u) & 0x30000u) && blk >= 0 &&
                     node == rd32(rdram, 0x5CCF88u + static_cast<uint32_t>(blk) * 0x6Cu))
@@ -1313,8 +1347,8 @@ namespace mksm_rpg
             {
                 Troca tr[10];
                 uint32_t ntr = foraVersus(loaded[q]) ? trocasDe(loaded[q], tr) : 0u;
-                if (temGolpe(q)) // golpe no L3 do lutador novo: o doador dele também
-                    tr[ntr++].doador = std::atoi(mksm_mods::lutador(g_logico[q])->golpeL3.c_str());
+                if (const int d = doadorGolpes(q); d >= 0) // golpes no L3 e no L2 + botão do lutador novo: o doador deles também
+                    tr[ntr++].doador = d;
                 for (uint32_t t = 0; t < ntr; ++t)
                 {
                     const int32_t d = tr[t].doador;

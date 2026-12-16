@@ -32,6 +32,8 @@ namespace mksm_mods
                            // Kang e o Kleber jogam juntos (o hookLoadChar troca os IDs só na carga do jogador dele)
         std::string nome;
         std::string golpeL3; // golpe no L3: "<doador>_<botão>" (ex.: 81_R1O, o R1 + bola do Kintaro), como no GOLPE_*; vazio = nenhum
+        std::string golpeL2[3]; // L2 + quadrado, triângulo e bola (golpe_l2q/t/o), no mesmo formato; o doador tem de ser o do L3
+                                // (um doador por sala)
     };
     const Lutador *lutador(int numero);           // nullptr se não for um lutador registrado
     int lutadorNoIndice(int i);                   // i-ésimo registrado (número), -1 depois do último

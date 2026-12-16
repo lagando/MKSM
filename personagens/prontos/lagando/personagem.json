@@ -6,5 +6,8 @@
   "ajustar_bracos": true,
   "pesos_blender": true,
   "tronco_coluna": true,
-  "golpe_l3": "81_R1O"
+  "golpe_l3": "81_R1O",
+  "golpe_l2q": "81_R1Q",
+  "golpe_l2t": "81_R1T",
+  "golpe_l2o": "81_R1R2"
 }

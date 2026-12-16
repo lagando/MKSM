@@ -7,6 +7,10 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 16/12: golpes no L2 + botão do lutador novo
+
+- `golpe_l2q/t/o` no registro (Lagando: L2 + quadrado = R1 + quadrado do Kintaro, L2 + triângulo = R1 + triângulo, L2 + bola = R1 + R2). O jogo só usava o L2 + X (esquiva). O doador tem de ser o do L3 (um por sala). Testado por roteiro: os três entram na fila. Falta o usuário ver no jogo se ficam bons no corpo e se acertam (Kintaro é de fora do Versus, A4).
+
 ## 16/12: golpe no L3 do lutador novo
 
 - `golpe_l3=<doador>_<botão>` no registro do lutador (Lagando: `81_R1O`, o R1 + bola do Kintaro). O L3 põe o golpe do doador (carregado escondido na sala) na fila do jogador. Só no L3 (o R3 é a câmera). No RPG, a aba RPG põe no L3 o "Golpe especial" ou uma habilidade (o L3 vazio é o golpe). Falta o usuário ver se o golpe fica bom no corpo e se acerta (Kintaro é de fora do Versus, A4).

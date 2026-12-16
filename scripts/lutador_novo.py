@@ -87,6 +87,8 @@ def main():
     ap.add_argument("--ajustar-bracos", action="store_true", help="mede as mãos do modelo e ajusta a corrente do braço (desce e estica)")
     ap.add_argument("--sem-bracos", action="store_true", help="pele: modelo sem braços (asas coladas, Galinha); nada segue o braço")
     ap.add_argument("--golpe-l3", default="", help="golpe no L3: <doador>_<botão> como no GOLPE_* do mksm.ini (ex.: 81_R1O, o R1 + bola do Kintaro)")
+    for b, n in (("q", "quadrado"), ("t", "triângulo"), ("o", "bola")):
+        ap.add_argument(f"--golpe-l2{b}", default="", help=f"golpe no L2 + {n}, mesmo formato; o doador tem de ser o do L3 (ex.: 81_R1R2)")
     ap.add_argument("--tronco-coluna", action="store_true", help="pele: tronco nos 3 ossos da coluna (corpo magro; a barriga redonda do Po quer só a pelve)")
     ap.add_argument("--braco-do-modelo", action="store_true", help="pele: o braço do esqueleto vai do ombro à mão do modelo (base com braço comprido, como o Kintaro)")
     ap.add_argument("--pesos-blender", action="store_true", help="pele: pesos pela difusão de calor do Blender (juntas mais macias)")
@@ -149,6 +151,9 @@ def main():
         f.write(f"modelo={pasta_nome}/modelo.bin\ntexturas={pasta_nome}/texturas.bin\n")
         if a.golpe_l3:
             f.write(f"golpe_l3={a.golpe_l3}\n")
+        for b in "qto":
+            if getattr(a, f"golpe_l2{b}"):
+                f.write(f"golpe_l2{b}={getattr(a, f'golpe_l2{b}')}\n")
     print(f"pronto: {registro} e {destino}/. Teste: MKSM_MODS={os.path.abspath(a.mods)} MKSM_LUTADOR={a.numero} scripts/jogar.sh;"
           " pastas portáteis: scripts/empacotar_linux.sh e scripts/build_windows.sh")
 
