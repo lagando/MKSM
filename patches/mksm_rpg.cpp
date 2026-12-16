@@ -1275,7 +1275,7 @@ namespace mksm_rpg
                 if (area == 0x21u || area == 0x22u)
                 {
                     const uint32_t e = 0x64E998u + area * 0x68u, base = kAreaNovo + (area - 0x21u) * kTamAreaNovo;
-                    if (rd32(rdram, e + 0x8u) == rd32(rdram, e) && rd32(rdram, e + 0xCu) == rd32(rdram, e) + rd32(rdram, e + 0x4u))
+                    if (rd32(rdram, e) != base) // ainda na área original, vazia ou não (com L2 na dificuldade, o Liu Kang já estava lá; 16/12)
                     {
                         wr32(rdram, e + 0x0u, base); wr32(rdram, e + 0x4u, kTamAreaNovo);
                         wr32(rdram, e + 0x8u, base); wr32(rdram, e + 0xCu, base + kTamAreaNovo); wr32(rdram, e + 0x44u, kTamAreaNovo);
