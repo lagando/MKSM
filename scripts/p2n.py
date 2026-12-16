@@ -50,8 +50,23 @@ def para_png(entrada, saida):
     print(f"{entrada}: {w}x{h} -> {saida}")
 
 
+def redimensiona_modelo(d, w, h):
+    """Cabeçalho P2N de 8 bits com outro tamanho (largura +0x10, altura +0x14, pixels +0x24, total +0x40; o jogo tira
+    o resto da largura e da altura), a partir de um P2N de 8 bits: para um atlas de 512×512, que o jogo não usa em
+    nenhum lutador (15/12)."""
+    out = bytearray(d[:0x480])
+    struct.pack_into("<2I", out, 0x10, w, h)
+    struct.pack_into("<I", out, 0x24, w * h)
+    struct.pack_into("<I", out, 0x40, 0x480 + w * h)
+    return bytes(out) + bytes(w * h)
+
+
 def de_png(entrada, modelo, saida):
     d, w, h, _, _ = ler(modelo)
+    tam = Image.open(entrada).size
+    if tam != (w, h) and tam[0] in (256, 512) and tam[1] in (256, 512):  # atlas de outro tamanho: modelo refeito
+        d = redimensiona_modelo(d, *tam)
+        w, h = tam
     img = Image.open(entrada).convert("RGBA")
     if img.size != (w, h):
         img = img.resize((w, h), Image.LANCZOS)
@@ -101,7 +116,13 @@ def pacote(orig, atlas, saida, brilho=40):
         img.save(f"{tmp}/atlas.png")
         de_png(f"{tmp}/atlas.png", f"{tmp}/0.p2n", f"{tmp}/0.novo")
         novo = open(f"{tmp}/0.novo", "rb").read()
-    assert len(novo) == n
+    if len(novo) != n:  # atlas de outro tamanho: o WAD interno é refeito com a textura 0 nova (troca)
+        with tempfile.TemporaryDirectory() as tmp2:
+            open(f"{tmp2}/0.novo", "wb").write(novo)
+            open(f"{tmp2}/orig.wad", "wb").write(d)
+            troca(f"{tmp2}/orig.wad", 0, f"{tmp2}/0.novo", saida)
+        print(f"{saida}: textura 0 = {atlas} ({len(novo)} bytes), brilho no alfa ({brilho})")
+        return
     d[o:o + n] = novo
     open(saida, "wb").write(d)
     print(f"{saida}: textura 0 = {atlas}, brilho no alfa ({brilho})")

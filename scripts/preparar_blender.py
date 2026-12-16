@@ -505,6 +505,9 @@ def main():
     global UV_PEDACOS
     if cfg.get("uv_pedacos"):
         UV_PEDACOS = tuple(cfg["uv_pedacos"])
+    global ATLAS
+    if cfg.get("atlas_tamanho"):  # "atlas_tamanho": [512, 512] para o teste de textura maior (o padrão é 512×256)
+        ATLAS = tuple(cfg["atlas_tamanho"])
     print(f"[preparar] atlas {assar(partes, base, cfg.get('regioes'), alta)}")
     bpy.ops.object.select_all(action="DESELECT")
     for o in partes:
