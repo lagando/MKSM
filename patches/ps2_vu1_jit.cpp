@@ -2016,56 +2016,63 @@ bool VU1Interpreter::runJitBlock(uint8_t *vuCode, uint32_t codeSize, uint8_t *vu
         return true;
     };
     const bool fast = onlyFdiv();
-    for (;;)
+    // In the JIT's convention: on Windows a call from the Microsoft convention saves xmm6-15 around
+    // each block call; here only once per entry, not per repeat (no-op elsewhere).
+    at = [&]() PS2_JIT_ABI -> uint64_t
     {
-        uint64_t next = at + loop.loopPeriod;
-        if (loop.startsWithWaitQ && m_fdiv.valid && m_fdiv.readyCycle > next)
-            next = m_fdiv.readyCycle;
-        if (next + loop.cycles >= budgetEnd)
-            break;
-        if (loop.fdivOffset != JitBlock::kNone && m_fdiv.valid && (m_fdiv.readyCycle > next + loop.fdivOffset || fsset))
-            break;
-        const JitBlock *repeat = &loop;
-        const bool qFirst = loop.qFirstOffset != JitBlock::kNone && m_fdiv.valid && m_fdiv.readyCycle > next &&
-                            m_fdiv.readyCycle <= next + loop.qFirstOffset;
-        if (loop.qFirstOffset != JitBlock::kNone && m_fdiv.valid && m_fdiv.readyCycle > next + loop.qFirstOffset &&
-            m_fdiv.readyCycle <= next + loop.qLastOffset)
+        uint64_t at = entry;
+        for (;;)
         {
-            repeat = loop.qSyncVariant; // compiled by the first entry that needed it
-            if (repeat == nullptr || repeat->function == nullptr)
+            uint64_t next = at + loop.loopPeriod;
+            if (loop.startsWithWaitQ && m_fdiv.valid && m_fdiv.readyCycle > next)
+                next = m_fdiv.readyCycle;
+            if (next + loop.cycles >= budgetEnd)
+                break;
+            if (loop.fdivOffset != JitBlock::kNone && m_fdiv.valid && (m_fdiv.readyCycle > next + loop.fdivOffset || fsset))
+                break;
+            const JitBlock *repeat = &loop;
+            const bool qFirst = loop.qFirstOffset != JitBlock::kNone && m_fdiv.valid && m_fdiv.readyCycle > next &&
+                                m_fdiv.readyCycle <= next + loop.qFirstOffset;
+            if (loop.qFirstOffset != JitBlock::kNone && m_fdiv.valid && m_fdiv.readyCycle > next + loop.qFirstOffset &&
+                m_fdiv.readyCycle <= next + loop.qLastOffset)
+            {
+                repeat = loop.qSyncVariant; // compiled by the first entry that needed it
+                if (repeat == nullptr || repeat->function == nullptr)
+                    break;
+            }
+            if (fast)
+            {
+                m_cycle = next;
+                m_state.cycles = next;
+                if (m_fdiv.valid && m_fdiv.readyCycle <= next) // commitReadyPipelines' FDIV part
+                {
+                    m_state.q = m_fdiv.value;
+                    const uint32_t currentDi = m_fdiv.statusDi & 0x30u;
+                    m_state.status = (m_state.status & 0xFCFu) | currentDi | (currentDi << 6);
+                    m_fdiv = {};
+                }
+                m_nextPipelineCycle = m_fdiv.valid ? m_fdiv.readyCycle : UINT64_MAX;
+            }
+            else
+                advanceTo(next);
+            if (!loop.startsWithBranch)
+                m_viBranchBackupValid = false;
+            if (qFirst)
+                m_state.q = m_fdiv.value;
+            repeat->function(&m_state, vuData, this);
+            m_state.pc = startPc + loop.pairs * 8u;
+            if (m_state.branchPending)
+            {
+                m_state.pc = m_state.branchTarget & microAddressMask();
+                m_state.branchPending = false;
+                m_state.branchDelay = 0u;
+            }
+            at = next;
+            if (m_state.pc != startPc || m_stopRequested)
                 break;
         }
-        if (fast)
-        {
-            m_cycle = next;
-            m_state.cycles = next;
-            if (m_fdiv.valid && m_fdiv.readyCycle <= next) // commitReadyPipelines' FDIV part
-            {
-                m_state.q = m_fdiv.value;
-                const uint32_t currentDi = m_fdiv.statusDi & 0x30u;
-                m_state.status = (m_state.status & 0xFCFu) | currentDi | (currentDi << 6);
-                m_fdiv = {};
-            }
-            m_nextPipelineCycle = m_fdiv.valid ? m_fdiv.readyCycle : UINT64_MAX;
-        }
-        else
-            advanceTo(next);
-        if (!loop.startsWithBranch)
-            m_viBranchBackupValid = false;
-        if (qFirst)
-            m_state.q = m_fdiv.value;
-        repeat->function(&m_state, vuData, this);
-        m_state.pc = startPc + loop.pairs * 8u;
-        if (m_state.branchPending)
-        {
-            m_state.pc = m_state.branchTarget & microAddressMask();
-            m_state.branchPending = false;
-            m_state.branchDelay = 0u;
-        }
-        at = next;
-        if (m_state.pc != startPc || m_stopRequested)
-            break;
-    }
+        return at;
+    }();
     if (at != entry)
     {
         for (const JitBlock::ReadyRef &write : loop.writeRefs)
