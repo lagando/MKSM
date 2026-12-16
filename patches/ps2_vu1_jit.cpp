@@ -954,6 +954,7 @@ struct VU1Interpreter::JitBlock
     // runJitBlock: each repeat enters this many cycles after the previous one, the stall its own writes
     // give its reads (older values can't stall a later entry). 0: it can't (EFU, XGKICK, no branch).
     uint32_t loopPeriod = 0;
+    bool callsOut = false; // calls the interpreter (besides the native DIV's fallback): may queue flags or stores
     std::vector<Timing> reads;  // earliest offset first
     std::vector<Timing> writes; // latest offset first
     // The same, as pointers into this interpreter's ready arrays: runJitBlock walks ~9 reads and the
@@ -1316,7 +1317,7 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
             }
         }
         if (clipUpper)
-            emitCallout(a, reinterpret_cast<const void *>(upperCall), pair.upper, cycle);
+            block->callsOut = true, emitCallout(a, reinterpret_cast<const void *>(upperCall), pair.upper, cycle);
         else
             emitUpper(a, pair.upper, upper, reinterpret_cast<const void *>(fmacFixupCall), finiteVf);
         if (pair.iBit)
@@ -1397,16 +1398,16 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
         }
         else if (branchPair)
         {
-            emitCallout(a, reinterpret_cast<const void *>(backupFromPrevious ? branchCall : branchCallClear), pair.lower,
+            block->callsOut = true, emitCallout(a, reinterpret_cast<const void *>(backupFromPrevious ? branchCall : branchCallClear), pair.lower,
                         (pairPc << 16) | static_cast<uint32_t>(cycle));
         }
         else if (recordPair)
         {
-            emitCallout(a, reinterpret_cast<const void *>(recordCall), pair.lower, cycle);
+            block->callsOut = true, emitCallout(a, reinterpret_cast<const void *>(recordCall), pair.lower, cycle);
         }
         else if (lowerIsXgkick(pair.lower))
         {
-            emitCallout(a, reinterpret_cast<const void *>(xgkickCall), pair.lower, cycle);
+            block->callsOut = true, emitCallout(a, reinterpret_cast<const void *>(xgkickCall), pair.lower, cycle);
             block->xgkickOffset = static_cast<uint16_t>(cycle);
             block->xgkickPairReadsQ = upperReadsQ(upper);
             block->xgkickVfWrite = pair.upperUsage.vfWrite;
@@ -1481,7 +1482,7 @@ __attribute__((noinline)) VU1Interpreter::JitBlock *VU1Interpreter::compileJitBl
         }
         else if (lowerIsCallout(pair.lower))
         {
-            emitCallout(a, reinterpret_cast<const void *>(lowerCall), pair.lower, cycle);
+            block->callsOut = true, emitCallout(a, reinterpret_cast<const void *>(lowerCall), pair.lower, cycle);
             if (pair.lowerUsage.pipeline == PipelineFdiv)
                 block->fdivOffset = static_cast<uint16_t>(cycle);
             else if (pair.lowerUsage.pipeline == PipelineEfu)
@@ -1997,6 +1998,24 @@ bool VU1Interpreter::runJitBlock(uint8_t *vuCode, uint32_t codeSize, uint8_t *vu
         return true;
     uint64_t at = entry;
     const bool fsset = loop.fdivOffset != JitBlock::kNone && fssetPending(); // the JIT issues none
+    // Only the FDIV can be pending when nothing else is and the loop calls nothing that queues: then
+    // advanceTo(next) is moving the clock and committing a landed DIV result (82% of the repeats).
+    const auto onlyFdiv = [&]
+    {
+        if (loop.callsOut || m_xgkick.active)
+            return false;
+        for (const FlagPipelineEntry &flag : m_flagPipeline)
+            if (flag.valid)
+                return false;
+        for (const ScalarPipelineEntry &efu : m_efu)
+            if (efu.valid)
+                return false;
+        for (const PendingStore &store : m_storePipeline)
+            if (store.valid)
+                return false;
+        return true;
+    };
+    const bool fast = onlyFdiv();
     for (;;)
     {
         uint64_t next = at + loop.loopPeriod;
@@ -2016,7 +2035,21 @@ bool VU1Interpreter::runJitBlock(uint8_t *vuCode, uint32_t codeSize, uint8_t *vu
             if (repeat == nullptr || repeat->function == nullptr)
                 break;
         }
-        advanceTo(next);
+        if (fast)
+        {
+            m_cycle = next;
+            m_state.cycles = next;
+            if (m_fdiv.valid && m_fdiv.readyCycle <= next) // commitReadyPipelines' FDIV part
+            {
+                m_state.q = m_fdiv.value;
+                const uint32_t currentDi = m_fdiv.statusDi & 0x30u;
+                m_state.status = (m_state.status & 0xFCFu) | currentDi | (currentDi << 6);
+                m_fdiv = {};
+            }
+            m_nextPipelineCycle = m_fdiv.valid ? m_fdiv.readyCycle : UINT64_MAX;
+        }
+        else
+            advanceTo(next);
         if (!loop.startsWithBranch)
             m_viBranchBackupValid = false;
         if (qFirst)
