@@ -7,6 +7,11 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 16/12 (manhã): Lagando com 5.000 triângulos, atlas 512 e tronco na coluna
+
+- A pasta portátil ainda travava com o Lagando escolhido pelo L2 da dificuldade: a área de 4 MB agora entra sempre que a área do jogador está no lugar original (antes, só vazia).
+- Com a área de 4 MB, 5.000 triângulos e o atlas 512×512 carregam (antes travavam). `--tronco-coluna` no conversor: o tronco segue pelve, abdômen e peito (menos distorção na guarda). Lagando refeito assim (GUIA §8).
+
 ## 16/12: travamento do Lagando na carga (causa achada)
 
 - **Sintoma:** com o Lagando, a tela de LOADING parava **às vezes** (imagem parada, som seguindo); os lutadores do jogo nunca.

@@ -35,6 +35,7 @@ BRACO_DO_MODELO = False  # --braco-do-modelo: o braço do esqueleto vai do ombro
 PESOS_BLENDER = False  # --pesos-blender: pesos da pele pela difusão de calor do Blender (scripts/pesos_blender.py)
 OMBRO_MAIS = 0.0  # unidades do jogo; ver pesos_pele
 POSE_A = False  # pele em pose A (braços inclinados para baixo): endireitar_bracos antes dos pesos (Lulu)
+TRONCO_COLUNA = False  # --tronco-coluna: tronco nos 3 ossos da coluna (pelve, abdômen, peito) em vez de só a pelve
 SEM_BRACOS = False  # pele sem braços (asas coladas no corpo, Galinha): os ossos do braço não pegam vértice nenhum
 MAX_VERTICES_2 = 120
 MAX_OSSOS_BLOCO = 2  # pele: ossos por bloco (o formato de vértice conhecido tem 2 pesos; com 3–4 o jogo travou na carga)
@@ -196,7 +197,12 @@ def pesos_pele(g, pos, nomes, tri=None):
     # --ombro-mais N: o braço começa N unidades além do ombro, só na divisão dos pesos (o pivô fica no ombro): a gola
     # de pele da Lulu ia até o começo do braço e esticava em "asas" quando o braço mexia (15/12)
     ombro += OMBRO_MAIS
-    segs = [(nomes.index(osso_seg.get(a, a)), np.array(pos[a]), np.array(pos[b])) for a, b in SEGMENTOS if a in pos and b in pos]
+    # --tronco-coluna: corpo magro (Lagando, 16/12): o peito segue o osso do peito, pai dos braços; com o tronco todo na
+    # pelve, a guarda do Liu torce o peito e a camisa ficava dura como uma caixa, puxando a pele nos ombros
+    seg_lista = SEGMENTOS
+    if TRONCO_COLUNA and all(x in pos for x in ("abdomen", "chest")):
+        seg_lista = [("pelvis", "abdomen"), ("abdomen", "chest"), ("chest", "neck")] + SEGMENTOS[1:]
+    segs = [(nomes.index(osso_seg.get(a, a)), np.array(pos[a]), np.array(pos[b])) for a, b in seg_lista if a in pos and b in pos]
     dist = np.empty((len(g), len(segs)))
     for k, (_, a, b) in enumerate(segs):
         ab = b - a
@@ -227,7 +233,7 @@ def pesos_pele(g, pos, nomes, tri=None):
         elif lado == "r_":
             dist[g[:, 0] > 20.0, k] = np.inf
     ordem = np.argsort(dist, axis=1)
-    tronco = nomes.index("pelvis")
+    tronco = nomes.index("chest" if TRONCO_COLUNA and "chest" in pos else "pelvis")  # o ombro passa do braço para cá
     calor = pesos_do_blender(g, tri, segs) if PESOS_BLENDER and tri is not None else None
     if calor is not None:
         calor = np.where(np.isfinite(dist), calor, 0.0)
