@@ -175,7 +175,7 @@ python3 scripts/wad.py mod extraido_full /tmp/x 5916 kleber_liu_es.wad
 
 Se as animações não tiverem os eventos de acerto (as cortadas não têm), o runtime injeta: `golpesShiva` em `mksm_rpg.cpp` é a receita (`ARQUITETURA.md`, "Acerto vem de eventos da animação"). Animação de um lutador completo já traz os eventos.
 
-**Golpe no L3 (16/12, Lagando):** `"golpe_l3": "81_R1O"` no `"instalar"` (ou `--golpe-l3 81_R1O` no `lutador_novo.py`) grava `golpe_l3=` no registro do lutador: o L3 solta o golpe de outro lutador, no formato do `GOLPE_*` (doador_botão; ex.: o R1 + bola do Kintaro). Na sala, o doador é carregado escondido (jogador 4) e o L3 põe o nó dele na fila do jogador (`ARQUITETURA.md`, "Golpe no L3"). No RPG, o L3 vazio é o golpe, e a aba RPG põe o "Golpe especial" ou uma habilidade em cada botão. Golpe de lutador de fora do Versus (Kintaro) pode não acertar (`PLANO_AJUSTES.md` A4); o de um lutador do Versus acerta.
+**Golpe no L3 (16/12, Lagando):** `"golpe_l3": "81_R1O"` no `"instalar"` (ou `--golpe-l3 81_R1O` no `lutador_novo.py`) grava `golpe_l3=` no registro do lutador: o L3 solta o golpe de outro lutador, no formato do `GOLPE_*` (doador_botão; ex.: o R1 + bola do Kintaro). Na sala, o doador é carregado escondido (jogador 4) e o L3 põe o nó dele na fila do jogador (`ARQUITETURA.md`, "Golpe no L3"). Só no L3 (o R3 é a câmera do jogo). No RPG, o L3 vazio é o golpe, e a aba RPG põe no L3 o "Golpe especial" ou uma habilidade. Golpe de lutador de fora do Versus (Kintaro) pode não acertar (`PLANO_AJUSTES.md` A4); o de um lutador do Versus acerta.
 
 ## 10. Número novo, nome e lista (lutador novo de verdade)
 

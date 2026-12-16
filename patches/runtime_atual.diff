@@ -7551,7 +7551,7 @@ index 8590f14..125d02c 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..2198592 100644
+index 45cb9d2..a4b230f 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -8619,11 +8619,11 @@ index 45cb9d2..2198592 100644
 +                {
 +                    std::vector<int> options = mksm_rpg::unlockedAbilities(m.rpgPlayer);
 +                    const int slot = m.row == RpgSlotL3 ? 0 : 1, cur = mksm_rpg::snapshot(m.rpgPlayer).slotAbility[slot];
-+                    // lutador com golpe no L3: o golpe é uma das opções (no L3, "nenhuma" é o próprio golpe)
-+                    const bool golpe = mksm_rpg::hasFighterMove(m.rpgPlayer);
++                    // lutador com golpe no L3: o golpe é uma das opções do L3, no lugar de "nenhuma" (o R3 é a câmera do jogo)
++                    const bool golpe = slot == 0 && mksm_rpg::hasFighterMove(m.rpgPlayer);
 +                    if (golpe)
 +                        options.insert(options.begin(), mksm_rpg::kAbilityMove);
-+                    if (!golpe || slot == 1)
++                    else
 +                        options.insert(options.begin(), -1);
 +                    const int at = static_cast<int>(std::find(options.begin(), options.end(), cur) - options.begin()), count = static_cast<int>(options.size());
 +                    mksm_rpg::setAbilitySlot(m.rpgPlayer, slot, options[((at < count ? at : 0) + (left ? count - 1 : 1)) % count]);

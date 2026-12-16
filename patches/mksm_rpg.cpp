@@ -370,7 +370,7 @@ namespace mksm_rpg
                         const size_t comma = line.find(',', eq);
                         const int r3 = comma == std::string::npos ? -1 : std::atoi(line.c_str() + comma + 1);
                         p.atalho[0] = static_cast<int8_t>((l3 >= 0 && l3 < kHabCount) || l3 == kAbilityMove ? l3 : -1);
-                        p.atalho[1] = static_cast<int8_t>((r3 >= 0 && r3 < kHabCount) || r3 == kAbilityMove ? r3 : -1);
+                        p.atalho[1] = static_cast<int8_t>(r3 >= 0 && r3 < kHabCount ? r3 : -1); // o golpe só no L3 (o R3 é a câmera)
                     }
                     else
                         for (const char *k : kAtributosAntigos)
@@ -2867,8 +2867,8 @@ namespace mksm_rpg
         Player &p = g_state.players[j];
         if (slot < 0 || slot > 1)
             return;
-        // golpe do lutador: no L3 fora do RPG; no RPG, no botão em que está (o L3 vazio também é o golpe)
-        const int h = !g_state.active ? (slot == 0 ? kAbilityMove : -1) : p.atalho[slot] == -1 && slot == 0 ? kAbilityMove : p.atalho[slot];
+        // golpe do lutador: só no L3 (o R3 é a câmera do jogo; usuário, 16/12); no RPG, se o L3 está com ele ou vazio
+        const int h = slot == 0 && (!g_state.active || p.atalho[0] < 0) ? kAbilityMove : g_state.active ? p.atalho[slot] : -1;
         if (h == kAbilityMove && temGolpe(j))
             g_golpePedido[j].store(true, std::memory_order_relaxed);
         else if (g_state.active && h >= 0)
@@ -2897,7 +2897,7 @@ namespace mksm_rpg
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         Player &p = g_state.players[std::clamp(player, 0, 1)];
-        if (slot < 0 || slot > 1 || ability < kAbilityMove || ability >= kHabCount)
+        if (slot < 0 || slot > 1 || ability < (slot == 0 ? kAbilityMove : -1) || ability >= kHabCount) // o golpe só no L3
             return;
         if (ability >= 0 && p.atalho[1 - slot] == ability) // a mesma no outro botão: troca
             p.atalho[1 - slot] = p.atalho[slot];
