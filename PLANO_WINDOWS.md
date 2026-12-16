@@ -77,6 +77,7 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 - **Pronto quando:** o Wine ganhar na primeira luta, sem nenhuma perda no Linux. Se não ganhar, desfazer e anotar o número.
 
 ### [ ] W3 CRT e chamadas ao kernel por quadro
+- **16/12, luta do Sub-Zero no Wine (amostrador, thread do jogo):** `ntdll` 29% (quase tudo espera), código gerado do EE 24%, `IopJit::find` 6%, `ucrtbase` 6%, JIT 5%, o resto abaixo de 2,5% cada. Tentado trocar o hash do `IopJit::find` por uma tabela direta de 4 MB indexada pelo endereço: Wine 51,5 → 49,7 quadros/s (3 de 3 pares piores). **Desfeito.**
 - **08/12:** tentado acordar a outra thread das filas do `GSHwWorker` e da VU1 só quando ela dorme (corta despertares): Wine +1 quadro/s, Linux −0,4 (dentro do ruído, mas a regra é não perder) e uma rodada no Wine caiu no `missing-target`. **Desfeito.** O resto espera o perfil do Windows de verdade (W7): no Wine não dá para separar o que é do Wine.
 - **Fazer:** com a lista da W1, atacar o que é do MinGW ou do Windows e tem troca simples: `memcpy`/`memset` quentes do msvcrt (trocar pela versão do próprio runtime nos caminhos quentes, se o perfil apontar); chamadas ao kernel por quadro que ainda sobrarem no `GSHwWorker` e na janela (`vkQueueSubmit`, mapeamentos, eventos); `thread_local` que ainda aparecer como `__emutls_get_address`.
 - **Verificar:** cada troca, R5 no Wine alternada e R5 no Linux (não pode piorar).
