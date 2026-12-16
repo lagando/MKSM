@@ -690,6 +690,10 @@ namespace mksm_rpg
                         int escolhidos[2] = {g_fighter[0], g_fighter[1]};
                         if (doSave)
                             escolhidos[0] = g_logico[0], escolhidos[1] = g_logico[1];
+                        // fora do Ko-op, a escolha do jogador 2 no painel não vale: ela trocava o nome da vaga do jogador 1
+                        // (o Liu Kang aparecia como "LAGANDO" com o controle do usuário lido como jogador 2, 15/12)
+                        if (rd32(rdram, save + 0x88u) != 1u)
+                            escolhidos[1] = -1;
                         int vagas[2] = {escolhidos[0], escolhidos[1]};
                         mksm_mods::aplica(rdram, escolhidos, vagas);
                         for (int j = 0; j < 2; ++j)
