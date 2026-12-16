@@ -7,6 +7,13 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 16/12 (noite): Lagando pulando sem parar, golpes do Kung Lao no co-op e Liu Kang carregando o Lagando
+
+- **Causa comum (achada e corrigida):** os lutadores escondidos (o Kung Lao da reserva e os doadores de golpes) usam objetos de inimigo com 0 (Liu Kang) no número do lutador, e funções do jogo que rodam quando o pacote chega gravavam as listas de golpes e as animações deles na posição do **Liu Kang**. Quem é Liu Kang (o Lagando, na vaga dele, e o próprio Liu Kang) ficava com a guarda do Kintaro de doador (pulava sem parar) ou com **todos os golpes do Kung Lao** no co-op com alguém de fora do Versus. Agora o objeto do escondido leva o número dele (`ARQUITETURA.md` §5, "Jogadores escondidos"). Medido: Lagando com o Kintaro de doador fica em guarda no chão; no co-op com o Kintaro, R1 + quadrado, R1 + bola e quadrado são do Liu Kang e o L2 + quadrado do Kung Lao; a Sonya (golpes emprestados do Kung Lao) continua igual.
+- **Doador do Lagando:** o **Kung Lao** (aprovado pelo usuário): L2 + quadrado/triângulo/bola = R1 + quadrado/triângulo/bola dele, L3 = R1 + R2. O giro (R1 + bola) não para sozinho, como o do próprio Kung Lao.
+- **Liu Kang carregando o Lagando:** num jogo novo sem escolha no painel do L2, o lutador novo do jogo anterior continuava valendo. Agora todo jogo novo zera a escolha.
+- **Para os próximos:** `scripts/teste_lutador_novo.sh <número>` testa sozinho com abertura, parado e Ko-op com o Kintaro (`GUIA_PERSONAGEM_NOVO.md` §9).
+
 ## 16/12 (noite): Lagando travava sempre que o vídeo de abertura tocava
 
 - **Sintoma:** na pasta portátil, com o Lagando, a tela de LOADING parava (o mesmo `pc=0xE2E2E2E2` de ontem). Nos testes não aparecia: eles pulam a abertura (`MKSM_SKIP_INTRO=1`).

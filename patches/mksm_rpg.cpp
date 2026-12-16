@@ -1284,6 +1284,14 @@ namespace mksm_rpg
             wr32(rdram, e + 0x8u, base); wr32(rdram, e + 0xCu, base + size); wr32(rdram, e + 0x44u, size);
             *ctx = args;
             ctx->r[4] = _mm_set_epi64x(0, player); ctx->r[5] = _mm_set_epi64x(0, fighter); ctx->r[9] = _mm_set_epi64x(0, area);
+            // O escondido usa o objeto de inimigo do índice (jogador − 1), que tem 0 (Liu Kang) no lutador (+0x1E0E). Funções do jogo
+            // que rodam depois da carga, quando o pacote chega, gravam tabelas por lutador na posição lida nesse objeto: a lista de
+            // golpes do Kung Lao escondido ia para a vaga do Liu Kang (0x5CCF88, as 27 listas), e o conjunto de animações também. Quem
+            // é Liu Kang (o Lagando, na vaga dele) jogava com os golpes do Kung Lao no co-op com alguém de fora do Versus, ou com a
+            // guarda do Kintaro de doador, pulando sem parar (16/12). O objeto fica com o lutador escondido; quando um inimigo (ou o
+            // Raiden da cena) ocupa o objeto, o jogo grava o dele, e o registro do escondido já aconteceu.
+            const uint32_t campo = 0x5E6B40u + (player - 1u) * 0x33C0u + 0x1E0Cu;
+            wr32(rdram, campo, (rd32(rdram, campo) & 0xFFFFu) | (static_cast<uint32_t>(fighter) << 16));
             g_origLoadChar(rdram, ctx, runtime);
             return true;
         }
@@ -1721,6 +1729,19 @@ namespace mksm_rpg
                 const uint32_t save = saveBlock(rdram), mode = save ? rd32(rdram, save + 0x88u) : 9u;
                 if (save && mode <= 1u)
                     lendKungLaoFinishers(rdram), multalityLocked(rdram);
+                // MKSM_DIAG_ANIM=1 (scripts/teste_lutador_novo.sh): a cada 10 quadros, animação (+0x20) e altura (+0x84, negativa para
+                // cima) dos dois jogadores. Um lutador que pula sozinho ou toca a animação de outro aparece aqui (ARQUITETURA.md §5).
+                if (static const bool diagAnim = std::getenv("MKSM_DIAG_ANIM") != nullptr; diagAnim)
+                {
+                    static uint32_t n = 0;
+                    if ((++n % 10u) == 0u)
+                    {
+                        float y0, y1;
+                        std::memcpy(&y0, rdram + 0x5E6B40u + 0x84u, 4);
+                        std::memcpy(&y1, rdram + 0x5E9F00u + 0x84u, 4);
+                        std::fprintf(stderr, "[anim] %x %.0f %x %.0f\n", rd32(rdram, 0x5E6B40u + 0x20u), y0, rd32(rdram, 0x5E9F00u + 0x20u), y1);
+                    }
+                }
                 for (int k = 0; k < 2; ++k)
                     if (g_aim[k].ticks > 0)
                     {
@@ -2504,9 +2525,11 @@ namespace mksm_rpg
                 std::lock_guard<std::mutex> lock(g_mutex);
                 if (ra == 0x130910u) // jogo novo (Single Player ou Ko-op -> personagem -> dificuldade)
                 {
-                    // Lutador escolhido com L1/R1 na tela de dificuldade: gravado no save quando a primeira sala é
-                    // montada (antes disso o jogo ainda reescreve save+0xCC/0xD0 com a seleção).
-                    g_fighterPending = g_fighter[0] >= 0 || g_fighter[1] >= 0;
+                    // Lutador escolhido com L2/R2 na tela de dificuldade: gravado no save quando a primeira sala é
+                    // montada (antes disso o jogo ainda reescreve save+0xCC/0xD0 com a seleção). Sempre pendente: sem
+                    // escolha (-1) a sala zera o lutador novo do jogo anterior (o Lagando, na vaga do Liu Kang, voltava
+                    // quando o Liu Kang era escolhido na seleção do jogo; 16/12) e não grava nada no save.
+                    g_fighterPending = true;
                     const bool rpg = g_state.armed && difficulty == 2u;
                     g_state = State{};
                     g_state.active = rpg;
