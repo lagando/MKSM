@@ -12,7 +12,8 @@
     "brilho": 0,
     "ajustar_bracos": true,
     "pesos_blender": true,
-    "tronco_coluna": true
+    "tronco_coluna": true,
+    "golpe_l3": "81_R1O"
   },
   "uv_pedacos": [
     89,

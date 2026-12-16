@@ -209,6 +209,7 @@ Meditação = Meditación
 Exibir-se = Lucirse
 Fúria Desperta = Furia Despierta
 Grito de Guerra = Grito de Guerra
+Golpe especial = Golpe especial
 Olhos vermelhos na estátua...\nLagando manda três Shao Kahn\npara defender o santuário! = Los ojos de la estatua arden...\n¡Lagando envía tres Shao Kahn\na defender el santuario!
 O chão treme...\nLagando manda um Shokan\npara defender o santuário! = El suelo tiembla...\n¡Lagando envía un guerrero Shokan\na defender el santuario!
 Uma lâmina brilha no escuro...\nLagando manda Banshees e\nTarkatas para o santuário! = Una hoja brilla en la oscuridad...\n¡Lagando envía Banshees y\nTarkatas al santuario!

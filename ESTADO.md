@@ -7,6 +7,10 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 16/12: golpe no L3 do lutador novo
+
+- `golpe_l3=<doador>_<botão>` no registro do lutador (Lagando: `81_R1O`, o R1 + bola do Kintaro). O L3 põe o golpe do doador (carregado escondido na sala) na fila do jogador. No RPG, a aba RPG escolhe "Golpe especial" ou uma habilidade para cada botão (o L3 vazio é o golpe). Falta o usuário ver se o golpe fica bom no corpo e se acerta (Kintaro é de fora do Versus, A4).
+
 ## 16/12 (manhã): Lagando com 5.000 triângulos, atlas 512 e tronco na coluna
 
 - A pasta portátil ainda travava com o Lagando escolhido pelo L2 da dificuldade: a área de 4 MB agora entra sempre que a área do jogador está no lugar original (antes, só vazia).

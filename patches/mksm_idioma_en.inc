@@ -227,6 +227,7 @@ Meditação = Meditation
 Exibir-se = Show Off
 Fúria Desperta = Awakened Fury
 Grito de Guerra = War Cry
+Golpe especial = Special Move
 
 # Frases das estátuas da Warrior Shrine (3ª conversa; FRASE_* no mksm.ini troca)
 Olhos vermelhos na estátua...\nLagando manda três Shao Kahn\npara defender o santuário! = The statue's eyes burn red...\nLagando sends three Shao Kahns\nto defend the shrine!

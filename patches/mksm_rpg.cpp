@@ -218,6 +218,12 @@ namespace mksm_rpg
         // (lutadores_mc<n>_slot<k>.ini) e, ao carregar o save, volta na próxima sala montada (g_logicoPendente).
         int g_logico[2] = {-1, -1};
         bool g_logicoPendente = false;
+        std::atomic<bool> g_golpePedido[2] = {}; // L3 (ou o atalho do golpe) apertado: o hookFrame põe o golpe do lutador na fila
+        bool temGolpe(int j) // o lutador novo do jogador j tem golpe no L3 (golpe_l3 no registro)
+        {
+            const mksm_mods::Lutador *l = j >= 0 && j < 2 && g_logico[j] >= 0 ? mksm_mods::lutador(g_logico[j]) : nullptr;
+            return l && !l->golpeL3.empty();
+        }
         // Nome do lutador novo no HUD (texto 0x67C + vaga): vale só durante a partida da história/co-op (setInStory); fora
         // dela (menu, Versus, seleção) volta o do jogo, senão o Liu Kang ficava com o nome do Kleber depois de jogar com ele.
         int g_nomeVaga[2] = {-1, -1};
@@ -252,12 +258,13 @@ namespace mksm_rpg
 #include "mksm_arvore.inc"
 
         // Nó de habilidade recém-pego: ela vai para o primeiro botão livre (a aba RPG troca depois).
-        void atalhoNovo(Player &p, int node)
+        // golpe: o lutador tem golpe no L3 (o L3 vazio é o golpe, useAbility), então a nova vai para o R3.
+        void atalhoNovo(Player &p, int node, bool golpe = false)
         {
             const int h = arvore().nos[node].ativa;
             if (h >= 0 && p.atalho[0] != h && p.atalho[1] != h)
                 for (int8_t &s : p.atalho)
-                    if (s < 0)
+                    if (s == -1 && !(golpe && &s == &p.atalho[0]))
                     {
                         s = static_cast<int8_t>(h);
                         break;
@@ -362,8 +369,8 @@ namespace mksm_rpg
                         const int l3 = std::atoi(line.c_str() + eq + 1);
                         const size_t comma = line.find(',', eq);
                         const int r3 = comma == std::string::npos ? -1 : std::atoi(line.c_str() + comma + 1);
-                        p.atalho[0] = static_cast<int8_t>(l3 >= 0 && l3 < kHabCount ? l3 : -1);
-                        p.atalho[1] = static_cast<int8_t>(r3 >= 0 && r3 < kHabCount ? r3 : -1);
+                        p.atalho[0] = static_cast<int8_t>((l3 >= 0 && l3 < kHabCount) || l3 == kAbilityMove ? l3 : -1);
+                        p.atalho[1] = static_cast<int8_t>((r3 >= 0 && r3 < kHabCount) || r3 == kAbilityMove ? r3 : -1);
                     }
                     else
                         for (const char *k : kAtributosAntigos)
@@ -1304,8 +1311,10 @@ namespace mksm_rpg
             const int32_t ativos = save && rd32(rdram, save + 0x88u) == 1u ? 2 : 1;
             for (int32_t q = 0; q < ativos; ++q)
             {
-                Troca tr[9];
-                const uint32_t ntr = foraVersus(loaded[q]) ? trocasDe(loaded[q], tr) : 0u;
+                Troca tr[10];
+                uint32_t ntr = foraVersus(loaded[q]) ? trocasDe(loaded[q], tr) : 0u;
+                if (temGolpe(q)) // golpe no L3 do lutador novo: o doador dele também
+                    tr[ntr++].doador = std::atoi(mksm_mods::lutador(g_logico[q])->golpeL3.c_str());
                 for (uint32_t t = 0; t < ntr; ++t)
                 {
                     const int32_t d = tr[t].doador;
@@ -2241,6 +2250,25 @@ namespace mksm_rpg
                 }
                 g_state.coop = mode == 1u;
                 g_vsync.store(rd32(rdram, 0x67B79Cu), std::memory_order_relaxed);
+                // Golpe no L3 do lutador novo (golpe_l3, pedido do usuário, 16/12): o nó do doador vai para a fila do jogador pela
+                // func_16C968 (a mesma que o casador chama quando a combinação bate; ela não olha os botões e não entra se o jogador
+                // não pode agir, +0x2769). O doador é carregado escondido na sala (hookLoadChar), como nas trocas GOLPE_*.
+                for (int j = 0; j < 2; ++j)
+                    if (g_golpePedido[j].exchange(false, std::memory_order_relaxed) && objs[j] && mode <= 1u && inGameplay(rdram) && temGolpe(j))
+                    {
+                        const std::string &g = mksm_mods::lutador(g_logico[j])->golpeL3;
+                        const size_t sep = g.find('_');
+                        Botao b{};
+                        const uint32_t dn = sep != std::string::npos && lerBotao(g.c_str() + sep + 1, b)
+                                                ? donorNode(rdram, donorList(rdram, std::atoi(g.c_str())), b) : 0u;
+                        if (!dn)
+                            continue;
+                        const R5900Context antes = *ctx;
+                        ctx->r[4] = _mm_set_epi64x(0, 0x5E6B40u + static_cast<uint32_t>(j) * 0x33C0u); // controle do jogador (o do hookMatch), não o [0x6826A8]
+                        ctx->r[5] = _mm_set_epi64x(0, dn);
+                        g_origMatch(rdram, ctx, runtime);
+                        *ctx = antes;
+                    }
                 if (g_state.active && save && mode <= 1u) // habilidades ativas: atalhos L3/R3 e o pedido do botão
                 {
                     const Arvore &a = arvore();
@@ -2753,7 +2781,9 @@ namespace mksm_rpg
         s.bossHealthPct = static_cast<int>(std::lround(c.bossHealth));
         const uint32_t agora = g_vsync.load(std::memory_order_relaxed);
         for (int k = 0; k < 2; ++k)
-            if (const int h = p.atalho[k]; h >= 0)
+            if (const int h = p.atalho[k] == -1 && k == 0 && temGolpe(j) ? kAbilityMove : p.atalho[k]; h == kAbilityMove)
+                s.slotAbility[k] = h;
+            else if (h >= 0)
             {
                 s.slotAbility[k] = h;
                 s.slotActiveSec[k] = p.ativaAte[h] > agora ? static_cast<int>((p.ativaAte[h] - agora + 59u) / 60u) : 0;
@@ -2813,7 +2843,7 @@ namespace mksm_rpg
         if (!g_state.active || freeLocked(p) <= 0 || !alcancavel(p, g_state.regiao[j], node))
             return false;
         marca(p, node, true);
-        atalhoNovo(p, node);
+        atalhoNovo(p, node, temGolpe(j));
         p.aviso = false;
         return true;
     }
@@ -2833,11 +2863,24 @@ namespace mksm_rpg
     void useAbility(int player, int slot)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        Player &p = g_state.players[std::clamp(player, 0, 1)];
-        if (g_state.active && slot >= 0 && slot < 2 && p.atalho[slot] >= 0)
-            p.pedido = p.atalho[slot];
+        const int j = std::clamp(player, 0, 1);
+        Player &p = g_state.players[j];
+        if (slot < 0 || slot > 1)
+            return;
+        // golpe do lutador: no L3 fora do RPG; no RPG, no botão em que está (o L3 vazio também é o golpe)
+        const int h = !g_state.active ? (slot == 0 ? kAbilityMove : -1) : p.atalho[slot] == -1 && slot == 0 ? kAbilityMove : p.atalho[slot];
+        if (h == kAbilityMove && temGolpe(j))
+            g_golpePedido[j].store(true, std::memory_order_relaxed);
+        else if (g_state.active && h >= 0)
+            p.pedido = static_cast<int8_t>(h);
     }
-    const char *abilityName(int ability) { return ability >= 0 && ability < kHabCount ? mksm_idioma::tr(kHabilidades[ability].nome) : ""; }
+    bool hasFighterMove(int player) { return temGolpe(std::clamp(player, 0, 1)); }
+    const char *abilityName(int ability)
+    {
+        if (ability == kAbilityMove)
+            return mksm_idioma::tr("Golpe especial");
+        return ability >= 0 && ability < kHabCount ? mksm_idioma::tr(kHabilidades[ability].nome) : "";
+    }
     std::vector<int> unlockedAbilities(int player)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
@@ -2854,7 +2897,7 @@ namespace mksm_rpg
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         Player &p = g_state.players[std::clamp(player, 0, 1)];
-        if (slot < 0 || slot > 1 || ability < -1 || ability >= kHabCount)
+        if (slot < 0 || slot > 1 || ability < kAbilityMove || ability >= kHabCount)
             return;
         if (ability >= 0 && p.atalho[1 - slot] == ability) // a mesma no outro botão: troca
             p.atalho[1 - slot] = p.atalho[slot];

@@ -120,6 +120,7 @@ def main():
         cmd += ["--pesos-blender"] if i.get("pesos_blender") else []
         cmd += ["--braco-do-modelo"] if i.get("braco_do_modelo") else []
         cmd += ["--tronco-coluna"] if i.get("tronco_coluna") else []
+        cmd += ["--golpe-l3", i["golpe_l3"]] if i.get("golpe_l3") else []
         print(f"== instalando {i['nome']} ({i['numero']})...", flush=True)
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
