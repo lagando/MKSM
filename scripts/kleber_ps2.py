@@ -366,7 +366,11 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
         for lado in ("l_", "r_"):
             if lado + "bicep" not in pos or lado + "hand" not in pos:
                 continue
-            xb, xm = abs(pos[lado + "bicep"][0]), abs(pos[lado + "hand"][0])
+            # o ombro de verdade é o osso "shoulder" (Liu Kang: clavícula 11, ombro 107, bíceps 175 no meio do braço,
+            # cotovelo 234, punho 359): com o bíceps no ombro do modelo o cotovelo ia para 30% do braço e o braço dobrava
+            # perto do ombro (Lagando, 15/12). Sem esse osso, o bíceps.
+            raiz = lado + "shoulder" if lado + "shoulder" in pos else lado + "bicep"
+            xb, xm = abs(pos[raiz][0]), abs(pos[lado + "hand"][0])
             if xm - xb < 1:
                 continue
             # --braco-do-modelo: a mão do esqueleto vai para a mão do modelo (braço do Kintaro bem mais comprido que o
