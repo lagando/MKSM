@@ -10443,7 +10443,7 @@ index f872edd..cd64b07 100644
                      else
                      {
 diff --git a/ps2xRuntime/src/lib/vu/ps2_vu1_core.cpp b/ps2xRuntime/src/lib/vu/ps2_vu1_core.cpp
-index f19e281..550b0d4 100644
+index f19e281..3a9dfc6 100644
 --- a/ps2xRuntime/src/lib/vu/ps2_vu1_core.cpp
 +++ b/ps2xRuntime/src/lib/vu/ps2_vu1_core.cpp
 @@ -1,3 +1,6 @@
@@ -10773,11 +10773,11 @@ index f19e281..550b0d4 100644
      {
 -        if (!entry.valid || entry.readyCycle > m_cycle)
 +        if (!entry.valid)
-+            continue;
+             continue;
 +        if (entry.readyCycle > m_cycle)
 +        {
 +            next = std::min(next, entry.readyCycle);
-             continue;
++            continue;
 +        }
  
          if (entry.writesMac)
@@ -10805,11 +10805,11 @@ index f19e281..550b0d4 100644
      {
 -        if (!store.valid || store.readyCycle > m_cycle)
 +        if (!store.valid)
-+            continue;
+             continue;
 +        if (store.readyCycle > m_cycle)
 +        {
 +            next = std::min(next, store.readyCycle);
-             continue;
++            continue;
 +        }
 +        if (m_xgkick.active)
 +            --m_xgkick.cycleCredit, progressXgkick(); // PATH1 reads its deferred qwords before the store lands
@@ -10926,7 +10926,7 @@ index f19e281..550b0d4 100644
      m_xgkick.active = true;
      m_xgkick.sourceAddress = sourceAddress;
      m_xgkick.cycleCredit = 1u; // XGKICK's issue cycle counts toward PATH1.
-@@ -946,38 +887,40 @@ void VU1Interpreter::advanceOneCycle()
+@@ -946,44 +887,59 @@ void VU1Interpreter::advanceOneCycle()
      // LSU commits become visible at the cycle boundary before PATH1 consumes
      // its next qword from VU memory.
      commitReadyPipelines();
@@ -10989,20 +10989,39 @@ index f19e281..550b0d4 100644
  }
  
  void VU1Interpreter::flushPipelines()
-@@ -1005,15 +948,15 @@ uint64_t VU1Interpreter::calculatePairReadyCycle(const DecodedInstructionPair &d
+ {
+     while (pipelinesPending())
++    {
++        // Inside a tag's data PATH1 needs 2 cycles per qword: jump to one cycle before the tag's last qword
++        // (advanceTo gives the cycles in between at once, stopping at any commit), then step the boundary.
++        if (m_xgkick.active && m_xgkick.currentTagEnd > m_xgkick.copiedBytes)
++        {
++            const uint64_t need = 2ull * ((m_xgkick.currentTagEnd - m_xgkick.copiedBytes) / 16u);
++            if (need > m_xgkick.cycleCredit + 1u)
++            {
++                advanceTo(m_cycle + (need - m_xgkick.cycleCredit - 1u));
++                continue;
++            }
++        }
+         advanceOneCycle();
++    }
+ }
+ 
+ uint64_t VU1Interpreter::calculatePairReadyCycle(const DecodedInstructionPair &decoded) const
+@@ -1005,15 +961,15 @@ uint64_t VU1Interpreter::calculatePairReadyCycle(const DecodedInstructionPair &d
                      ready = std::max(ready, m_vfReady[access.reg][component]);
              }
          }
 -        for (uint32_t reg = 1; reg < m_viReady.size(); ++reg)
--        {
--            if ((usage->viRead & (1u << reg)) != 0u)
--                ready = std::max(ready, m_viReady[reg]);
--        }
--        for (uint32_t component = 0; component < 4u; ++component)
 +        for (uint32_t pending = usage->viRead & 0xFFFEu; pending != 0u; pending &= pending - 1u)
 +            ready = std::max(ready, m_viReady[__builtin_ctz(pending)]);
 +        if (usage->accRead != 0u)
          {
+-            if ((usage->viRead & (1u << reg)) != 0u)
+-                ready = std::max(ready, m_viReady[reg]);
+-        }
+-        for (uint32_t component = 0; component < 4u; ++component)
+-        {
 -            if ((usage->accRead & laneForComponent(component)) != 0u)
 -                ready = std::max(ready, m_accReady[component]);
 +            for (uint32_t component = 0; component < 4u; ++component)
@@ -11013,7 +11032,7 @@ index f19e281..550b0d4 100644
          }
      }
  
-@@ -1063,10 +1006,10 @@ void VU1Interpreter::markPairWrites(const DecodedInstructionPair &decoded)
+@@ -1063,10 +1019,10 @@ void VU1Interpreter::markPairWrites(const DecodedInstructionPair &decoded)
          }
      }
  
@@ -11027,7 +11046,7 @@ index f19e281..550b0d4 100644
      }
      for (uint32_t component = 0; component < 4u; ++component)
      {
-@@ -1535,8 +1478,34 @@ void VU1Interpreter::rebuildDecodedCodeCache(const uint8_t *vuCode, uint32_t cod
+@@ -1535,8 +1491,34 @@ void VU1Interpreter::rebuildDecodedCodeCache(const uint8_t *vuCode, uint32_t cod
                                               const PS2Memory *memory, uint64_t generation)
  {
      const uint32_t pairCount = std::min<uint32_t>(codeSize / 8u, kMaxDecodedPairs);
@@ -11062,7 +11081,7 @@ index f19e281..550b0d4 100644
  
      m_cachedVuCode = vuCode;
      m_cachedMemory = memory;
-@@ -1545,17 +1514,17 @@ void VU1Interpreter::rebuildDecodedCodeCache(const uint8_t *vuCode, uint32_t cod
+@@ -1545,17 +1527,17 @@ void VU1Interpreter::rebuildDecodedCodeCache(const uint8_t *vuCode, uint32_t cod
      m_decodedCodeCacheValid = true;
  }
  
@@ -11083,7 +11102,7 @@ index f19e281..550b0d4 100644
  
      const uint64_t generation = m_unit == Unit::VU1 ? memory->getVU1CodeGeneration() : memory->getVU0CodeGeneration();
      if (!m_decodedCodeCacheValid ||
-@@ -1568,7 +1537,7 @@ VU1Interpreter::DecodedInstructionPair VU1Interpreter::getDecodedInstructionPair
+@@ -1568,7 +1550,7 @@ VU1Interpreter::DecodedInstructionPair VU1Interpreter::getDecodedInstructionPair
      }
      const uint32_t pairIndex = pc / 8u;
      if (pairIndex >= kMaxDecodedPairs)
@@ -11092,15 +11111,20 @@ index f19e281..550b0d4 100644
      return m_decodedCodeCache[pairIndex];
  }
  
-@@ -1633,13 +1602,20 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
-     const bool useVuRounding = std::fesetround(FE_TOWARDZERO) == 0;
+@@ -1629,17 +1611,23 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
+     m_activeGs = &gs;
+     m_activeMemory = memory;
+ 
+-    const int previousRoundingMode = std::fegetround();
+-    const bool useVuRounding = std::fesetround(FE_TOWARDZERO) == 0;
      const uint64_t budgetEnd = m_cycle + maxCycles;
      bool programEnded = false;
 +    commitReadyPipelines(); // After this, advanceOneCycle commits every cycle boundary.
 +    const bool useJit = jitActiveFor(vuCode, memory);
++    // VU rounds toward zero; only the SSE rounding (MXCSR) matters on x86-64, and setting it directly skips
++    // fesetround's x87 work (MinGW's __mingw_setfp was ~2% of the Windows VU1 thread).
 +    const uint32_t previousCsr = _mm_getcsr();
-+    if (useJit)
-+        _mm_setcsr(previousCsr | 0x8040u); // DAZ and FTZ: VU floats have no denormals.
++    _mm_setcsr((previousCsr | 0x6000u) | (useJit ? 0x8040u : 0u)); // RZ; DAZ and FTZ for the JIT: VU floats have no denormals
      while (m_cycle < budgetEnd && !m_stopRequested)
      {
 -        commitReadyPipelines();
@@ -11115,7 +11139,7 @@ index f19e281..550b0d4 100644
          if (decoded.upperUsage.reserved || decoded.lowerUsage.reserved)
          {
              reportReservedInstruction(decoded.upperUsage.reserved, decoded.upperUsage.reserved ? decoded.upper : decoded.lower);
-@@ -1660,35 +1636,12 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
+@@ -1660,35 +1648,12 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
          if (m_cycle >= budgetEnd)
              break;
  
@@ -11157,7 +11181,7 @@ index f19e281..550b0d4 100644
  
          if (decoded.iBit)
          {
-@@ -1724,45 +1677,6 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
+@@ -1724,45 +1689,6 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
  
          m_viBranchBackupValid = false;
  
@@ -11203,7 +11227,7 @@ index f19e281..550b0d4 100644
          markPairWrites(decoded);
          if (writtenVi != 0u && decoded.lowerUsage.delaysNextBranchRead)
              recordViWriteForBranch(writtenVi, oldVi);
-@@ -1820,10 +1734,14 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
+@@ -1820,10 +1746,13 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
          }
  
          advanceOneCycle();
@@ -11212,13 +11236,19 @@ index f19e281..550b0d4 100644
              break;
      }
  
-+    if (useJit)
-+        _mm_setcsr(previousCsr);
++    _mm_setcsr(previousCsr);
 +    if (m_xgkick.active)
 +        --m_xgkick.cycleCredit, progressXgkick(); // VIF may write VU memory before the next run
      if (programEnded)
      {
          flushPipelines();
+@@ -1833,6 +1762,4 @@ void VU1Interpreter::run(uint8_t *vuCode, uint32_t codeSize,
+         m_pendingHaltT = false;
+     }
+     m_state.cycles = m_cycle;
+-    if (useVuRounding && previousRoundingMode != -1)
+-        std::fesetround(previousRoundingMode);
+ }
 diff --git a/ps2xRuntime/src/lib/vu/ps2_vu1_upper.cpp b/ps2xRuntime/src/lib/vu/ps2_vu1_upper.cpp
 index 6974254..314523a 100644
 --- a/ps2xRuntime/src/lib/vu/ps2_vu1_upper.cpp
