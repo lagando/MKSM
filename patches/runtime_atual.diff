@@ -3278,7 +3278,7 @@ index aed4cb5..8eeb44c 100644
              }
              applyGsClearPacket(runtime, db.clear1);
 diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/Helpers/Support.h b/ps2xRuntime/src/lib/Kernel/Stubs/Helpers/Support.h
-index b1bb6d8..2d5cc69 100644
+index b1bb6d8..499ab51 100644
 --- a/ps2xRuntime/src/lib/Kernel/Stubs/Helpers/Support.h
 +++ b/ps2xRuntime/src/lib/Kernel/Stubs/Helpers/Support.h
 @@ -1,3 +1,5 @@
@@ -3312,7 +3312,23 @@ index b1bb6d8..2d5cc69 100644
          for (const auto &[key, entry] : g_cdFilesByKey)
          {
              const uint32_t endLbn = entry.baseLbn + entry.sectors;
-@@ -1239,6 +1250,15 @@ namespace
+@@ -444,7 +455,14 @@ namespace
+ 
+             const uint64_t relativeLbn = static_cast<uint64_t>(lbn - entry.baseLbn);
+             const uint64_t offset = relativeLbn * kCdSectorSize;
+-            return readHostRange(entry.hostPath, offset, dst, byteCount);
++            if (!readHostRange(entry.hostPath, offset, dst, byteCount))
++                return false;
++            // leitura que passa do fim do pedaço do WAD e entra na área de mod: o resto vem do mod (vinha zerado; o
++            // primeiro arquivo da área, colado no fim, às vezes chegava sem o começo e a carga travava)
++            const uint64_t real = static_cast<uint64_t>(endLbn - lbn) * kCdSectorSize;
++            if (real < byteCount)
++                mksm_mods::le(endLbn, dst + real, byteCount - real);
++            return true;
+         }
+ 
+         const std::filesystem::path cdImage = getCdImagePath();
+@@ -1239,6 +1257,15 @@ namespace
  
      uint32_t toDmaPhys(uint32_t addr)
      {
@@ -3328,7 +3344,7 @@ index b1bb6d8..2d5cc69 100644
          if ((addr & 0x80000000u) != 0)
          {
              uint32_t lower = addr & 0x7FFFFFFFu;
-@@ -1492,15 +1512,24 @@ namespace
+@@ -1492,15 +1519,24 @@ namespace
          uint8_t version;
      };
  
@@ -3357,7 +3373,7 @@ index b1bb6d8..2d5cc69 100644
      struct GsGiftagMem
      {
          uint64_t lo;
-@@ -1812,8 +1841,11 @@ namespace
+@@ -1812,8 +1848,11 @@ namespace
              return false;
          GsDispEnvMem env{};
          std::memcpy(&env, ptr, sizeof(env));
@@ -3371,7 +3387,7 @@ index b1bb6d8..2d5cc69 100644
          std::memcpy(ptr, &env, sizeof(env));
          return true;
      }
-@@ -1879,12 +1911,13 @@ namespace
+@@ -1879,12 +1918,13 @@ namespace
          if (!runtime || !runtime->syncCoreSubsystems())
              return;
          auto &regs = runtime->memory().gs();
@@ -3391,7 +3407,7 @@ index b1bb6d8..2d5cc69 100644
          regs.bgcolor = env.bgcolor;
      }
  
-@@ -1892,6 +1925,7 @@ namespace
+@@ -1892,6 +1932,7 @@ namespace
      {
          if (!runtime || !pairs || !runtime->syncCoreSubsystems())
              return;

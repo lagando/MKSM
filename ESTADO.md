@@ -6,6 +6,15 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+
+## 16/12: travamento do Lagando na carga (causa achada)
+
+- **Sintoma:** com o Lagando, a tela de LOADING parava **às vezes** (imagem parada, som seguindo); os lutadores do jogo nunca.
+- **Causa:** a área de memória do jogador (`0x21`, 2,64 MB) enchia. O pacote de animações (~1,5 MB) ficava sem lugar (ponteiro 0), o jogo lia a lista de nomes a partir do endereço 0 e, quando o lixo não tinha um zero cedo, estourava a pilha da thread principal. Achado com um registro na `func_2AE290` (o registro dos nomes) e cópias da RAM: Liu, Kleber, Po e Galinha deixam o pacote em endereços diferentes; o Lagando, em nenhum.
+- **Correção:** lutadores novos (92+) carregam numa área de 4 MB nos 32 MB extras (`0x2800000`/`0x2C00000`); a do Kung Lao reserva encolheu de 16 para 8 MB (ele usa ~3,3 MB). Também: leitura do disco que cruza o fim de um pedaço do WAD e entra na área de mod agora recebe os dados do mod (vinha zerada).
+- **Medido:** Lagando (3.300 triângulos) carregou 8 de 8 vezes (antes, cerca de metade travava), corre e troca de sala; Raiden (com o Kung Lao escondido) e Kleber carregam.
+- **Daqui para frente:** os limites do conversor (95% do espaço do corpo, teto de texturas) vinham dessa área e podem ser revistos com mais triângulos e atlas maior.
+
 ## 15/12 (noite): Lulu, 18, Lagando e o que se aprendeu com eles
 
 - **Lutadores novos:** Lulu (98, golpes do Sub-Zero), 18 (99, Shao Kahn, com o elmo e as ombreiras dele por cima, de outro arquivo; trocar a base depois) e Lagando (100, Liu Kang, modelo do próprio usuário). Todos em `personagens/prontos/`.

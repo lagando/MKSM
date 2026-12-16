@@ -1226,6 +1226,8 @@ namespace mksm_rpg
         // Jogadores 4 e 5 escondidos (pedido do usuário, 02/12): doadores das trocas de golpe, nas áreas 0x61 e 0x62 criadas em
         // 0x3000000 e 0x3800000 (8 MB cada; um lutador carregado assim usa ~3,3 MB), com as vagas de pedido 0xD e 0xE (livres).
         constexpr uint32_t kDonorArea = 0x61u, kDonorSlot = 0xDu;
+        // lutadores novos (92+) nos jogadores 1 e 2: área própria de 4 MB cada em 0x2800000 (a do Kung Lao reserva encolheu a 8 MB)
+        constexpr uint32_t kAreaNovo = 0x2800000u, kTamAreaNovo = 0x400000u;
         PS2Runtime::RecompiledFunction g_origLoadChar, g_origRequest, g_origRegAnims;
         // Carrega `fighter` como o jogador escondido `player` (func_1CE6E8 com os argumentos da carga do jogador 2) na área `area`,
         // criada em [base, base + size) dos 32 MB extras (cópia da área 0x21 com outro lugar). Falso se a área não estiver livre.
@@ -1266,6 +1268,19 @@ namespace mksm_rpg
                     if (k == 0 || (antes[k][0] && antes[k][1]))
                         wr32(rdram, linha + kPares[k][0], idModelo), wr32(rdram, linha + kPares[k][1], idTexturas);
                 }
+                // Área maior nos 32 MB extras: a área do jogador (0x21/0x22, 2,64 MB) guarda modelo, texturas, o que o jogo monta
+                // do modelo e o pacote de animações (~1,5 MB). Com o Po sobram ~62 KB; o Lagando passava, o pacote ficava sem
+                // lugar (endereço 0), o registro dos nomes lia lixo e estourava a pilha (16/12). 4 MB por jogador.
+                const uint32_t area = getRegU32(ctx, 9);
+                if (area == 0x21u || area == 0x22u)
+                {
+                    const uint32_t e = 0x64E998u + area * 0x68u, base = kAreaNovo + (area - 0x21u) * kTamAreaNovo;
+                    if (rd32(rdram, e + 0x8u) == rd32(rdram, e) && rd32(rdram, e + 0xCu) == rd32(rdram, e) + rd32(rdram, e + 0x4u))
+                    {
+                        wr32(rdram, e + 0x0u, base); wr32(rdram, e + 0x4u, kTamAreaNovo);
+                        wr32(rdram, e + 0x8u, base); wr32(rdram, e + 0xCu, base + kTamAreaNovo); wr32(rdram, e + 0x44u, kTamAreaNovo);
+                    }
+                }
                 g_origLoadChar(rdram, ctx, runtime);
                 for (int k = 0; k < 4; ++k)
                     wr32(rdram, linha + kPares[k][0], antes[k][0]), wr32(rdram, linha + kPares[k][1], antes[k][1]);
@@ -1281,7 +1296,7 @@ namespace mksm_rpg
             if (loaded[0] != 1 && loaded[1] != 1 && (foraVersus(loaded[0]) || foraVersus(loaded[1])))
             {
                 setExtraFighter(rdram, 0, 1);
-                if (!loadHidden(rdram, ctx, runtime, args, 3u, 1, kReserveArea, 0x2000000u, 0x1000000u))
+                if (!loadHidden(rdram, ctx, runtime, args, 3u, 1, kReserveArea, 0x2000000u, 0x800000u))
                     setExtraFighter(rdram, 0, -1);
             }
             // jogadores 4 e 5: doadores das trocas (GOLPE_*) dos jogadores de fora do Versus que ainda não estão carregados

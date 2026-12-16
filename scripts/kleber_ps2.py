@@ -627,8 +627,8 @@ def anexar(d, objs, ossos, abaixa, pos, blocos):
     # do corpo original, ou o personagem precisa de menos triângulos (--triangulos no kleber_blender.py)
     novo = bytearray(out[:prim])
     modelo_ps2.anexa_blocos(novo, blocos, corpo[0], final)
-    # shortcut: limite medido, não entendido: no Liu Kang 309 KB de blocos carregam e 319 KB (do espaço de 323 KB)
-    # travaram a carga (15/12, Po); 95% do espaço. Descobrir o que mais ocupa o fim do corpo se precisar do resto.
+    # shortcut: 95% do espaço, medido no Liu Kang (309 KB carregam, 319 KB travavam, 15/12, Po). A causa era a área de
+    # memória do jogador cheia (16/12, ARQUITETURA "Área de memória do jogador"); com a área de 4 MB dá para revisar.
     # só com blocos de 2 ossos: o Kleber (um osso por bloco) carrega com 320 KB no mesmo espaço
     dois = any(sum(1 for x in b["ossos"] if x != 0xFFFFFFFF) > 1 for b in blocos)
     espaco = int((final - prim) * (0.95 if dois else 1.0))
