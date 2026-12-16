@@ -5,6 +5,18 @@
 Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo primeiro, 03/12). Documento feito para uma IA ou pessoa nova continuar sem contexto. Convenção: **[medido]** = visto em execução, **[lido]** = lido no código, **[memória]** = vem da memória da IA sobre o SDK do PS2, conferir antes de confiar. Este é o documento principal; `PLANO.md` tem o mesmo conteúdo com mais detalhes de investigação.
 
 
+
+## 15/12 (noite): Lulu, 18, Lagando e o que se aprendeu com eles
+
+- **Lutadores novos:** Lulu (98, golpes do Sub-Zero), 18 (99, Shao Kahn, com o elmo e as ombreiras dele por cima, de outro arquivo; trocar a base depois) e Lagando (100, Liu Kang, modelo do próprio usuário). Todos em `personagens/prontos/`.
+- **Conversor (todos os de pele refeitos):** costuras soldadas antes de reduzir (a redução abria buracos: via-se através dos braços); regra da perna com o sinal certo (o y do jogo é negativo para cima; as pernas ficavam presas no tronco e não mexiam na corrida); braço ancorado no osso `shoulder` (cotovelo no meio do braço); pesos pela difusão de calor do Blender (`--pesos-blender`); pose A levantada para pose T (`--pose-a`); gola larga fora do braço (`--ombro-mais`); braço do esqueleto na medida do modelo (`--braco-do-modelo`); 256 cores pela libimagequant.
+- **Preparo:** `assar_do_original` (cor tirada da malha antes da redução), `uv_pedacos` (atlas em pedaços grandes), `cabeca` (rosto com mais triângulos e pixels), `girar`, `remover`, `texturas`, `uv`, `atlas_tamanho`.
+- **Arquivo do modelo cresce** (L9) quando o corpo é o último objeto: a cauda de caixas de colisão aponta para ela mesma e esses ponteiros andam junto. Funciona no Sub-Zero (Lulu com 618 KB). **No Liu Kang, blocos de 2 ossos acima de ~305 KB travam a carga** mesmo crescendo (sem o dragão também; não é a vaga de arquivos nem a soma modelo + texturas): causa não achada. Lagando ficou em 3.300 triângulos.
+- **Textura 512×512:** o `p2n.py` faz; no Liu Kang o pacote vai a 275 KB (original 150 KB) e trava: teto de memória de texturas por lutador, onde ele é reservado não foi achado.
+- **Bases:** Kintaro (quatro braços) e Shao Kahn (elmo e ombreiras de outro arquivo) não servem por enquanto; Liu Kang e Sub-Zero sim. O Raiden não tem golpes próprios nos dados (um dos 12 que emprestam do Kung Lao).
+- **Controles:** "Controle 1/2" = o 1º/2º controle conectado de verdade (o único controle do usuário vinha no número 1 e virava o jogador 2); fora do Ko-op a escolha do jogador 2 no painel não vale.
+- **Próximo:** golpe novo no R3 do Lagando (emprestado de um lutador do Versus); o travamento do Liu Kang com mais triângulos e o teto de texturas ficam como investigação (precisam de um build com registros da carga).
+
 ## 15/12 (tarde): pasta personagens/ e versão 1.9
 
 - **`personagens/`** (no git, nas pastas portáteis e nos releases): `prontos/<nome>/` (GLB e atlas preparados + `personagem.json` com os argumentos do `lutador_novo.py`; nada do jogo), `novos/` (a pessoa põe o modelo), `adicionar.py` (prepara os novos no Blender, dá o próximo número livre e instala tudo que falta no `mods/` a partir do jogo de quem roda), atalhos `Adicionar personagens.bat` e `adicionar-personagens.sh` (instalam numpy e pillow se faltar), `LEIA.txt` simples. Testado numa pasta como a portátil: os 6 prontos e um modelo novo (98) instalados de uma vez, o 98 carrega no jogo.

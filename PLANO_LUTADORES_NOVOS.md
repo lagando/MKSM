@@ -74,6 +74,9 @@ O jogo carrega poucos lutadores por sala (jogadores, escondidos e inimigos: meno
 | 4 | `Ant_free_2_.fbx` | Formiga (96) | no jogo (15/12); pele; a textura do corpo não veio (pintado de vermelho), o resto com as cores do arquivo |
 | 5 | `Sonic.max` | Sonic | de lado (pedido do usuário): abre com a extensão "Import Autodesk MAX" do Blender, mas as texturas (`SonicMap1`, `eye texture2`) não vieram |
 | 6 | `chicken.zip` (`chickenV2.blend`, CC0) | Galinha (97) | no jogo (15/12); textura do arquivo, sem braços (`--sem-bracos`) |
+| 7 | `low-poly-lulu/` (modelo do usuário) | Lulu (98) | no jogo (15/12); corpo do Sub-Zero, modelo inteiro (2.873 triângulos, arquivo de 618 KB), pose A, pesos do Blender |
+| 8 | `18/source/18.glb` (960 mil triângulos) | 18 (99) | no jogo (15/12); corpo do Shao Kahn (no Kintaro os braços viravam lâminas); aparecem o elmo e as ombreiras do Shao Kahn: trocar para Sub-Zero ou Liu Kang |
+| 9 | `lagando.glb` (o próprio usuário) | LAGANDO (100) | no jogo (15/12); Liu Kang, 3.300 triângulos (1.446 no rosto), o máximo que o corpo do Liu aceita; golpe novo no R3 a fazer |
 
 ## 4. Riscos
 
