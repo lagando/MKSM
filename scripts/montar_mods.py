@@ -61,6 +61,7 @@ def main():
         cmd += ["--pose-a"] if i.get("pose_a") else []
         cmd += ["--ombro-mais", str(i["ombro_mais"])] if i.get("ombro_mais") else []
         cmd += ["--pesos-blender"] if i.get("pesos_blender") else []
+        cmd += ["--braco-do-modelo"] if i.get("braco_do_modelo") else []
         subprocess.run(cmd, check=True)
 
 

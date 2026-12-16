@@ -31,6 +31,7 @@ BRACO = ("clavicle", "shoulder", "bicep", "forearm", "wrist", "hand", "hand_end"
 # jogo só mostra na hora com o lutador no número do Liu Kang); os outros que não são o corpo somem
 MANTER = [x for a in sys.argv if a.startswith("--manter=") for x in a.split("=", 1)[1].split(",") if x]
 CRESCER = True  # corpo que não cabe cresce o arquivo (L9; só com o corpo no fim do arquivo)
+BRACO_DO_MODELO = False  # --braco-do-modelo: o braço do esqueleto vai do ombro à mão do modelo (encolhe se precisar)
 PESOS_BLENDER = False  # --pesos-blender: pesos da pele pela difusão de calor do Blender (scripts/pesos_blender.py)
 OMBRO_MAIS = 0.0  # unidades do jogo; ver pesos_pele
 POSE_A = False  # pele em pose A (braços inclinados para baixo): endireitar_bracos antes dos pesos (Lulu)
@@ -358,14 +359,20 @@ def converter(entrada, base, saida, desce=454.0, estica=1.0, ajustar=False):
         # pele: o pivô do braço (bíceps) vai para onde o tronco acaba no modelo, e o resto do braço estica para a mão ficar
         # onde estava. Com o bíceps fora do corpo (x 290 com o tronco acabando em 223 no Po), o braço girava em volta de
         # um ponto fora do ombro e puxava a pele das costas numa "capa" (15/12).
-        ombro, _ = onde_comeca_o_braco(np.concatenate([para_jogo(p) for p, _, _, _ in partes["pele"]]))
+        pele_jogo = np.concatenate([para_jogo(p) for p, _, _, _ in partes["pele"]])
+        ombro, _ = onde_comeca_o_braco(pele_jogo)
+        xmax_pele = float(np.abs(pele_jogo[:, 0]).max())
+        mao_modelo = float(np.abs(pele_jogo[np.abs(pele_jogo[:, 0]) > 0.88 * xmax_pele, 0]).mean())
         for lado in ("l_", "r_"):
             if lado + "bicep" not in pos or lado + "hand" not in pos:
                 continue
             xb, xm = abs(pos[lado + "bicep"][0]), abs(pos[lado + "hand"][0])
             if xm - xb < 1:
                 continue
-            f = (xm - ombro) / (xm - xb)
+            # --braco-do-modelo: a mão do esqueleto vai para a mão do modelo (braço do Kintaro bem mais comprido que o
+            # da 18: com a mão dele lá longe, as mangas viravam lâminas compridas, 15/12); sem ela, a mão fica onde estava
+            alvo = mao_modelo if BRACO_DO_MODELO else xm
+            f = (alvo - ombro) / (xm - xb)
             for k in abaixa:
                 x = pos[nomes[k]][0]
                 if nomes[k].startswith(lado) and abs(x) >= xb - 0.5:

@@ -1,0 +1,18 @@
+{
+  "_sobre": "18 (modelo do usuário, projetos/18/source/18.glb, 15/12): 960 mil triângulos numa malha só, girada -90°, cor assada da malha original na reduzida. Corpo e golpes do Shao Kahn (64), no tamanho dele (no Kintaro, de quatro braços, os braços viravam lâminas).",
+  "altura": 2.15,
+  "triangulos": 2200,
+  "pele": true,
+  "assar_do_original": true,
+  "fonte": "../18/source/18.glb",
+  "instalar": {
+    "nome": "18",
+    "numero": 99,
+    "corpo": 64,
+    "brilho": 0,
+    "ajustar_bracos": true,
+    "braco_do_modelo": true,
+    "pesos_blender": true
+  },
+  "girar": -90
+}

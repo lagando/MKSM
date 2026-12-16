@@ -19,6 +19,11 @@ Configuração (ex.: scripts/personagens/seu_siriguejo.json):
                                   em pose T, braços abertos; Po, Caranguejo, Formiga). Sem "partes".
   "remover": ["Cylinder"]          opcional: objetos do arquivo que não são do personagem
   "texturas": {"Chicken": "textures/UV-Texture.png"}   opcional: imagem para o material (relativa ao modelo)
+  "cabeca": {"fracao": 0.13, "triangulos": 1200, "uv_escala": 2.0}   opcional: a cabeça (o topo, fração da altura)
+                                  fica com N triângulos (o corpo com o resto) e ganha pedaços maiores no atlas
+  "uv_pedacos": [89, 0.006]       opcional: recorte do atlas (ângulo maior = pedaços maiores, margem); mais resolução
+  "girar": 90                     opcional: gira o modelo em volta do eixo vertical (graus), se veio de lado
+  "assar_do_original": true       opcional: a cor do atlas vem da malha antes da redução (modelo muito pesado)
   "protege": ["eyes"]             opcional: materiais que a redução de triângulos não mexe
   "regioes": {"body": [0, 0, 0.75, 1], ...}   opcional: mantém os UVs originais, cada material numa região do atlas
                                   (x, y, largura, altura em frações); sem isso os UVs são recortados de novo
@@ -266,27 +271,62 @@ def deformar(partes, cfg):
     print("[preparar] forma ajustada:", ", ".join(k for k in ("alargar_tronco", "aumentar_pontas", "pernas_laterais") if cfg.get(k)))
 
 
+CABECA = None  # "cabeca": {"fracao": 0.13, "triangulos": 1200, "uv_escala": 2.0}; ver reduzir e assar
+
+
+_TOPO = {}
+
+
+def na_cabeca(o, pol):
+    """O polígono está todo na cabeça (acima de CABECA["fracao"] da altura, a partir do topo)? O topo é guardado por
+    malha: calcular de novo a cada polígono travava (63 mil polígonos × 35 mil vértices no Lagando)."""
+    chave = (o.name, len(o.data.vertices))
+    if chave not in _TOPO:
+        _TOPO[chave] = max(v.co.z for v in o.data.vertices)
+    topo = _TOPO[chave]
+    return min(o.data.vertices[i].co.z for i in pol.vertices) > topo - CABECA["fracao"] * topo
+
+
 def reduzir(partes, total, protege=()):
-    """protege: prefixos de material que o Decimate não mexe (olhos do Po saíam espetados)."""
+    """protege: prefixos de material que o Decimate não mexe (olhos do Po saíam espetados). Com "cabeca"
+    {"fracao", "triangulos"}: duas passadas, o corpo reduz com a cabeça protegida e depois só a cabeça reduz até os
+    triângulos dela (no Lagando o rosto ficava com 341 de 3.000 triângulos e a boca e a barba quebravam, 15/12)."""
     agora = sum(triangulos(o) for o in partes)
     if not total or agora <= total:
         return
     for o in partes:
-        mod = o.modifiers.new("reduzir", "DECIMATE")
-        mod.ratio = total / agora
+        grupos = {}
+        if CABECA:
+            topo = max(v.co.z for v in o.data.vertices)
+            g = o.vertex_groups.new(name="cabeca")
+            g.add([v.index for v in o.data.vertices if v.co.z > topo - CABECA["fracao"] * topo], 1.0, "REPLACE")
         if protege:
             mats = {k for k, m in enumerate(o.data.materials) if m and any(m.name.startswith(p) for p in protege)}
             vs = {v for pol in o.data.polygons if pol.material_index in mats for v in pol.vertices}
             if vs:
                 g = o.vertex_groups.new(name="protege")
                 g.add(list(vs), 1.0, "REPLACE")
-                mod.vertex_group = "protege"
-                mod.invert_vertex_group = True
         bpy.context.view_layer.objects.active = o
-        bpy.ops.object.modifier_apply(modifier=mod.name)
+        def passada(razao, grupo=None, inverte=False):
+            mod = o.modifiers.new("reduzir", "DECIMATE")
+            mod.ratio = max(0.0001, min(1.0, razao))
+            if grupo:
+                mod.vertex_group = grupo
+                mod.invert_vertex_group = inverte
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        alvo = total * triangulos(o) / agora
+        if CABECA:
+            cab = sum(1 for pol in o.data.polygons if na_cabeca(o, pol))
+            alvo_cab = min(CABECA.get("triangulos", 1000), cab)
+            corpo = triangulos(o) - cab
+            # 1ª: o corpo vai até (alvo - cabeça) com a cabeça parada; 2ª: só a cabeça vai até o alvo dela
+            passada((max(alvo - alvo_cab, 100) + cab) / triangulos(o), "cabeca", True)
+            passada(alvo / triangulos(o), "cabeca", False)
+            print(f"[preparar] cabeça: {cab} -> {sum(1 for pol in o.data.polygons if na_cabeca(o, pol))} triângulos")
+        else:
+            passada(alvo / triangulos(o), "protege" if protege else None, bool(protege))
 
-
-def assar(partes, saida, regioes=None):
+def assar(partes, saida, regioes=None, alta=None):
     """UVs de todas as partes num atlas só, e a cor (sem luz: o jogo acende do jeito dele) assada nele.
     regioes {prefixo do material: [x, y, largura, altura] em frações do atlas}: em vez de recortar os UVs de novo, os UVs
     originais de cada material vão inteiros para a região dele (textura como o autor pintou; Po, 15/12)."""
@@ -309,8 +349,26 @@ def assar(partes, saida, regioes=None):
         bpy.context.view_layer.objects.active = partes[0]
         bpy.ops.object.mode_set(mode="EDIT")
         bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.03)
-        bpy.ops.uv.pack_islands(margin=0.02)
+        # "uv_pedacos": ângulo do recorte (maior = pedaços maiores) e margem; com o padrão (66°) um modelo reduzido
+        # de 63 mil triângulos virava centenas de losangos e a estampa da camiseta borrava (Lagando, 15/12)
+        angulo, margem = UV_PEDACOS
+        bpy.ops.uv.smart_project(angle_limit=math.radians(angulo), island_margin=margem)
+        if CABECA and CABECA.get("uv_escala", 1.0) != 1.0:
+            # o rosto ganha mais pixels: os pedaços da cabeça crescem antes de empacotar (o empacotador reposiciona)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            for o in partes:
+                uvs = o.data.uv_layers["atlas"].data
+                laços = [i for pol in o.data.polygons if na_cabeca(o, pol) for i in pol.loop_indices]
+                if laços:
+                    cx = sum(uvs[i].uv[0] for i in laços) / len(laços)
+                    cy = sum(uvs[i].uv[1] for i in laços) / len(laços)
+                    f = CABECA["uv_escala"]
+                    for i in laços:
+                        u, v = uvs[i].uv
+                        uvs[i].uv = (cx + (u - cx) * f, cy + (v - cy) * f)
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.pack_islands(margin=margem * 0.6, rotate=True)
         bpy.ops.object.mode_set(mode="OBJECT")
     img = bpy.data.images.new("atlas", *ATLAS)
     for o in partes:
@@ -328,7 +386,21 @@ def assar(partes, saida, regioes=None):
     cena.render.bake.margin = 6
     cena.render.bake.use_pass_direct = cena.render.bake.use_pass_indirect = False
     cena.render.bake.use_pass_color = True
+    if alta:
+        # "assar_do_original": a cor vem da malha original (antes da redução), raio a raio, para a reduzida com UVs
+        # novos; reduzir 960 mil triângulos para 2 mil deixava os UVs da textura espalhados (18, 15/12)
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in alta + partes:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = partes[0]
+        h = max(o.dimensions.z for o in partes)
+        cena.render.bake.use_selected_to_active = True
+        cena.render.bake.cage_extrusion = 0.02 * h
+        cena.render.bake.max_ray_distance = 0.06 * h
     bpy.ops.object.bake(type="DIFFUSE")
+    cena.render.bake.use_selected_to_active = False
+    for o in alta or ():
+        bpy.data.objects.remove(o, do_unlink=True)
     caminho = f"{saida}_atlas.png"
     img.filepath_raw = caminho
     img.file_format = "PNG"
@@ -394,13 +466,31 @@ def main():
             continue
         grupos.setdefault(osso, []).append(o)
     partes = [juntar(osso, objs) for osso, objs in grupos.items()]
+    if cfg.get("girar"):  # "girar": graus em volta do eixo vertical (modelo virado de lado, como o 18)
+        from mathutils import Matrix
+        for o in partes:  # direto na malha (o transform_apply não pegava nessa malha juntada)
+            o.data.transform(Matrix.Rotation(math.radians(cfg["girar"]), 4, "Z"))
+            o.data.update()
     escalar(partes, altura)
     deformar(partes, cfg)
     antes = sum(triangulos(o) for o in partes)
+    global CABECA
+    CABECA = cfg.get("cabeca")
+    alta = None
+    if cfg.get("assar_do_original"):  # cópia antes da redução, só para tirar a cor dela no atlas
+        alta = []
+        for o in partes:
+            c = o.copy()
+            c.data = o.data.copy()
+            bpy.context.scene.collection.objects.link(c)
+            alta.append(c)
     reduzir(partes, cfg.get("triangulos", 2800), cfg.get("protege", ()))
     print(f"[preparar] partes {[o.name for o in partes]}; {antes} -> {sum(triangulos(o) for o in partes)} triângulos")
     base = os.path.splitext(saida)[0]
-    print(f"[preparar] atlas {assar(partes, base, cfg.get('regioes'))}")
+    global UV_PEDACOS
+    if cfg.get("uv_pedacos"):
+        UV_PEDACOS = tuple(cfg["uv_pedacos"])
+    print(f"[preparar] atlas {assar(partes, base, cfg.get('regioes'), alta)}")
     bpy.ops.object.select_all(action="DESELECT")
     for o in partes:
         o.select_set(True)
