@@ -33,6 +33,10 @@
 - **`scripts/teste_lutador_novo.sh <number>`** checks a new fighter in the three situations that hid bugs this time: a new game with the opening video, standing still plus L3 and L2, and Ko-op (`PARCEIRO=` picks the partner). It shows whether the room loaded, whether the fighter stays on the ground, and who owns each animation played.
 - **`MKSM_DIAG_ANIM=1`** prints both players' animation and height every 10 frames of a fight.
 
+## Install
+
+- The 9 new fighters (92–100) now come **ready in the zip** (`mods/lutadores/`): no Python or Blender needed. Python and Blender are only for adding your own model (`personagens/novos/`).
+
 ## Everything else
 
 Everything from [1.9](https://github.com/lagando/MKSM/releases/tag/v1.9).

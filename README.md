@@ -22,8 +22,8 @@
 
 | System | Download | Size |
 |---|---|---|
-| **Windows 10/11** | [**ShaolinMonksRPG-Windows.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Windows.zip) | 344 MB (includes the build kit) |
-| **Linux** | [**ShaolinMonksRPG-Linux.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Linux.zip) | 33 MB |
+| **Windows 10/11** | [**ShaolinMonksRPG-Windows.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Windows.zip) | 362 MB (includes the build kit) |
+| **Linux** | [**ShaolinMonksRPG-Linux.zip**](https://github.com/lagando/MKSM/releases/latest/download/ShaolinMonksRPG-Linux.zip) | 36 MB |
 
 🌐 Project page (Portuguese): **[lagando.com.br/shaolinmonks](https://lagando.com.br/shaolinmonks/)**
 
