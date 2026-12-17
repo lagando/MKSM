@@ -7,7 +7,16 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 16/12 (noite): jogador 2 de fora do Versus com esqueleto errado no co-op
+
+- **Sintoma (achado pelo usuário):** no co-op com alguém de fora do Versus (que carrega o Kung Lao escondido), o jogador 2 chefe animava errado: o Kintaro em pose de T, com os dois braços extras retos; o Shao Kahn com animações trocadas. Vinha de antes (o executável sem as correções de hoje fazia o mesmo).
+- **Causa:** os escondidos usam os argumentos da carga do jogador 2, com a vaga de personagem 2 (`a3`), e eram carregados depois dele: a última carga com a vaga ficava com o esqueleto, e o jogador 2 animava com o do Kung Lao.
+- **Correção:** no co-op, os escondidos carregam antes do jogador 2; sozinho, depois, como antes (lá o jogador 2 é o Kung Lao escondido do jogo, e o pisão do Kintaro no L3 do Lagando precisa do doador na vaga 2). Medido com prints: Liu Kang + Kintaro, o Kintaro em guarda com os quatro braços (antes, em T); Johnny + Shao Kahn, Kintaro + Sonya, Jade + Liu Kang com as animações de cada um.
+- **Limite:** no co-op, golpe de doador escondido cuja continuação depende da vaga 2 (o pisão do Kintaro no L3 do Lagando) só sai inteiro se o doador for o parceiro.
+
 ## 16/12 (noite): L3 do Lagando com golpe de outro lutador
+
+- **Continuação do golpe emprestado:** o L3 (R1 + bola do Kintaro) só subia e voltava ao chão de uma vez; a queda com o pisão (`0x7C7`) fica na sublista do nó, que agora vira a lista ativa depois do golpe do doador (no L3 e no L2). Conferido pelo usuário.
 
 - Cada botão do lutador novo pode ter o seu doador: o Kung Lao vem da partida ou da reserva (jogador 3, que agora também entra quando um lutador novo tem golpe dele), e sobra a vaga de doador escondido para outro lutador. Lagando: L2 + quadrado/triângulo/bola do Kung Lao e L3 = R1 + bola do Kintaro. Testado com `scripts/teste_lutador_novo.sh` (agora também aperta o L3; `PARCEIRO=` escolhe o parceiro do co-op): sozinho e co-op com o Kintaro, tudo certo. **Limite:** no co-op com outro parceiro (testado com o Johnny Cage), o Kung Lao entra na reserva e o Kintaro escondido junto dele parava a carga; nesse caso o L3 fica sem efeito (aviso no log) e o L2 funciona.
 

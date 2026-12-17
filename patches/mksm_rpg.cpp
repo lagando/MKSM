@@ -27,6 +27,7 @@
 #include <sstream>
 #include "mksm_itens.inc"
 #include <cstdlib>
+#include <utility>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -219,6 +220,9 @@ namespace mksm_rpg
         int g_logico[2] = {-1, -1};
         bool g_logicoPendente = false;
         std::atomic<bool> g_golpePedido[2] = {}; // L3 (ou o atalho do golpe) apertado: o hookFrame põe o golpe do lutador na fila
+        // Sublista do golpe de doador posto na fila no lugar do comum (L2 + botão): o casador, que recebe 0, volta a lista ativa de antes;
+        // o hookFrame seguinte põe esta. É nela que fica a continuação do golpe (o pisão do R1 + bola do Kintaro, 0x7C7, nó sem botão).
+        uint32_t g_sublistaPendente[2] = {};
         bool temGolpe(int j) // o lutador novo do jogador j tem golpe no L3 (golpe_l3 no registro)
         {
             const mksm_mods::Lutador *l = j >= 0 && j < 2 && g_logico[j] >= 0 ? mksm_mods::lutador(g_logico[j]) : nullptr;
@@ -1189,6 +1193,8 @@ namespace mksm_rpg
                         {
                             ctx->r[5] = _mm_set_epi64x(0, dn);
                             g_origMatch(rdram, ctx, runtime);
+                            if (getRegU32(ctx, 2) == 1u)
+                                g_sublistaPendente[own] = rd32(rdram, dn + 0x20u);
                             ctx->r[4] = _mm_set_epi64x(0, obj); ctx->r[5] = _mm_set_epi64x(0, node);
                             setReturnU32(ctx, 0u);
                             return;
@@ -1301,6 +1307,78 @@ namespace mksm_rpg
             static int32_t loaded[2] = {-1, -1};
             const int32_t player = static_cast<int32_t>(getRegU32(ctx, 4)), fighter = static_cast<int32_t>(getRegU32(ctx, 5));
             const R5900Context args = *ctx;
+            // Escondidos (o Kung Lao da reserva e os doadores) usam os argumentos da carga do jogador 2, com a3 = vaga de personagem 2,
+            // e a última carga com essa vaga fica com o esqueleto dela. No co-op eles carregam ANTES do jogador 2: carregados depois,
+            // o jogador 2 de verdade animava com o esqueleto do Kung Lao (Kintaro em pose de T, Shao Kahn com animações trocadas;
+            // humanos disfarçavam). Sozinho, DEPOIS: o jogador 2 é o Kung Lao escondido do jogo, e o doador precisa da vaga (a queda
+            // com o pisão do R1 + bola do Kintaro, no L3 do Lagando, só sai com ele nela) (16/12).
+            const auto escondidos = [&]()
+            {
+                for (uint32_t k = 0; k < 3; ++k) // marcado antes da carga: o registro das animações (hookRegAnims) lê
+                    setExtraFighter(rdram, k, -1);
+                // jogador 3: o Kung Lao, se algum jogador é de fora do Versus ou um lutador novo tem golpe dele (Lagando no L2), e ele não
+                // está na partida. Assim ele não ocupa a vaga de doador escondido, que fica para o golpe de outro lutador (o L3).
+                bool querKungLao = false;
+                for (int q = 0; q < 2; ++q)
+                {
+                    int ds[4];
+                    for (int i = 0, nd = doadoresGolpes(q, ds); i < nd; ++i)
+                        querKungLao |= ds[i] == 1;
+                }
+                if (loaded[0] != 1 && loaded[1] != 1 && (foraVersus(loaded[0]) || foraVersus(loaded[1]) || querKungLao))
+                {
+                    setExtraFighter(rdram, 0, 1);
+                    if (!loadHidden(rdram, ctx, runtime, args, 3u, 1, kReserveArea, 0x2000000u, 0x800000u))
+                        setExtraFighter(rdram, 0, -1);
+                }
+                // jogadores 4 e 5: doadores das trocas (GOLPE_*) dos jogadores de fora do Versus que ainda não estão carregados
+                const uint32_t save = saveBlock(rdram);
+                const int32_t ativos = save && rd32(rdram, save + 0x88u) == 1u ? 2 : 1;
+                for (int32_t q = 0; q < ativos; ++q)
+                {
+                    Troca tr[13];
+                    uint32_t ntr = foraVersus(loaded[q]) ? trocasDe(loaded[q], tr) : 0u;
+                    const uint32_t ntrocas = ntr;
+                    int ds[4]; // golpes no L3 e no L2 + botão do lutador novo: os doadores deles também
+                    for (int i = 0, nd = doadoresGolpes(q, ds); i < nd; ++i)
+                        tr[ntr++].doador = ds[i];
+                    for (uint32_t t = 0; t < ntr; ++t)
+                    {
+                        const int32_t d = tr[t].doador;
+                        if (d == loaded[0] || d == loaded[1] || d == extraFighter(rdram, 0) || d == extraFighter(rdram, 1) || d == extraFighter(rdram, 2))
+                            continue;
+                        // Doador de golpe do lutador novo com o Kung Lao já escondido (reserva): o Kintaro de doador junto com ele, no co-op
+                        // do Lagando com o Johnny Cage, parava a carga da sala (16/12; a Sonya com o Liu Kang de doador carrega). Fica sem
+                        // esse golpe nessa partida. shortcut: achar o que emperra (som da IOP?) liberaria o doador também aqui.
+                        if (t >= ntrocas && extraFighter(rdram, 0) >= 0)
+                        {
+                            std::fprintf(stderr, "[rpg] golpe do lutador novo com o lutador %d ignorado: o Kung Lao já está escondido nesta sala\n", static_cast<int>(d));
+                            continue;
+                        }
+                        const uint32_t k = extraFighter(rdram, 1) < 0 ? 0u : extraFighter(rdram, 2) < 0 ? 1u : 2u;
+                        // Um doador por sala: com o segundo (jogador 5, índice 4) a carga da sala trava na tela de LOADING (medido em 03/12
+                        // com Jade + Jax e Liu Kang + Jax; com um só, carrega). A troca dele fica sem efeito (o golpe do Kung Lao continua).
+                        // shortcut: só o jogador 4; liberar o 5 pede achar a tabela por jogador que o índice 4 estoura (PLANO_AJUSTES.md A4).
+                        if (k >= 1u)
+                        {
+                            std::fprintf(stderr, "[rpg] troca de golpe com o lutador %d ignorada: só um doador por sala\n", static_cast<int>(d));
+                            break;
+                        }
+                        setExtraFighter(rdram, 1 + k, d);
+                        if (!loadHidden(rdram, ctx, runtime, args, 4u + k, d, kDonorArea + k, 0x3000000u + k * 0x800000u, k ? 0x700000u : 0x800000u)) // 0x3F00000+: textos traduzidos (mksm_idioma.cpp)
+                            setExtraFighter(rdram, 1 + k, -1);
+                    }
+                }
+            };
+            const uint32_t saveCarga = saveBlock(rdram);
+            const bool coopCarga = saveCarga && rd32(rdram, saveCarga + 0x88u) == 1u;
+            if (player == 2)
+                loaded[1] = fighter;
+            if (player == 2 && coopCarga)
+            {
+                escondidos();
+                *ctx = args;
+            }
             // lutador novo com arquivos noutra vaga (Kleber: vaga 0, arquivos na 6): só nesta carga a linha da vaga aponta
             // para as entradas com os arquivos dele; o Liu Kang no outro jogador carrega os dele (PLANO_LUTADORES_NOVOS.md L4)
             uint32_t idModelo = 0, idTexturas = 0;
@@ -1348,64 +1426,12 @@ namespace mksm_rpg
             else
                 g_origLoadChar(rdram, ctx, runtime);
             if (player == 1 || player == 2) loaded[player - 1] = fighter;
-            if (player != 2) return; // depois da carga do jogador 2 (o jogo carrega um até no single)
-            const R5900Context after = *ctx;
-            for (uint32_t k = 0; k < 3; ++k) // marcado antes da carga: o registro das animações (hookRegAnims) lê
-                setExtraFighter(rdram, k, -1);
-            // jogador 3: o Kung Lao, se algum jogador é de fora do Versus ou um lutador novo tem golpe dele (Lagando no L2), e ele não
-            // está na partida. Assim ele não ocupa a vaga de doador escondido, que fica para o golpe de outro lutador (o L3).
-            bool querKungLao = false;
-            for (int q = 0; q < 2; ++q)
+            if (player == 2 && !coopCarga)
             {
-                int ds[4];
-                for (int i = 0, nd = doadoresGolpes(q, ds); i < nd; ++i)
-                    querKungLao |= ds[i] == 1;
+                const R5900Context after = *ctx;
+                escondidos();
+                *ctx = after;
             }
-            if (loaded[0] != 1 && loaded[1] != 1 && (foraVersus(loaded[0]) || foraVersus(loaded[1]) || querKungLao))
-            {
-                setExtraFighter(rdram, 0, 1);
-                if (!loadHidden(rdram, ctx, runtime, args, 3u, 1, kReserveArea, 0x2000000u, 0x800000u))
-                    setExtraFighter(rdram, 0, -1);
-            }
-            // jogadores 4 e 5: doadores das trocas (GOLPE_*) dos jogadores de fora do Versus que ainda não estão carregados
-            const uint32_t save = saveBlock(rdram);
-            const int32_t ativos = save && rd32(rdram, save + 0x88u) == 1u ? 2 : 1;
-            for (int32_t q = 0; q < ativos; ++q)
-            {
-                Troca tr[13];
-                uint32_t ntr = foraVersus(loaded[q]) ? trocasDe(loaded[q], tr) : 0u;
-                const uint32_t ntrocas = ntr;
-                int ds[4]; // golpes no L3 e no L2 + botão do lutador novo: os doadores deles também
-                for (int i = 0, nd = doadoresGolpes(q, ds); i < nd; ++i)
-                    tr[ntr++].doador = ds[i];
-                for (uint32_t t = 0; t < ntr; ++t)
-                {
-                    const int32_t d = tr[t].doador;
-                    if (d == loaded[0] || d == loaded[1] || d == extraFighter(rdram, 0) || d == extraFighter(rdram, 1) || d == extraFighter(rdram, 2))
-                        continue;
-                    // Doador de golpe do lutador novo com o Kung Lao já escondido (reserva): o Kintaro de doador junto com ele, no co-op
-                    // do Lagando com o Johnny Cage, parava a carga da sala (16/12; a Sonya com o Liu Kang de doador carrega). Fica sem
-                    // esse golpe nessa partida. shortcut: achar o que emperra (som da IOP?) liberaria o doador também aqui.
-                    if (t >= ntrocas && extraFighter(rdram, 0) >= 0)
-                    {
-                        std::fprintf(stderr, "[rpg] golpe do lutador novo com o lutador %d ignorado: o Kung Lao já está escondido nesta sala\n", static_cast<int>(d));
-                        continue;
-                    }
-                    const uint32_t k = extraFighter(rdram, 1) < 0 ? 0u : extraFighter(rdram, 2) < 0 ? 1u : 2u;
-                    // Um doador por sala: com o segundo (jogador 5, índice 4) a carga da sala trava na tela de LOADING (medido em 03/12
-                    // com Jade + Jax e Liu Kang + Jax; com um só, carrega). A troca dele fica sem efeito (o golpe do Kung Lao continua).
-                    // shortcut: só o jogador 4; liberar o 5 pede achar a tabela por jogador que o índice 4 estoura (PLANO_AJUSTES.md A4).
-                    if (k >= 1u)
-                    {
-                        std::fprintf(stderr, "[rpg] troca de golpe com o lutador %d ignorada: só um doador por sala\n", static_cast<int>(d));
-                        break;
-                    }
-                    setExtraFighter(rdram, 1 + k, d);
-                    if (!loadHidden(rdram, ctx, runtime, args, 4u + k, d, kDonorArea + k, 0x3000000u + k * 0x800000u, k ? 0x700000u : 0x800000u)) // 0x3F00000+: textos traduzidos (mksm_idioma.cpp)
-                        setExtraFighter(rdram, 1 + k, -1);
-                }
-            }
-            *ctx = after;
         }
         // O pedido do pacote de golpes de um jogador escondido usaria a vaga de um jogador de verdade: usa uma vaga livre.
         void hookRequest(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
@@ -2338,6 +2364,9 @@ namespace mksm_rpg
                 // func_16C968 (a mesma que o casador chama quando a combinação bate; ela não olha os botões e não entra se o jogador
                 // não pode agir, +0x2769). O doador é carregado escondido na sala (hookLoadChar), como nas trocas GOLPE_*.
                 for (int j = 0; j < 2; ++j)
+                    if (const uint32_t sub = std::exchange(g_sublistaPendente[j], 0u); sub && sub < PS2_RAM_SIZE && objs[j])
+                        wr32(rdram, 0x5E6B40u + static_cast<uint32_t>(j) * 0x33C0u + 0x24Cu, sub);
+                for (int j = 0; j < 2; ++j)
                     if (g_golpePedido[j].exchange(false, std::memory_order_relaxed) && objs[j] && mode <= 1u && inGameplay(rdram) && temGolpe(j))
                     {
                         const std::string &g = mksm_mods::lutador(g_logico[j])->golpeL3;
@@ -2351,6 +2380,11 @@ namespace mksm_rpg
                         ctx->r[4] = _mm_set_epi64x(0, 0x5E6B40u + static_cast<uint32_t>(j) * 0x33C0u); // controle do jogador (o do hookMatch), não o [0x6826A8]
                         ctx->r[5] = _mm_set_epi64x(0, dn);
                         g_origMatch(rdram, ctx, runtime);
+                        // a sublista do nó vira a lista ativa, como no casador: nela está a continuação do golpe (o pisão do Kintaro);
+                        // sem isso o Lagando só subia e voltava ao chão de uma vez (16/12)
+                        if (getRegU32(ctx, 2) == 1u)
+                            if (const uint32_t sub = rd32(rdram, dn + 0x20u); sub && sub < PS2_RAM_SIZE)
+                                wr32(rdram, 0x5E6B40u + static_cast<uint32_t>(j) * 0x33C0u + 0x24Cu, sub);
                         *ctx = antes;
                     }
                 if (g_state.active && save && mode <= 1u) // habilidades ativas: atalhos L3/R3 e o pedido do botão
