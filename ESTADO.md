@@ -7,6 +7,11 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 17/12: versão 2.0 montada
+
+- Zips em `dist/` (Linux 33 MB, Windows 344 MB), saídos do commit das notas (`notas/release_2.0.md`), com o perfil do PGO do Windows refeito no código de hoje (duas rodadas de treino gravadas). Pastas portáteis montadas com os scripts do worktree. Testes de co-op Shao Kahn + Lagando e Lagando + Shao Kahn: golpes de cada um certos, L2 do Lagando do Kung Lao.
+- Falta (usuário): publicar o release no GitHub (tag `v2.0` no `main`, os dois zips, texto das notas) e depois mover os zips para `dist/v2.0/`.
+
 ## 16/12 (noite): jogador 2 de fora do Versus com esqueleto errado no co-op
 
 - **Sintoma (achado pelo usuário):** no co-op com alguém de fora do Versus (que carrega o Kung Lao escondido), o jogador 2 chefe animava errado: o Kintaro em pose de T, com os dois braços extras retos; o Shao Kahn com animações trocadas. Vinha de antes (o executável sem as correções de hoje fazia o mesmo).
