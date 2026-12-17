@@ -7,6 +7,10 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 16/12 (noite): L3 do Lagando com golpe de outro lutador
+
+- Cada botão do lutador novo pode ter o seu doador: o Kung Lao vem da partida ou da reserva (jogador 3, que agora também entra quando um lutador novo tem golpe dele), e sobra a vaga de doador escondido para outro lutador. Lagando: L2 + quadrado/triângulo/bola do Kung Lao e L3 = R1 + bola do Kintaro. Testado com `scripts/teste_lutador_novo.sh` (agora também aperta o L3; `PARCEIRO=` escolhe o parceiro do co-op): sozinho e co-op com o Kintaro, tudo certo. **Limite:** no co-op com outro parceiro (testado com o Johnny Cage), o Kung Lao entra na reserva e o Kintaro escondido junto dele parava a carga; nesse caso o L3 fica sem efeito (aviso no log) e o L2 funciona.
+
 ## 16/12 (noite): Lagando pulando sem parar, golpes do Kung Lao no co-op e Liu Kang carregando o Lagando
 
 - **Causa comum (achada e corrigida):** os lutadores escondidos (o Kung Lao da reserva e os doadores de golpes) usam objetos de inimigo com 0 (Liu Kang) no número do lutador, e funções do jogo que rodam quando o pacote chega gravavam as listas de golpes e as animações deles na posição do **Liu Kang**. Quem é Liu Kang (o Lagando, na vaga dele, e o próprio Liu Kang) ficava com a guarda do Kintaro de doador (pulava sem parar) ou com **todos os golpes do Kung Lao** no co-op com alguém de fora do Versus. Agora o objeto do escondido leva o número dele (`ARQUITETURA.md` §5, "Jogadores escondidos"). Medido: Lagando com o Kintaro de doador fica em guarda no chão; no co-op com o Kintaro, R1 + quadrado, R1 + bola e quadrado são do Liu Kang e o L2 + quadrado do Kung Lao; a Sonya (golpes emprestados do Kung Lao) continua igual.

@@ -3,10 +3,11 @@
 # "Jogadores escondidos"). Cada rodada abre a janela do jogo (sessão gráfica desbloqueada), uma por vez, ~6 min ao todo:
 #  1. abertura: jogo novo COM o vídeo de abertura (depois dele o jogador 1 carrega noutra área de memória; o Lagando travava
 #     no LOADING, pc=0xE2E2E2E2). Passa se a sala carrega e o jogo segue.
-#  2. parado: jogo novo sem abertura, parado ~12 s e depois L2 + quadrado. Passa se a altura fica no chão (lutador que pula
-#     sozinho = guarda de outro lutador) e mostra as animações tocadas, com o dono de cada uma.
-#  3. coop: Ko-op com o Kintaro (81) de parceiro, o que carrega o Kung Lao escondido (jogador 3): R1 + quadrado tem de ser do
-#     próprio lutador (do corpo dele), e o L2 + quadrado, do doador.
+#  2. parado: jogo novo sem abertura, parado ~12 s, depois o L3 e o L2 + quadrado. Passa se a altura fica no chão (lutador
+#     que pula sozinho = guarda de outro lutador) e mostra as animações tocadas, com o dono de cada uma (o L3 e o L2 saem dos
+#     doadores do registro do lutador).
+#  3. coop: Ko-op com um parceiro (PARCEIRO=81, o Kintaro, por padrão; de fora do Versus carrega o Kung Lao escondido, jogador
+#     3): R1 + quadrado tem de ser do próprio lutador (do corpo dele), e o L3 e o L2 + quadrado, dos doadores.
 # Usa o executável do PS2Recomp (EXE= para outro), os mods da raiz (MODS= para outra pasta) e um mksm.ini vazio por rodada.
 # uso: [RAIZ=raiz com PS2Recomp/, extraido_full/ e mods/] scripts/teste_lutador_novo.sh NÚMERO [SAIDA]
 set -uo pipefail
@@ -15,6 +16,7 @@ RAIZ=$(cd "${RAIZ:-$AQUI/..}" && pwd)
 EXE=${EXE:-$RAIZ/PS2Recomp/out/build/ps2xRuntime/ps2EntryRunner}
 ELF=$RAIZ/extraido_full/SLUS_210.87
 MODS=${MODS:-$RAIZ/mods}
+PARCEIRO=${PARCEIRO:-81}
 [[ $# -ge 1 ]] || { sed -n '2,13p' "$0" >&2; exit 2; }
 N=$1
 OUT=$(mkdir -p "${2:-${TMPDIR:-/tmp}/teste_lutador_$N}" && cd "${2:-${TMPDIR:-/tmp}/teste_lutador_$N}" && pwd)
@@ -59,15 +61,15 @@ PY
 echo "Lutador $N, executável $EXE, mods $MODS, saída $OUT"
 roda abertura 150 MKSM_TEST_LUTADOR="$N" MKSM_SKIP_INTRO=0 MKSM_AUTO_PAD_UNTIL=70
 echo "1. com o vídeo de abertura:"; resumo abertura
-roda parado 90 MKSM_TEST_LUTADOR="$N" MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD_UNTIL=24.5 \
-    MKSM_AUTO_HOLD="x@36-36.2,s@50-50.2,3@66-68,q@67-67.1" MKSM_SAVESTATE=1 MKSM_SAVESTATE_AUTO="save@84"
-echo "2. parado e L2 + quadrado (a guarda fica no chão; o último golpe é o do L2):"; resumo parado
+roda parado 98 MKSM_TEST_LUTADOR="$N" MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD_UNTIL=24.5 \
+    MKSM_AUTO_HOLD="x@36-36.2,s@50-50.2,3@75-77,q@76-76.1" MKSM_GFX_SCRIPT="70h" MKSM_SAVESTATE=1 MKSM_SAVESTATE_AUTO="save@92"
+echo "2. parado, L3 e L2 + quadrado (a guarda fica no chão; depois vêm o golpe do L3 e o do L2):"; resumo parado
 H=$(python3 -c "
 h = ['d@15-15.2', 'x@17-17.2', 'x@21-21.2', 'd@28-28.2', 'x@32-32.2']
 for t in range(36, 61, 3):
     h += [f'x@{t}-{t}.2', f's@{t + 1}.5-{t + 1}.7', f's@{t + 2}.0-{t + 2}.2']
 h += ['2@70-71.5', 'q@70.7-70.8', '3@92-94', 'q@93-93.1']
 print(','.join(h))")
-roda coop 140 MKSM_LUTADOR="$N,81" MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD_UNTIL=14 MKSM_AUTO_HOLD="$H" MKSM_AUTO_HOLD_P2="x@23-23.2" \
+roda coop 140 MKSM_LUTADOR="$N,$PARCEIRO" MKSM_GFX_SCRIPT="104h" MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD_UNTIL=14 MKSM_AUTO_HOLD="$H" MKSM_AUTO_HOLD_P2="x@23-23.2" \
     MKSM_SAVESTATE=1 MKSM_SAVESTATE_AUTO="save@125"
-echo "3. Ko-op com o Kintaro (R1 + quadrado do corpo do lutador, depois L2 + quadrado do doador):"; resumo coop
+echo "3. Ko-op com o lutador $PARCEIRO (R1 + quadrado do corpo do lutador, L3 e L2 + quadrado dos doadores):"; resumo coop
