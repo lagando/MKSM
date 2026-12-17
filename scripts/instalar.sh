@@ -68,9 +68,8 @@ echo "== 5/5 Compilando o jogo (demora horas na primeira vez)"
 cmake --build out/build -j"$JOBS" --target ps2EntryRunner
 
 cd ..
-# Lutadores novos: os prontos de personagens/ viram mods/ a partir do jogo extraído (precisa de Python com numpy e
-# pillow; sem eles, rode personagens/adicionar-personagens.sh depois)
-sh personagens/adicionar-personagens.sh || echo "Lutadores novos: rode personagens/adicionar-personagens.sh depois (personagens/LEIA.txt)."
+# Lutadores novos: vêm prontos em mods/ (o empacotar_linux.sh leva para a pasta portátil); personagem seu em
+# personagens/novos: personagens/adicionar-personagens.sh (precisa de Python e do Blender)
 cd PS2Recomp
 
 cat <<EOF

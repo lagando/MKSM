@@ -18,6 +18,9 @@ rm -f "$P/Instalar.bat" "$P/jogar_corrigido.sh" "$P"/scripts/*.ps1
 # Para quem só vai jogar: fora a documentação de desenvolvimento (fica o README e a licença).
 find "$P" -maxdepth 1 -name '*.md' ! -name 'README*.md' -delete
 rm -rf "$P/notas" "$P/.github" "$P/.gitignore" "$P/.gitattributes"
+# Lutadores novos prontos (autorizado pelo usuário, 17/12: levam restos do modelo do Liu Kang, inúteis sem o jogo):
+# quem instala não precisa de Python nem do Blender
+mkdir -p "$P/mods" && cp -r "$RAIZ/mods/lutadores" "$P/mods/"
 
 echo "== PS2Recomp no commit fixado, com os patches"
 git clone -q "$RAIZ/PS2Recomp" "$OBRA/ps2recomp"

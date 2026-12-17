@@ -81,25 +81,15 @@ foreach ($item in Get-ChildItem extraido_full) {
     Move-Item $item.FullName "$Out\jogo\" -Force
 }
 
-# Lutadores novos: personagens\ (prontos, novos, LEIA.txt) com os scripts do conversor; os prontos viram mods\ a
-# partir do jogo de quem instala (os arquivos do mods\ têm dados do jogo e não vêm no zip). Sem Python, fica para o
-# "Adicionar personagens.bat" depois.
+# Lutadores novos: personagens\ (prontos, novos, LEIA.txt) com os scripts do conversor, para quem quiser pôr um
+# personagem seu ("Adicionar personagens.bat", precisa de Python e do Blender); os prontos já vêm em mods\.
 New-Item -ItemType Directory -Force "$Out\personagens\conversor" | Out-Null
 Copy-Item personagens\* "$Out\personagens" -Recurse -Force
 foreach ($f in 'lutador_novo.py', 'kleber_ps2.py', 'modelo_ps2.py', 'wad.py', 'p2n.py', 'kleber_avaliar.py', 'preparar_blender.py', 'pesos_blender.py') {
     Copy-Item "scripts\$f" "$Out\personagens\conversor\" -Force
 }
-$py = Get-Command py -ErrorAction SilentlyContinue
-if (-not $py) { $py = Get-Command python -ErrorAction SilentlyContinue }
-if ($py) {
-    Push-Location "$Out\personagens"
-    & $py.Source -c "import numpy, PIL" 2>$null
-    if ($LASTEXITCODE -ne 0) { & $py.Source -m pip install --user numpy pillow | Out-Null }
-    & $py.Source adicionar.py
-    Pop-Location
-} else {
-    Write-Host 'Lutadores novos: instale o Python (python.org) e rode portatil\MKSM-windows\personagens\Adicionar personagens.bat.' -ForegroundColor Yellow
-}
+# lutadores prontos (mods\ do zip): sem Python nem Blender
+if (Test-Path mods) { Copy-Item mods "$Out" -Recurse -Force }
 
 # Atalho na pasta principal, para não precisar entrar em portatil\MKSM-windows.
 Set-Content -Path 'Jogar.bat' -Encoding ASCII -Value "@echo off`r`ncall `"%~dp0portatil\MKSM-windows\Jogar.bat`""

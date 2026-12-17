@@ -24,7 +24,7 @@ DICAS
     arquivo  novos/NOME.json  com:  {"sem_bracos": true}
   - Outras mudanças no mesmo .json: {"altura": 1.5} (tamanho em metros),
     {"cores": {"Nome do material": [1, 0, 0]}} (cor RGB de 0 a 1).
-  - Cabem 14 lutadores novos (6 já vêm prontos).
+  - Cabem 14 lutadores novos (9 já vêm prontos e instalados, sem precisar de Python).
 
 SE DER ERRADO
   - Rode de novo: o que já entrou não é refeito.
