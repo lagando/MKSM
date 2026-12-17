@@ -48,7 +48,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | 🌐 | **English, Portuguese and Spanish** | Menus, the Start menu, tutorials, messages and the RPG screens switch language on the spot. More languages come from a text file, with no rebuild. [Details](#languages) |
 | 🥋 | **73 fighters in the story and Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, the Boss versions of the Versus fighters, story enemies and cut characters, picked with L2/R2 on the difficulty screen. [Details](#other-fighters) |
 | 🗡️ | **Every fighter plays like the Versus ones** | R2 picks up heads, swords and other items and does the grab, L1 starts a fatality, specials sit on R1 + button, and each one has their own move list in the Start menu. |
-| 🔫 | **New fighters** | 3D characters that aren't in the game (Kleber, a bullet with fists, and others from models supplied by players: numbers 92 to 97), with Liu Kang's body, moves, specials and fatality, without replacing anyone: Liu Kang stays the same and they can play together in Ko-op. Others are added the same way, without recompiling. [Details](#new-fighters-kleber) |
+| 🔫 | **New fighters** | 3D characters that aren't in the game (Kleber, a bullet with fists, LAGANDO, the author's own model, and others from models supplied by players: numbers 92 to 100), with the body, moves, specials and fatality of a game fighter (Liu Kang for most, Sub-Zero for Lulu, Shao Kahn for 18), plus extra moves on L2 and L3 borrowed from other fighters (LAGANDO: Kung Lao and Kintaro), without replacing anyone: Liu Kang stays the same and they can play together in Ko-op. Others are added the same way, without recompiling. [Details](#new-fighters-kleber) |
 | 🗿 | **Secret statue fights** | In the Warrior Shrine, talking to a statue three times calls Shao Kahn, Jax, Johnny Cage and others to fight. |
 | 🔓 | **Whole Versus roster unlocked** | Plus Sub-Zero and Scorpion right away in the story select. |
 | 🎮 | **Ko-op with two controllers** | Each player remaps their own buttons, and up on controller 2's D-pad toggles a held block. |
@@ -140,7 +140,7 @@ Extra and optional areas (visited while exploring; only the Warrior Shrine teste
 
 ## Fighter testing
 
-Which fighters can finish the story start to finish. All of them at 100% (12/10/2026), except the creatures Crow and Bat (50%) and the four cut fighters added on 12/12, not yet tested through the story.
+Which fighters can finish the story start to finish. All of them at 100% (12/10/2026), except the creatures Crow and Bat (50%) and the four cut fighters added on 12/12, not yet tested through the story. The new fighters (92–100, at the end of the table) load and fight, but nobody has played the whole story with them yet.
 
 | Fighter | Group | Beats the story? |
 |---|---|---|
@@ -217,6 +217,15 @@ Which fighters can finish the story start to finish. All of them at 100% (12/10/
 | Blue Nagiri | Cut | 🟡 quick test: loads, walks and attacks; story not tested yet |
 | Silver Liu Kang | Cut | 🟡 quick test: loads, walks and attacks; story not tested yet |
 | Tarkata Grunt | Cut | 🟡 quick test: loads, walks and attacks; story not tested yet |
+| Kleber (92) | New | 🟡 Liu Kang's body and moves (fatality checked); whole story not played yet |
+| Seu Siriguejo (93) | New | 🟡 Liu Kang's body and moves; whole story not played yet |
+| Po (94) | New | 🟡 Liu Kang's body and moves; whole story not played yet |
+| Caranguejo (95) | New | 🟡 Liu Kang's body and moves; whole story not played yet |
+| Formiga (96) | New | 🟡 Liu Kang's body and moves; whole story not played yet |
+| Galinha (97) | New | 🟡 Liu Kang's body and moves (no arms: punches don't show); whole story not played yet |
+| Lulu (98) | New | 🟡 Sub-Zero's body, moves, freezes and fatality; whole story not played yet |
+| 18 (99) | New | 🟡 Shao Kahn's body and moves (his helmet and shoulder pads show on top); whole story not played yet |
+| LAGANDO (100) | New | 🟡 Liu Kang's body and moves, plus L2 + Square/Triangle/Circle (Kung Lao's R1 specials) and L3 (Kintaro's R1 + Circle); Ko-op checked with Shao Kahn and Kintaro; whole story not played yet |
 
 ## Requirements
 
@@ -293,7 +302,7 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 
 - **Unlocked:** all 8 Versus fighters (Liu Kang, Kung Lao, Sub-Zero, Scorpion, Baraka, Reptile, Kitana, Johnny Cage), and Sub-Zero and Scorpion in the story character select (the game normally unlocks them after finishing the story with each monk). `MKSM_VERSUS_TODOS=0` in `mksm.ini` restores the original unlocks.
 - **Like the Versus fighters:** fighters outside the Versus roster pick up heads, swords and other items with R2 and do the grab (standing and running); L1 with a full fatality bar starts a fatality; specials that R2 or L1 used to hide moved to R1 + button where the fighter has a free slot (bosses without one keep R2 + button: their grab waits a moment); and Kintaro's block counts as a block (tutorials pass). The grab, the fatalities and the attacks of those without moves of their own borrow Kung Lao, loaded in the background when he is not in the game.
-- **Story and Ko-op with another fighter:** on a **new game**, on the *Select Difficulty* screen, each player presses **L2/R2** on their own controller (**left/right Shift** on the keyboard for player 1) (held, it keeps scrolling) to pick one of 73 fighters, in the order of the table below. The choice is saved with the game and can't be changed afterwards, so bought moves never mix between characters. In the story, specials are **R1 + a button**.
+- **Story and Ko-op with another fighter:** on a **new game**, on the *Select Difficulty* screen, each player presses **L2/R2** on their own controller (**left/right Shift** on the keyboard for player 1) (held, it keeps scrolling) to pick one of 73 fighters, in the order of the table below; the new fighters (92–100) come after them. The choice is saved with the game and can't be changed afterwards, so bought moves never mix between characters. In the story, specials are **R1 + a button**.
 
 | Group (in list order) | Fighters | Status |
 |---|---|---|
@@ -324,10 +333,12 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 
 - **Kleber** is the first truly new character: a 3D model made outside the game (a worn-metal bullet with fists and feet), converted to the PS2 format. Inside, he is a copy of **Liu Kang**: his moves, specials, air attacks, grab and fatalities, with a different model and texture. The original Liu Kang does not change, and both can play together in Ko-op (Liu Kang uses his alternate outfit, as always when the same fighter appears twice).
 - **How to play him:** on the *Select Difficulty* screen, L2/R2 until **KLEBER** (after the game's fighters). His files live in `mods/lutadores/` (the portable folders include them) and nothing from the game is changed. A save made with Kleber comes back with him (the number is kept in `lutadores_mc0_slot<n>.ini`, next to `mksm.ini`: copy it with the save).
-- **Others already converted (15/12):** Seu Siriguejo (93), Po (94), Caranguejo (95), Formiga (96) and Galinha (97), from 3D models supplied by players, with Liu Kang's moves, and **Lulu (98) with Sub-Zero's** moves, freezes and fatality, **18 (99)** on Shao Kahn's body and **LAGANDO (100)**, the project author's own 3D model, with Liu Kang's moves (any fighter can be the base: `"corpo"` in the character's settings; Sub-Zero's body fits about 1,000 triangles). Their prepared models (mesh and texture, nothing from the game) are in `personagens/prontos/`; the fighter files are built on each PC from that player's own copy of the game (the installer does it, or the shortcut below).
+- **Others already converted (15/12):** Seu Siriguejo (93), Po (94), Caranguejo (95), Formiga (96) and Galinha (97), from 3D models supplied by players, with Liu Kang's moves, and **Lulu (98) with Sub-Zero's** moves, freezes and fatality, **18 (99)** on Shao Kahn's body and **LAGANDO (100)**, the project author's own 3D model, with Liu Kang's moves plus extra ones: L2 + Square/Triangle/Circle are Kung Lao's R1 specials and L3 is Kintaro's R1 + Circle, a jump with a stomp (any fighter can be the base: `"corpo"` in the character's settings; Sub-Zero's body fits about 1,000 triangles). Their prepared models (mesh and texture, nothing from the game) are in `personagens/prontos/`; the fighter files are built on each PC from that player's own copy of the game (the installer does it, or the shortcut below).
 - **Add your own:** put a 3D model (`.glb`, `.gltf`, `.fbx`, `.obj`, `.blend`) in `personagens/novos/` and run `personagens/Adicionar personagens.bat` (Windows) or `personagens/adicionar-personagens.sh` (Linux): it shows up after the others, with the next number. Needs Python 3, and Blender for new models. Steps in [`personagens/LEIA.txt`](personagens/LEIA.txt).
 - **What the converter handles:** models made of rigid pieces (one bone per piece, joints glued to the neighbour) or of a single skin in T-pose (bones and weights computed from the shape: torso, head, arms from where the body ends, legs below the hip); `.fbx`, `.glb`, `.blend` and, with the "Import Autodesk MAX" Blender extension, `.max`; the model's own textures or flat colours; shape tweaks (wider shell, bigger claws, added legs); models without arms.
-- **Current limits:** 2,800 triangles for rigid pieces and ~2,200 for a skin (what fits in Liu Kang's body); everyone moves like Liu Kang (a crab or a chicken still stands and fights like him); in Ko-op with Liu Kang, the HUD shows "LIU KANG" for both.
+- **Moves from other fighters (2.0):** `golpe_l3`, `golpe_l2q`, `golpe_l2t` and `golpe_l2o` in the character's `personagem.json` put a move of another fighter on L3 and on L2 + Square/Triangle/Circle (format `<fighter>_<button>`, e.g. `81_R1O` = Kintaro's R1 + Circle, `1_R1Q` = Kung Lao's R1 + Square). Kung Lao (1) is always loaded; only one other donor fits per room, and in Ko-op its move works only when that fighter is the partner. The game's L2 + X (dodge) stays.
+- **Current limits:** on Liu Kang's body, about 5,000 triangles and a 512×512 texture (new fighters have their own 4 MB memory area since 2.0; LAGANDO uses that); everyone moves like Liu Kang (a crab or a chicken still stands and fights like him); in Ko-op with Liu Kang, the HUD shows "LIU KANG" for both.
+- **Testing a new one:** `scripts/teste_lutador_novo.sh <number>` checks, on its own, a new game with the opening video, standing still plus L3 and L2, and Ko-op, and shows who owns each animation played.
 - **More characters:** each one is a text file plus two files in `mods/lutadores/`, no recompiling; `scripts/lutador_novo.py` builds everything from the prepared model. Step by step in [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md) (Portuguese); plan in [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md).
 
 ## RPG mode (optional)

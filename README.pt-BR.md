@@ -48,7 +48,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | 🌐 | **Inglês, português e espanhol** | Menus, menu Start, tutoriais, avisos e as telas do RPG trocam de idioma na hora. Outras línguas entram por arquivo de texto, sem recompilar. [Detalhes](#idiomas) |
 | 🥋 | **73 lutadores na história e no Ko-op** | Shao Kahn, Goro, Kano, Shang Tsung, Kintaro, Mileena, Jade, Jax, as versões Boss do Versus, inimigos da história e personagens cortados, escolhidos com L2/R2 na tela de dificuldade. [Detalhes](#outros-lutadores) |
 | 🗡️ | **Todo lutador joga como os do Versus** | R2 pega cabeça, espada e outros itens e faz o agarrão, L1 abre a fatality, os especiais ficam em R1 + botão e cada um tem a própria lista de golpes no menu Start. |
-| 🔫 | **Lutadores novos** | Personagens 3D que não existem no jogo (o Kleber, uma bala com punhos, e outros de modelos enviados por jogadores: números 92 a 97), com o corpo, os golpes, os especiais e a fatality do Liu Kang, sem trocar ninguém: o Liu Kang continua igual e eles jogam juntos no Ko-op. Outros entram do mesmo jeito, sem recompilar. [Detalhes](#lutadores-novos-kleber) |
+| 🔫 | **Lutadores novos** | Personagens 3D que não existem no jogo (o Kleber, uma bala com punhos, o LAGANDO, modelo do próprio autor, e outros de modelos enviados por jogadores: números 92 a 100), com o corpo, os golpes, os especiais e a fatality de um lutador do jogo (o Liu Kang na maioria, o Sub-Zero na Lulu, o Shao Kahn na 18), e golpes extras no L2 e no L3 emprestados de outros lutadores (LAGANDO: Kung Lao e Kintaro), sem trocar ninguém: o Liu Kang continua igual e eles jogam juntos no Ko-op. Outros entram do mesmo jeito, sem recompilar. [Detalhes](#lutadores-novos-kleber) |
 | 🗿 | **Lutas secretas nas estátuas** | Na Warrior Shrine, falar três vezes com uma estátua chama Shao Kahn, Jax, Johnny Cage e outros para a luta. |
 | 🔓 | **Versus todo liberado** | E Sub-Zero e Scorpion já na seleção da história. |
 | 🎮 | **Ko-op com dois controles** | Cada jogador remapeia os próprios botões, e o direcional para cima do controle 2 liga a defesa contínua. |
@@ -140,7 +140,7 @@ Ordem completa da campanha, com o menu inicial antes dela:
 
 ## Testes dos lutadores
 
-Quais lutadores conseguem zerar a história do início ao fim. Todos em 100% (10/12/2026), menos os bichos Crow e Bat (50%) e os quatro cortados adicionados em 12/12, ainda não testados na história.
+Quais lutadores conseguem zerar a história do início ao fim. Todos em 100% (10/12/2026), menos os bichos Crow e Bat (50%) e os quatro cortados adicionados em 12/12, ainda não testados na história. Os lutadores novos (92–100, no fim da tabela) carregam e lutam, mas ninguém jogou a história inteira com eles ainda.
 
 | Lutador | Grupo | Zera a história? |
 |---|---|---|
@@ -217,6 +217,15 @@ Quais lutadores conseguem zerar a história do início ao fim. Todos em 100% (10
 | Nagiri azul | Cortados | 🟡 testado por cima: carrega, anda e bate; história ainda não testada |
 | Liu Kang prateado | Cortados | 🟡 testado por cima: carrega, anda e bate; história ainda não testada |
 | Tarkata Grunt | Cortados | 🟡 testado por cima: carrega, anda e bate; história ainda não testada |
+| Kleber (92) | Novos | 🟡 corpo e golpes do Liu Kang (fatality conferida); história inteira ainda não jogada |
+| Seu Siriguejo (93) | Novos | 🟡 corpo e golpes do Liu Kang; história inteira ainda não jogada |
+| Po (94) | Novos | 🟡 corpo e golpes do Liu Kang; história inteira ainda não jogada |
+| Caranguejo (95) | Novos | 🟡 corpo e golpes do Liu Kang; história inteira ainda não jogada |
+| Formiga (96) | Novos | 🟡 corpo e golpes do Liu Kang; história inteira ainda não jogada |
+| Galinha (97) | Novos | 🟡 corpo e golpes do Liu Kang (sem braços: os socos não aparecem); história inteira ainda não jogada |
+| Lulu (98) | Novos | 🟡 corpo, golpes, congelamentos e fatality do Sub-Zero; história inteira ainda não jogada |
+| 18 (99) | Novos | 🟡 corpo e golpes do Shao Kahn (o elmo e as ombreiras dele aparecem por cima); história inteira ainda não jogada |
+| LAGANDO (100) | Novos | 🟡 corpo e golpes do Liu Kang, mais L2 + quadrado/triângulo/bola (especiais de R1 do Kung Lao) e L3 (R1 + bola do Kintaro); Ko-op conferido com o Shao Kahn e o Kintaro; história inteira ainda não jogada |
 
 <a id="requisitos"></a>
 
@@ -295,7 +304,7 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 
 - **Liberados:** os 8 lutadores do Versus (Liu Kang, Kung Lao, Sub-Zero, Scorpion, Baraka, Reptile, Kitana, Johnny Cage), e Sub-Zero e Scorpion na seleção da história (o jogo normalmente os libera depois de zerar com cada monge). `MKSM_VERSUS_TODOS=0` no `mksm.ini` volta às liberações originais.
 - **Como os do Versus:** quem é de fora do Versus pega cabeça, espada e outros itens com o R2 e faz o agarrão (parado e correndo); o L1 com a barra de fatality cheia abre a fatality; os especiais que o R2 ou o L1 escondiam foram para R1 + botão onde o lutador tem vaga (os chefes sem vaga mantêm o R2 + botão: o agarrão deles espera um instante); e a defesa do Kintaro conta como defesa (os tutoriais passam). O agarrão, as fatalities e os golpes de quem não tem golpes próprios vêm do Kung Lao, carregado escondido quando ele não está na partida.
-- **História e Ko-op com outro lutador:** num **jogo novo**, na tela *Select Difficulty*, cada jogador aperta **L2/R2** no próprio controle (**Shift esquerdo/direito** no teclado, jogador 1; segurado, passa sozinho) para escolher um dos 73 lutadores, na ordem da tabela abaixo. A escolha fica no save e não muda depois, para os golpes comprados nunca se misturarem entre personagens. Na história, os especiais são **R1 + um botão**.
+- **História e Ko-op com outro lutador:** num **jogo novo**, na tela *Select Difficulty*, cada jogador aperta **L2/R2** no próprio controle (**Shift esquerdo/direito** no teclado, jogador 1; segurado, passa sozinho) para escolher um dos 73 lutadores, na ordem da tabela abaixo; os lutadores novos (92–100) vêm depois deles. A escolha fica no save e não muda depois, para os golpes comprados nunca se misturarem entre personagens. Na história, os especiais são **R1 + um botão**.
 
 | Grupo (na ordem da lista) | Lutadores | Situação |
 |---|---|---|
@@ -326,10 +335,12 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 
 - **O Kleber** é o primeiro personagem novo de verdade: um modelo 3D feito fora do jogo (uma bala de metal gasto com punhos e pés), convertido para o formato do PS2. Por dentro ele é uma cópia do **Liu Kang**: golpes, especiais, golpes no ar, agarrão e fatalities são os dele, com outro modelo e outra textura. O Liu Kang original não muda, e os dois jogam juntos no Ko-op (o Liu Kang vem com a roupa alternativa, como sempre que o mesmo lutador aparece duas vezes).
 - **Como jogar com ele:** na tela *Select Difficulty*, L2/R2 até **KLEBER** (depois dos lutadores do jogo). Os arquivos dele ficam em `mods/lutadores/` (pastas portáteis já trazem) e nada do jogo é alterado. Um save com o Kleber volta com ele (o número fica em `lutadores_mc0_slot<n>.ini`, ao lado do `mksm.ini`: copie junto com o save).
-- **Outros já convertidos (15/12):** Seu Siriguejo (93), Po (94), Caranguejo (95), Formiga (96) e Galinha (97), de modelos 3D enviados por jogadores, com os golpes do Liu Kang, e **Lulu (98) com os golpes, congelamentos e fatality do Sub-Zero**, **18 (99)** no corpo do Shao Kahn e **LAGANDO (100)**, o modelo 3D do próprio autor do projeto, com os golpes do Liu Kang (qualquer lutador pode ser a base: `"corpo"` na configuração do personagem; o corpo do Sub-Zero cabe ~1.000 triângulos). Os modelos preparados (malha e textura, nada do jogo) ficam em `personagens/prontos/`; os arquivos do lutador são montados em cada PC a partir do jogo de quem joga (o instalador faz, ou o atalho abaixo).
+- **Outros já convertidos (15/12):** Seu Siriguejo (93), Po (94), Caranguejo (95), Formiga (96) e Galinha (97), de modelos 3D enviados por jogadores, com os golpes do Liu Kang, e **Lulu (98) com os golpes, congelamentos e fatality do Sub-Zero**, **18 (99)** no corpo do Shao Kahn e **LAGANDO (100)**, o modelo 3D do próprio autor do projeto, com os golpes do Liu Kang e mais alguns: L2 + quadrado/triângulo/bola são os especiais de R1 do Kung Lao, e o L3 é o R1 + bola do Kintaro, um pulo que cai com um pisão (qualquer lutador pode ser a base: `"corpo"` na configuração do personagem; o corpo do Sub-Zero cabe ~1.000 triângulos). Os modelos preparados (malha e textura, nada do jogo) ficam em `personagens/prontos/`; os arquivos do lutador são montados em cada PC a partir do jogo de quem joga (o instalador faz, ou o atalho abaixo).
 - **Adicionar o seu:** ponha um modelo 3D (`.glb`, `.gltf`, `.fbx`, `.obj`, `.blend`) em `personagens/novos/` e rode `personagens/Adicionar personagens.bat` (Windows) ou `personagens/adicionar-personagens.sh` (Linux): ele aparece depois dos outros, com o próximo número. Precisa do Python 3, e do Blender para modelos novos. Passo a passo em [`personagens/LEIA.txt`](personagens/LEIA.txt).
 - **O que o conversor já resolve:** modelos de peças rígidas (um osso por peça, juntas coladas na vizinha) ou de pele única em pose T (ossos e pesos calculados pela forma: tronco, cabeça, braço a partir de onde o corpo acaba, perna abaixo do quadril); `.fbx`, `.glb`, `.blend` e, com a extensão "Import Autodesk MAX" do Blender, `.max`; texturas do próprio modelo ou cores lisas; ajustes de forma (casco mais largo, garras maiores, patinhas acrescentadas); modelos sem braços.
-- **Limites de agora:** 2.800 triângulos em peças rígidas e ~2.200 em pele (o que cabe no espaço do corpo do Liu Kang); todos se mexem como o Liu Kang (um caranguejo ou uma galinha ficam de pé e lutam como ele); no Ko-op com o Liu Kang, o nome no HUD sai "LIU KANG" nos dois.
+- **Golpes de outros lutadores (2.0):** `golpe_l3`, `golpe_l2q`, `golpe_l2t` e `golpe_l2o` no `personagem.json` do personagem põem um golpe de outro lutador no L3 e no L2 + quadrado/triângulo/bola (formato `<lutador>_<botão>`, ex.: `81_R1O` = R1 + bola do Kintaro, `1_R1Q` = R1 + quadrado do Kung Lao). O Kung Lao (1) está sempre carregado; de outro doador cabe um por sala, e no Ko-op o golpe dele só funciona se esse lutador for o parceiro. O L2 + X do jogo (esquiva) continua.
+- **Limites de agora:** no corpo do Liu Kang, uns 5.000 triângulos e textura de 512×512 (desde a 2.0 os lutadores novos têm área de memória própria, de 4 MB; o LAGANDO usa isso); todos se mexem como o Liu Kang (um caranguejo ou uma galinha ficam de pé e lutam como ele); no Ko-op com o Liu Kang, o nome no HUD sai "LIU KANG" nos dois.
+- **Testar um novo:** `scripts/teste_lutador_novo.sh <número>` confere sozinho um jogo novo com o vídeo de abertura, parado com L3 e L2, e Ko-op, e mostra de quem é cada animação tocada.
 - **Outros personagens:** cada um é um arquivo de texto e dois arquivos em `mods/lutadores/`, sem recompilar; o `scripts/lutador_novo.py` monta tudo a partir do modelo preparado. Passo a passo em [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md); plano em [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md).
 
 ## Modo RPG (opcional)
