@@ -9,6 +9,12 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 4. RPG balanceado pelo usuário;
 5. instalação do zero pelos zips do release, sem internet, nos dois sistemas.
 
+## 0. Situação em 21/12 (versão 2.0 publicada)
+
+- **Publicado:** 2.0 (17/12), com os lutadores novos 92–100 prontos no zip (sem Python nem Blender), golpes extras do LAGANDO (L2 do Kung Lao, L3 do Kintaro), correções do Ko-op com chefes de jogador 2 e a VU1 mais rápida.
+- **Falta para o "pronto de verdade":** (2) zerar com os de fora do Versus e os novos; (3) Sub-Zero no Windows (~38 quadros/s, D2); (4) balancear a árvore do RPG (L5, usuário); (5) instalar do zero o zip do Windows (Q1/W9). Q1 do Linux 2.0: em andamento em 21/12 (`/run/media/valk/linux_arquivos/teste_release_2.0`).
+- **Do usuário:** R1 (agarrão no Ko-op sem o Kung Lao), R5, L4 (save da textura parada), jogar a história com os novos.
+
 ## 1. Agora (próxima versão, 1.5)
 
 - [ ] **A Ajustes dos testes de 03/12** (`PLANO_AJUSTES.md`, tarefas A1–A10, na ordem). **03/12, tarde e noite:** feitos A1 (Raiden), A2 (golpes no ar), A3 (o Kintaro 81 e o Ermac chefe não largavam a arma: o `hookMatch` negava o R2 deles também nas listas de segurar), A6 (pelo critério do usuário: a animação do L1 com a barra cheia basta), A7 (sala da fatality) e A8 (Multality do Johnny Cage, medida); em parte A4 (o Jax emprestado não acerta: a Sonya ficou com a bola de fogo do Liu Kang; um doador por sala) e A5 (Noob); A9 feita (estátuas da Warrior Shrine); A10 em aberto. Os de fora do Versus já têm Multality e Brutality (as do Kung Lao, com o gerente emprestado), menos no Ko-op com o Kung Lao jogando. Itens: o Raiden que não começa o jogo, golpes no ar, largar a arma, os golpes do Jax na Sonya, golpe à distância para quem não tem, fatality no Goro e no Shao Kahn, a sala da fatality sem abertura automática, Multality do Johnny Cage e as lutas nas estátuas da Warrior Shrine.
