@@ -12,7 +12,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 ## 0. Situação em 21/12 (versão 2.0 publicada)
 
 - **Publicado:** 2.0 (17/12), com os lutadores novos 92–100 prontos no zip (sem Python nem Blender), golpes extras do LAGANDO (L2 do Kung Lao, L3 do Kintaro), correções do Ko-op com chefes de jogador 2 e a VU1 mais rápida.
-- **Falta para o "pronto de verdade":** (2) zerar com os de fora do Versus e os novos; (3) Sub-Zero no Windows (~38 quadros/s, D2); (4) balancear a árvore do RPG (L5, usuário); (5) instalar do zero o zip do Windows (Q1/W9). Q1 do Linux 2.0: em andamento em 21/12 (`/run/media/valk/linux_arquivos/teste_release_2.0`).
+- **Falta para o "pronto de verdade":** (2) zerar com os de fora do Versus e os novos; (3) Sub-Zero no Windows (~38 quadros/s, D2); (4) balancear a árvore do RPG (L5, usuário); (5) instalar do zero o zip do Windows (Q1/W9). Q1 do Linux 2.0: **passou em 22/12** (seção 4, Q1).
 - **Do usuário:** R1 (agarrão no Ko-op sem o Kung Lao), R5, L4 (save da textura parada), jogar a história com os novos.
 
 ## 1. Agora (próxima versão, 1.5)
@@ -45,7 +45,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 4. Distribuição e qualidade
 
-- [ ] **Q1 Teste de instalação a cada versão:** descompactar o zip do Linux numa pasta nova, ISO em `coloque_o_jogo_aqui`, `scripts/instalar.sh` sem internet (2–4 h), `scripts/empacotar_linux.sh` e abrir o jogo. **1.4: passou em 01/12** (seção 6); falta o zip do Windows (precisa de um Windows) e repetir na 1.5.
+- [ ] **Q1 Teste de instalação a cada versão:** descompactar o zip do Linux numa pasta nova, ISO em `coloque_o_jogo_aqui`, `scripts/instalar.sh` sem internet (2–4 h), `scripts/empacotar_linux.sh` e abrir o jogo. **1.4: passou em 01/12** (seção 6); falta o zip do Windows (precisa de um Windows) **2.0: passou em 22/12:** zip do release, `Instalar.sh` sem terminal (`MKSM_NO_TERMINAL=1`), 0 erros, pasta portátil de 3,6 GB com os 9 lutadores em `mods/` (sem Python); `scripts/teste_lutador_novo.sh 100` com o executável e os mods da pasta portátil: carga ok nos 3 caminhos, no Ko-op o L3 (doador 92) e o L2 (Kung Lao) saem. Duas tentativas antes (21/12) quebraram pelo SSD (gravações perdidas, arquivos zerados; ver o diário).
 - [ ] **Q2 Publicar sem a página do GitHub:** instalar o `gh` e o usuário faz `gh auth login` uma vez; aí o release sai com um comando (roteiro no `ESTADO.md`, "Publicar uma versão").
 - [ ] **Q3 Autoteste dos enxertos de golpes:** **01/12, noite:** `scripts/levantamento_enxertos.sh` roda um jogo novo por lutador e confere na RAM laço, item, agarrão, agarrão correndo, L1 de finalizar e listas (~75 min os 59; achou o L1 de finalizar que nunca entrava e o Ermac chefe sem nada). **01/12, em parte:** guarda contra laço na lista em pé a cada quadro (`listCycleEdge`, corta e avisa) com autoteste no `selfTest`; à noite, também a escolha das vagas de R1 + botão (`planR1Copies`) e o agarrão que espera (`grabWaitStep`); falta o teste dos enxertos em si: listas falsas numa RAM de mentira no `selfTest` do `mksm_rpg.cpp` (ou no `ps2x_tests`), conferindo que os enxertos não criam laço (já aconteceu: a lista da Jade, 26/11), não duplicam nós a cada quadro e respeitam a vaga ocupada.
 - [ ] **Q4 Separar o `mksm_rpg.cpp`** (04/12: estátuas em `mksm_estatuas.inc` e autoteste em `mksm_autoteste.inc`, incluídos na mesma unidade de compilação, sem mudar o código gerado; levantamento dos enxertos limpo, 59 de 59; faltam os enxertos de golpes, misturados com o `hookFrame`) (~1.300 linhas): os enxertos de golpes e a reserva num `mksm_lutadores.cpp`, o RPG no `mksm_rpg.cpp`. Sem mudar comportamento; os testes e um save state por lutador conferem.
@@ -58,6 +58,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 ## 6. Diário deste roteiro
 
+- **22/12:** Q1 do Linux 2.0 passou (seção 4). Antes, em 21/12, o SSD do usuário (Crucial BX500 2 TB, sem DRAM, ~85% cheio) travou três vezes em gravação pesada (`ata3.00: exception ... WRITE FPDMA QUEUED ... frozen`, reinício do link, gravações perdidas: arquivos do teste zerados com o tamanho certo, `EXT4-fs ... potential data loss`); SMART limpo (99% de vida, nada realocado). Regra do udev `/etc/udev/rules.d/60-bx500.rules` (espera 120 s, fila 1) e limpeza de espaço; depois disso, nenhum erro. Ao rodar o `Instalar.sh` sem terminal (por IA), use `MKSM_NO_TERMINAL=1 ... < /dev/null`: sem isso ele abre um konsole externo.
 - **06/12:** estátuas depois da luta do Ermac, câmera depois da vitória, Goro com 1 Shokan; inimigos cortados testados (`PLANO_PERSONAGENS.md`, último capítulo).
 - **03/12 (noite, 5):** Sonya → três Jax; Goro → três Shokan (o Goro não cabe e travava o jogo); frases com Lagando; chefes em volta do jogador.
 - **03/12 (noite, 4):** Raiden → Johnny Cage, Jax e Sub-Zero juntos; Sonya → três Sub-Zeros; frase de luta na 3ª conversa (`FRASE_*` no `mksm.ini`); os modelos da sala voltam depois da luta.
