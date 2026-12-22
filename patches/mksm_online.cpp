@@ -10,6 +10,7 @@
 // Rede numa thread própria (manda de novo o que o outro não confirmou e responde mesmo durante uma carga, quando o jogo
 // não lê o controle); o jogo espera na leitura do controle 1 até ter os botões do outro para aquele quadro.
 #include "mksm_online.h"
+#include "ps2x/iop/savestate_io.h"
 #include "../mksm_idioma.h"
 
 #include <algorithm>
@@ -49,6 +50,8 @@ static const Sock kSemSock = -1;
 static void fechaSock(Sock s) { close(s); }
 #endif
 
+namespace mksm_rpg { void useAbility(int player, int slot); bool takeNode(int player, int node); bool respec(int player); void setAbilitySlot(int player, int slot, int ability);
+                     void saveState(ps2x::savestate::Writer &); void loadState(ps2x::savestate::Reader &); }
 // ps2_runtime.cpp e ps2_pad.cpp
 void mksmQuadroDeterministico(uint8_t *rdram, uint16_t b1, uint16_t b2, uint64_t quadro);
 bool mksmWidescreen();
@@ -60,9 +63,10 @@ namespace mksm_online
     namespace
     {
         using Relogio = std::chrono::steady_clock;
-        constexpr uint32_t kProto = 4u; // 2: ações do RPG; 3: sessão no hello e perfuração (convite); 4: ping e atraso escolhido pelo convidado
+        constexpr uint32_t kProto = 5u; // 2: ações do RPG; 3: sessão e perfuração (convite); 4: ping e atraso; 5: correção de dessincronia
         constexpr char kMagic[4] = {'M', 'K', 'O', 'N'};
-        constexpr uint8_t kHello = 1u, kWelcome = 2u, kQuadros = 3u, kTchau = 4u, kMsgPede = 5u, kMsgParte = 6u, kMsgPronto = 7u, kFuro = 8u, kPing = 9u, kPong = 10u;
+        constexpr uint8_t kHello = 1u, kWelcome = 2u, kQuadros = 3u, kTchau = 4u, kMsgPede = 5u, kMsgParte = 6u, kMsgPronto = 7u, kFuro = 8u, kPing = 9u, kPong = 10u,
+                          kPedeHashes = 11u, kHashesPag = 12u, kPagina = 13u, kPaginaOk = 14u, kResyncFim = 15u, kResyncPronto = 16u;
         constexpr size_t kTamParte = 1100u; // pedaço do pacote da sessão (cabe num pacote UDP sem fragmentar)
         constexpr uint32_t kAnel = 1024u;     // quadros guardados de cada lado
         constexpr uint32_t kPorPacote = 32u;  // botões não confirmados por pacote (pacote perdido não trava)
@@ -116,6 +120,21 @@ namespace mksm_online
             std::deque<std::array<uint8_t, 3>> acoes; // ações locais do RPG à espera de um quadro
             uint64_t quadroFixo = 0u; // leituras do controle 1 no modo determinístico (relógio da tela de dificuldade)
             uint32_t sessao = 0u;     // número da sessão (código de convite)
+            // Correção de dessincronia (O6): os dois param no quadro resyncEm, comparam a memória em páginas de 4 KB e o
+            // anfitrião manda as diferentes.
+            uint8_t *spr = nullptr, *iop = nullptr;
+            uint32_t resyncEm = 0u, ultimoResync = 0u, correcoes = 0u;
+            bool dessincAberta = false;
+            bool emResync = false;
+            std::vector<uint64_t> hashesPag;      // deste PC, no quadro da correção
+            std::vector<uint64_t> hashesOutro;    // (anfitrião) os do convidado
+            std::vector<bool> temHashOutro;
+            std::vector<uint32_t> paginasPendentes; // (anfitrião) as diferentes, ainda sem confirmação
+            std::vector<bool> paginaConfirmada;   // por página global (anfitrião)
+            std::vector<std::vector<uint8_t>> paginaChegando; // (convidado) dados por página global
+            std::vector<uint8_t> pedacosChegados; // (convidado) bits dos 4 pedaços de cada página
+            uint32_t totalFim = 0u;               // (convidado) quantas páginas o anfitrião mandou (0 = ainda não)
+            bool prontoOutro = false;             // (anfitrião) o convidado aplicou
         };
         Estado g;
         // MKSM_ONLINE liga o modo determinístico já na carga do programa: os getenv dele ficam guardados em estáticos na
@@ -209,6 +228,7 @@ namespace mksm_online
         {
             Escreve w = cabecalho(kQuadros);
             w.v(static_cast<uint8_t>(g.atraso)); // o anfitrião usa o do convidado se o pronto se perder (O5)
+            w.v(g.resyncEm);                      // quadro marcado para corrigir dessincronia (O6; 0 = nenhum)
             const uint32_t ultimo = g.ultimoLocal;
             uint32_t primeiro = std::max(g.ackRemoto + 1u, ultimo >= kPorPacote ? ultimo - kPorPacote + 1u : 1u);
             if (primeiro > ultimo) primeiro = ultimo + 1u;
@@ -226,6 +246,9 @@ namespace mksm_online
         void recebeQuadros(Le &r)
         {
             (void)r.v<uint8_t>(); // o atraso (já combinado no aperto de mão)
+            const uint32_t resync = r.v<uint32_t>();
+            if (!g.anfitriao && resync != 0u && resync > g.quadro && resync != g.ultimoResync)
+                g.resyncEm = resync; // o anfitrião marcou uma correção
             const uint32_t primeiro = r.v<uint32_t>();
             const uint8_t n = r.v<uint8_t>();
             Entrada e[256];
@@ -248,11 +271,17 @@ namespace mksm_online
                 if (g.meusHashesQuadro[slot] == hq)
                 {
                     ++g.hashesConferidos;
-                    if (g.meusHashes[slot] != hv && g.dessinc++ == 0u)
+                    if (g.meusHashes[slot] != hv && hq > g.ultimoResync)
                     {
-                        g.primeiraDessinc = hq;
-                        std::fprintf(stderr, "[online] DESSINCRONIA no quadro %u (hash local %016llx, do outro %016llx)\n", hq,
-                                     static_cast<unsigned long long>(g.meusHashes[slot]), static_cast<unsigned long long>(hv));
+                        if (g.dessinc++ == 0u)
+                            g.primeiraDessinc = hq;
+                        if (!g.dessincAberta)
+                            std::fprintf(stderr, "[online] DESSINCRONIA no quadro %u (hash local %016llx, do outro %016llx)\n", hq,
+                                         static_cast<unsigned long long>(g.meusHashes[slot]), static_cast<unsigned long long>(hv));
+                        g.dessincAberta = true;
+                        // o anfitrião marca a correção um segundo à frente (o convidado nunca está mais que o atraso adiante)
+                        if (g.anfitriao && g.resyncEm == 0u && !std::getenv("MKSM_ONLINE_SEM_CORRECAO"))
+                            g.resyncEm = g.quadro + g.atraso + 60u;
                     }
                     g.meusHashesQuadro[slot] = 0u; // conferido
                 }
@@ -285,6 +314,225 @@ namespace mksm_online
             return true;
         }
 
+        uint64_t hashBytes(const void *p, size_t n); // abaixo
+
+        // ---- O6: correção de dessincronia ----
+        // Memória comparada em páginas de 4 KB, numeradas em sequência: RAM do EE (32 MB), RAM do IOP (2 MB), scratchpad
+        // (16 KB) e o estado do RPG (C++, serializado pelo mksm_rpg::saveState, em páginas no fim).
+        constexpr size_t kPag = 4096u, kPedaco = 1024u;
+        struct Regiao { uint8_t *p; size_t tam; };
+        std::vector<uint8_t> g_rpgBuf; // estado do RPG serializado (só a GameThread mexe)
+        std::vector<Regiao> regioes()
+        {
+            std::vector<Regiao> v;
+            if (g.ee) v.push_back({g.ee, 32u * 1024u * 1024u});
+            if (g.iop) v.push_back({g.iop, 2u * 1024u * 1024u});
+            if (g.spr) v.push_back({g.spr, 16u * 1024u});
+            v.push_back({g_rpgBuf.data(), g_rpgBuf.size()});
+            return v;
+        }
+        // Página global -> ponteiro (e quanto dela existe)
+        uint8_t *pagina(uint32_t pg, size_t &tam)
+        {
+            for (const Regiao &r : regioes())
+            {
+                const size_t n = (r.tam + kPag - 1u) / kPag;
+                if (pg < n)
+                    return tam = std::min(kPag, r.tam - pg * kPag), r.p + pg * kPag;
+                pg -= static_cast<uint32_t>(n);
+            }
+            return tam = 0u, nullptr;
+        }
+        uint32_t totalPaginas()
+        {
+            uint32_t t = 0;
+            for (const Regiao &r : regioes()) t += static_cast<uint32_t>((r.tam + kPag - 1u) / kPag);
+            return t;
+        }
+
+        // Pacotes da correção, na thread de rede (sob g.m).
+        void recebeResync(uint8_t tipo, Le &r)
+        {
+            if (tipo == kPedeHashes && !g.anfitriao && g.emResync) // anfitrião pediu um trecho dos nossos hashes
+            {
+                const uint32_t primeiro = r.v<uint32_t>();
+                const uint16_t n = r.v<uint16_t>();
+                if (!r.ok || primeiro >= g.hashesPag.size()) return;
+                Escreve w = cabecalho(kHashesPag);
+                const uint16_t k = static_cast<uint16_t>(std::min<size_t>({n, 160u, g.hashesPag.size() - primeiro}));
+                w.v(primeiro), w.v(k);
+                for (uint16_t i = 0; i < k; ++i) w.v(g.hashesPag[primeiro + i]);
+                manda(w);
+            }
+            else if (tipo == kHashesPag && g.anfitriao && g.emResync)
+            {
+                const uint32_t primeiro = r.v<uint32_t>();
+                const uint16_t n = r.v<uint16_t>();
+                for (uint16_t i = 0; i < n && r.ok; ++i)
+                {
+                    const uint64_t h = r.v<uint64_t>();
+                    if (r.ok && primeiro + i < g.hashesOutro.size())
+                        g.hashesOutro[primeiro + i] = h, g.temHashOutro[primeiro + i] = true;
+                }
+            }
+            else if (tipo == kPagina && !g.anfitriao && g.emResync)
+            {
+                const uint32_t pg = r.v<uint32_t>();
+                const uint16_t off = r.v<uint16_t>(), tam = r.v<uint16_t>();
+                if (!r.ok || pg >= g.paginaChegando.size() || off + tam > kPag || r.at + tam > r.n || off % kPedaco) return;
+                std::vector<uint8_t> &d = g.paginaChegando[pg];
+                if (d.empty()) d.assign(kPag, 0);
+                std::memcpy(d.data() + off, r.b + r.at, tam);
+                g.pedacosChegados[pg] |= static_cast<uint8_t>(1u << (off / kPedaco));
+                if (g.pedacosChegados[pg] == 0x0Fu)
+                {
+                    Escreve w = cabecalho(kPaginaOk);
+                    w.v(pg);
+                    manda(w);
+                }
+            }
+            else if (tipo == kPaginaOk && g.anfitriao && g.emResync)
+            {
+                const uint32_t pg = r.v<uint32_t>();
+                if (r.ok && pg < g.paginaConfirmada.size()) g.paginaConfirmada[pg] = true;
+            }
+            else if (tipo == kResyncFim && !g.anfitriao && g.emResync)
+            {
+                const uint32_t total = r.v<uint32_t>();
+                if (r.ok) g.totalFim = total == 0u ? 0xFFFFFFFFu : total;
+            }
+            else if (tipo == kResyncPronto && g.anfitriao)
+                g.prontoOutro = true;
+            g.cv.notify_all();
+        }
+
+        // Na leitura do controle 1 do quadro marcado, nos dois PCs (GameThread; lock = g.m já preso). Até 15 s.
+        void resincroniza(std::unique_lock<std::mutex> &lock)
+        {
+            const uint32_t R = g.resyncEm;
+            const auto inicio = Relogio::now(), limite = inicio + std::chrono::seconds(15);
+            // estado do RPG como memória (páginas no fim)
+            {
+                lock.unlock();
+                ps2x::savestate::Writer w;
+                mksm_rpg::saveState(w);
+                lock.lock();
+                g_rpgBuf = w.data;
+                g_rpgBuf.resize((g_rpgBuf.size() + kPag - 1u) / kPag * kPag);
+            }
+            const uint32_t total = totalPaginas();
+            g.hashesPag.assign(total, 0u);
+            for (uint32_t pg = 0; pg < total; ++pg)
+            {
+                size_t tam = 0;
+                const uint8_t *p = pagina(pg, tam);
+                g.hashesPag[pg] = hashBytes(p, tam);
+            }
+            g.hashesOutro.assign(total, 0u), g.temHashOutro.assign(total, false);
+            g.paginaConfirmada.assign(total, false), g.paginasPendentes.clear();
+            g.paginaChegando.assign(total, {}), g.pedacosChegados.assign(total, 0u);
+            g.totalFim = 0u, g.prontoOutro = false;
+            g.emResync = true;
+            bool ok = false;
+            uint32_t enviadas = 0u;
+            if (g.anfitriao)
+            {
+                // 1. os hashes do convidado (pedidos em trechos de 160)
+                while (!g.caiu && Relogio::now() < limite)
+                {
+                    uint32_t faltam = 0;
+                    for (uint32_t pg = 0; pg < total; pg += 160u)
+                    {
+                        bool falta = false;
+                        for (uint32_t i = pg; i < std::min(total, pg + 160u) && !falta; ++i) falta = !g.temHashOutro[i];
+                        if (!falta) continue;
+                        ++faltam;
+                        Escreve w = cabecalho(kPedeHashes);
+                        w.v(pg), w.v(static_cast<uint16_t>(160u));
+                        manda(w);
+                    }
+                    if (faltam == 0u) break;
+                    g.cv.wait_for(lock, std::chrono::milliseconds(30));
+                }
+                for (uint32_t pg = 0; pg < total; ++pg)
+                    if (g.temHashOutro[pg] && g.hashesOutro[pg] != g.hashesPag[pg]) g.paginasPendentes.push_back(pg);
+                enviadas = static_cast<uint32_t>(g.paginasPendentes.size());
+                // 2. as páginas diferentes, em pedaços de 1 KB, até cada uma ser confirmada
+                while (!g.caiu && Relogio::now() < limite)
+                {
+                    bool falta = false;
+                    for (uint32_t pg : g.paginasPendentes)
+                    {
+                        if (g.paginaConfirmada[pg]) continue;
+                        falta = true;
+                        size_t tam = 0;
+                        const uint8_t *p = pagina(pg, tam);
+                        for (size_t off = 0; off < kPag; off += kPedaco)
+                        {
+                            Escreve w = cabecalho(kPagina);
+                            uint8_t pedaco[kPedaco] = {};
+                            if (off < tam) std::memcpy(pedaco, p + off, std::min(kPedaco, tam - off));
+                            w.v(pg), w.v(static_cast<uint16_t>(off)), w.v(static_cast<uint16_t>(kPedaco)), w.raw(pedaco, kPedaco);
+                            manda(w);
+                        }
+                    }
+                    if (!falta) break;
+                    g.cv.wait_for(lock, std::chrono::milliseconds(30));
+                }
+                // 3. o fim, até o convidado dizer que aplicou
+                while (!g.caiu && !g.prontoOutro && Relogio::now() < limite)
+                {
+                    Escreve w = cabecalho(kResyncFim);
+                    w.v(enviadas);
+                    manda(w);
+                    g.cv.wait_for(lock, std::chrono::milliseconds(30));
+                }
+                ok = g.prontoOutro;
+            }
+            else
+            {
+                // o convidado espera o fim e todas as páginas, aplica e avisa
+                while (!g.caiu && Relogio::now() < limite)
+                {
+                    if (g.totalFim != 0u)
+                    {
+                        const uint32_t esperadas = g.totalFim == 0xFFFFFFFFu ? 0u : g.totalFim;
+                        uint32_t completas = 0;
+                        for (uint32_t pg = 0; pg < total; ++pg) completas += g.pedacosChegados[pg] == 0x0Fu;
+                        if (completas >= esperadas) break;
+                    }
+                    g.cv.wait_for(lock, std::chrono::milliseconds(30));
+                }
+                if (g.totalFim != 0u)
+                {
+                    for (uint32_t pg = 0; pg < total; ++pg)
+                        if (g.pedacosChegados[pg] == 0x0Fu)
+                        {
+                            size_t tam = 0;
+                            uint8_t *p = pagina(pg, tam);
+                            std::memcpy(p, g.paginaChegando[pg].data(), tam), ++enviadas;
+                        }
+                    // o estado do RPG volta da cópia (mesmo tamanho nos dois: o mesmo executável)
+                    lock.unlock();
+                    ps2x::savestate::Reader rd(g_rpgBuf.data(), g_rpgBuf.size());
+                    mksm_rpg::loadState(rd);
+                    lock.lock();
+                    for (int i = 0; i < 3; ++i) manda(cabecalho(kResyncPronto));
+                    ok = true;
+                }
+            }
+            g.emResync = false;
+            g.ultimoResync = R, g.resyncEm = 0u;
+            if (ok)
+            {
+                ++g.correcoes;
+                g.dessincAberta = false;
+            }
+            std::fprintf(stderr, ok ? "[online] dessincronia corrigida no quadro %u: %u página(s) de 4 KB, %.0f ms\n"
+                                    : "[online] a correção do quadro %u não terminou (%u página(s), %.0f ms): o jogo segue\n",
+                         R, enviadas, std::chrono::duration<double, std::milli>(Relogio::now() - inicio).count());
+        }
+
         // O pacote veio do outro PC (mesmo endereço e porta do aperto de mão)?
         bool doOutro(const sockaddr_storage &de)
         {
@@ -315,6 +563,8 @@ namespace mksm_online
                     g.ultimoPacote = Relogio::now();
                     if (buf[4] == kQuadros)
                         recebeQuadros(r);
+                    else if (buf[4] >= kPedeHashes && buf[4] <= kResyncPronto)
+                        recebeResync(buf[4], r);
                     else if (buf[4] == kTchau)
                     {
                         g.caiu = true;
@@ -332,8 +582,8 @@ namespace mksm_online
                     if (agora - ultimoRelato >= std::chrono::seconds(10))
                     {
                         ultimoRelato = agora;
-                        std::fprintf(stderr, "[online] quadro %u, ping %.1f ms, hashes conferidos %u, dessincronias %u\n", g.quadro, g.pingMs,
-                                     g.hashesConferidos, g.dessinc);
+                        std::fprintf(stderr, "[online] quadro %u, ping %.1f ms, hashes conferidos %u, dessincronias %u, correções %u\n", g.quadro,
+                                     g.pingMs, g.hashesConferidos, g.dessinc, g.correcoes);
                     }
                     if (!g.caiu && agora - g.ultimoPacote > std::chrono::seconds(30))
                     {
@@ -837,7 +1087,7 @@ namespace mksm_online
 }
 
 // mksm_rpg.cpp: o pedido da habilidade (a janela não pode pedir no online: só o PC local veria).
-namespace mksm_rpg { void useAbility(int player, int slot); bool takeNode(int player, int node); bool respec(int player); void setAbilitySlot(int player, int slot, int ability); }
+
 
 namespace mksm_online
 {
@@ -897,9 +1147,9 @@ namespace mksm_online
         mksmQuadroDeterministico(g.ee, b1, b2, ++g.quadroFixo);
     }
 
-    void iniciar(uint8_t *ee, const std::string &elf, const std::string &cartao, const Espera &espera)
+    void iniciar(uint8_t *ee, uint8_t *spr, uint8_t *iop, const std::string &elf, const std::string &cartao, const Espera &espera)
     {
-        g.ee = ee;
+        g.ee = ee, g.spr = spr, g.iop = iop;
         const char *v = std::getenv("MKSM_ONLINE");
         if (!v || !*v)
             return;
@@ -1273,6 +1523,15 @@ namespace mksm_online
         if (port == 0)
         {
             const uint32_t k = ++g.quadro;
+            if (g.resyncEm != 0u && k == g.resyncEm && !g.caiu) // correção de dessincronia marcada para este quadro (O6)
+                resincroniza(lock);
+            // teste: MKSM_ONLINE_TESTE_DESSINC=<quadro>, o convidado estraga um byte da RAM livre (0xEF800) nesse quadro
+            if (static const uint32_t estraga = [] { const char *v = std::getenv("MKSM_ONLINE_TESTE_DESSINC"); return v ? static_cast<uint32_t>(std::atoi(v)) : 0u; }();
+                estraga && k == estraga && !g.anfitriao && g.ee)
+            {
+                g.ee[0xEF800u] ^= 0x5Au;
+                std::fprintf(stderr, "[online] teste: byte 0xEF800 estragado no quadro %u\n", k);
+            }
             Entrada eu;
             std::memcpy(eu.b, data + 2, 6);
             if (!g.acoes.empty()) // uma ação do RPG por quadro (a janela raramente manda mais)
@@ -1327,7 +1586,7 @@ namespace mksm_online
         std::snprintf(s, sizeof(s), mksm_idioma::tr("%s · ping %.0f ms · atraso %u"), mksm_idioma::tr(g.anfitriao ? "Anfitrião" : "Convidado"),
                       g.pingMs, g.atraso);
         std::string r = s;
-        if (g.dessinc)
+        if (g.dessincAberta) // some quando a correção termina (O6)
             r += std::string(" · ") + mksm_idioma::tr("DESSINCRONIA");
         if (g.caiu)
             r += std::string(" · ") + mksm_idioma::tr("desconectado");

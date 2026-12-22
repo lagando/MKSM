@@ -14,7 +14,8 @@ namespace mksm_online
     // convidado). espera: desenha o aviso na janela enquanto espera o outro PC (~30 vezes por segundo), põe `copiar` na área
     // de transferência (o código de convite ou de resposta) e devolve o texto colado com Ctrl+V ("" se nada).
     using Espera = std::function<std::string(const char *aviso, const char *copiar)>;
-    void iniciar(uint8_t *ee, const std::string &elf, const std::string &cartao, const Espera &espera);
+    // spr e iop: o scratchpad e a RAM do IOP (entram na correção de dessincronia, com a RAM do EE e o estado do RPG).
+    void iniciar(uint8_t *ee, uint8_t *spr, uint8_t *iop, const std::string &elf, const std::string &cartao, const Espera &espera);
     bool ativo();
     // Modo determinístico (MKSM_DETERMINISTICO=1; o online liga sozinho): o que grava na RAM do jogo por fora tem de cair
     // num ponto fixo. Os textos traduzidos (mksm_idioma::aplicaJogo) saem da thread da janela e vêm para cá, chamado na

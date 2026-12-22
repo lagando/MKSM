@@ -7835,7 +7835,7 @@ index 8590f14..20460f6 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..ca6e413 100644
+index 45cb9d2..f6ee827 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -9951,12 +9951,13 @@ index 45cb9d2..ca6e413 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2341,6 +4155,21 @@ void PS2Runtime::HandleIntegerOverflow(R5900Context *ctx)
+@@ -2341,6 +4155,22 @@ void PS2Runtime::HandleIntegerOverflow(R5900Context *ctx)
  
  void PS2Runtime::run()
  {
 +    // MKSM_ONLINE: conecta no outro PC antes de o jogo começar (PLANO_ONLINE.md O3), com o aviso na janela enquanto espera
-+    mksm_online::iniciar(m_memory.getRDRAM(), getIoPaths().elfPath.string(), getIoPaths().mcRoot.string(), [](const char *msg, const char *copiar) -> std::string
++    mksm_online::iniciar(m_memory.getRDRAM(), m_memory.getScratchpad(), m_memory.getIOPRAM(), getIoPaths().elfPath.string(), getIoPaths().mcRoot.string(),
++                         [](const char *msg, const char *copiar) -> std::string
 +                         {
 +                             static std::string copiado; // o código vai para a área de transferência uma vez (o usuário pode copiar outra coisa depois)
 +                             if (copiar && copiado != copiar)
@@ -9973,7 +9974,7 @@ index 45cb9d2..ca6e413 100644
      m_stopRequested.store(false, std::memory_order_relaxed);
      ps2_stubs::resetSifState();
      resetIop();
-@@ -2360,13 +4189,16 @@ void PS2Runtime::run()
+@@ -2360,13 +4190,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9990,7 +9991,7 @@ index 45cb9d2..ca6e413 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4220,50 @@ void PS2Runtime::run()
+@@ -2388,9 +4221,50 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -10042,7 +10043,7 @@ index 45cb9d2..ca6e413 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4274,239 @@ void PS2Runtime::run()
+@@ -2401,25 +4275,239 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -10296,7 +10297,7 @@ index 45cb9d2..ca6e413 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4517,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4518,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -10505,7 +10506,7 @@ index 45cb9d2..ca6e413 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4735,35 @@ void PS2Runtime::run()
+@@ -2470,3 +4736,35 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

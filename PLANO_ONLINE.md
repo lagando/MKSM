@@ -120,6 +120,7 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 - **Verificar:** jogar com 30 e com 80 ms de ida e volta: atraso de 2 e 3 quadros, sem trancos (`PS2X_PERF`: "pior intervalo" igual ao do jogo local).
 
 ### [ ] O6 Menu e acabamento
+- **Feito (22/12): correção automática de dessincronia.** Quando os hashes divergem, o anfitrião marca um quadro um segundo à frente (vai nos pacotes de quadros); nesse quadro, os dois param na leitura do controle 1, o anfitrião pede os hashes das páginas de 4 KB do convidado (RAM do EE, RAM do IOP, scratchpad e o estado do RPG serializado) e manda só as páginas diferentes, em pedaços de 1 KB confirmados um a um; o convidado aplica e avisa. O aviso "DESSINCRONIA" some da tela quando termina. **Medido** com um byte estragado de propósito no convidado (`MKSM_ONLINE_TESTE_DESSINC=<quadro>`): Linux–Linux e Linux–Wine, 1 página copiada em ~90–140 ms, e as memórias iguais leitura a leitura do quadro da correção até o fim. `MKSM_ONLINE_SEM_CORRECAO=1` desliga (só avisa). **Limite:** corrige a memória, não o que está só na placa de vídeo ou nas filas das threads; uma causa que se repete volta a divergir (e é corrigida de novo, com aviso no log).
 - **Fazer:** aba **Online** na janela do F1 (Hospedar, Entrar, copiar/colar código), indicador de ping/atraso no canto, aviso de dessincronia e reconexão, ações da janela do RPG pela fila do lockstep, F5/F6 desligados durante a sessão.
 - **Pronto quando:** o usuário fecha uma fase inteira com um amigo online e acha mais rápido que o Parsec.
 
