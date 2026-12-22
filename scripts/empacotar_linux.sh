@@ -20,8 +20,12 @@ objcopy --remove-section=.note.gnu.property "$OUT/bin/ps2EntryRunner"
 # Arch lista o ld-linux com "=>", Debian/Ubuntu sem.
 ldd "$BIN" | awk '$2 == "=>" && $3 ~ /^\// {print $3} $1 ~ /ld-linux/ && $2 != "=>" {print $1}' |
   while read -r so; do cp -L "$so" "$OUT/lib/"; done
-# rsync refaz arquivo de tamanho diferente (cópia cortada); os memory cards só entram na primeira vez.
-rsync -a --exclude=mc0 --exclude=mc1 "$RAIZ/extraido_full/" "$OUT/jogo/"
+# Os arquivos do jogo viram links físicos para extraido_full (o jogo só os lê; copiar a pasta para um pendrive copia o
+# conteúdo), como na pasta do Windows. rsync refaz arquivo de tamanho diferente (cópia cortada); os memory cards só entram
+# na primeira vez.
+# Só os arquivos do jogo: as sobras de testes no extraido_full (mksm.ini, perfis do RPG, save states, logs) não entram;
+# a pasta portátil guarda os dela ao lado do mksm.ini principal.
+rsync -a --exclude=mc0 --exclude=mc1 --exclude='*.ini' --exclude='savestate*' --exclude='*.log' --link-dest="$RAIZ/extraido_full/" "$RAIZ/extraido_full/" "$OUT/jogo/"
 cp -rn "$RAIZ/extraido_full/mc0" "$RAIZ/extraido_full/mc1" "$OUT/jogo/" 2>/dev/null || true
 # pasta de mod (lutadores novos, GUIA_PERSONAGEM_NOVO.md): a da raiz, se houver; os arquivos da pasta portátil que não
 # estão na raiz ficam

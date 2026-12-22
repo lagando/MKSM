@@ -53,7 +53,9 @@ cp "$B/ps2xRuntime/ps2EntryRunner.exe" "$OUT/bin/MKSM.exe"
 cp "$B"/ThirdParty/ffmpeg-prefix/src/ffmpeg_external/bin/*.dll "$OUT/bin/" # FFmpeg e o que ele usa
 # Os arquivos do jogo viram links para extraido_full (o jogo só os lê; copiar a pasta para um pendrive copia o
 # conteúdo). Os memory cards são cópias de verdade, só na primeira vez, e vêm da pasta Linux se você já jogou nela.
-rsync -a --exclude=mc0 --exclude=mc1 --link-dest="$RAIZ/extraido_full/" "$RAIZ/extraido_full/" "$OUT/jogo/"
+# Só os arquivos do jogo: as sobras de testes no extraido_full (mksm.ini, perfis do RPG, save states, logs) não entram;
+# a pasta portátil guarda os dela ao lado do mksm.ini principal.
+rsync -a --exclude=mc0 --exclude=mc1 --exclude='*.ini' --exclude='savestate*' --exclude='*.log' --link-dest="$RAIZ/extraido_full/" "$RAIZ/extraido_full/" "$OUT/jogo/"
 [[ -d "$RAIZ/mods" ]] && rsync -a "$RAIZ/mods/" "$OUT/mods/" # lutadores novos (GUIA_PERSONAGEM_NOVO.md)
 "$AQUI/scripts/copiar_personagens.sh" "$OUT" # personagens/: adicionar lutadores com um clique (personagens/LEIA.txt)
 saves=$RAIZ/extraido_full
