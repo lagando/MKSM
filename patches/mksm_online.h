@@ -1,0 +1,37 @@
+// Ko-op online por lockstep (PLANO_ONLINE.md, O3): os dois PCs rodam o jogo inteiro, do boot, e trocam só os botões de
+// cada quadro (quadro = leitura do controle 1). Só o runtime inclui este arquivo (fora do ps2_runtime.h, para não recompilar
+// o código gerado).
+#pragma once
+#include <cstdint>
+#include <functional>
+#include <string>
+
+namespace mksm_online
+{
+    // Lê MKSM_ONLINE (hospedar[:porta] ou entrar:<endereço>[:porta]); ligado, conecta antes de o jogo começar (bloqueia até
+    // conectar ou desistir), liga o modo determinístico (MKSM_DETERMINISTICO) e combina a hora fixa com o outro PC.
+    // elf e cartao: o arquivo do jogo (o hash vai no aperto de mão) e a pasta do cartão de memória (o do anfitrião vai para o
+    // convidado). espera: desenha um aviso na janela enquanto espera o outro PC (chamado a cada ~100 ms).
+    void iniciar(uint8_t *ee, const std::string &elf, const std::string &cartao, const std::function<void(const char *)> &espera);
+    bool ativo();
+    // Modo determinístico (MKSM_DETERMINISTICO=1; o online liga sozinho): o que grava na RAM do jogo por fora tem de cair
+    // num ponto fixo. Os textos traduzidos (mksm_idioma::aplicaJogo) saem da thread da janela e vêm para cá, chamado na
+    // leitura do controle 1.
+    bool deterministico();
+    // Na leitura do controle 1, com os botões finais do jogador 1 (b1): textos traduzidos, tela de dificuldade, lutadores
+    // liberados, widescreen e "em partida" (ps2_runtime.cpp, mksmQuadroDeterministico), num ponto fixo do jogo.
+    void quadroFixo(uint16_t b1);
+    bool anfitriao();
+    // Na leitura do controle (ps2_pad.cpp), com data[2..7] = botões e analógicos do controle local: devolve em data[2..7] os
+    // do jogador daquela porta neste quadro (controle 1 = anfitrião, controle 2 = convidado). A porta 0 avança o quadro:
+    // manda o local para o outro PC e espera o dele.
+    void controle(int port, uint8_t *data);
+    // Ações da janela do RPG no online (pegar nó, refazer, trocar atalho): mudam o estado do RPG, que o jogo usa, então vão
+    // na fila do lockstep junto com os botões e valem no mesmo quadro nos dois PCs. Sempre do jogador local.
+    enum Acao : uint8_t { kAcaoNada = 0, kAcaoNo = 1, kAcaoRefazer = 2, kAcaoAtalho = 3 };
+    void acao(Acao tipo, int a = 0, int b = 0);
+    int jogadorLocal(); // 0 no anfitrião, 1 no convidado
+    // Linha curta para a tela: ping, atraso, dessincronias ("" desligado).
+    std::string status();
+    bool autoteste();
+}

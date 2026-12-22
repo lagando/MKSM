@@ -70,6 +70,35 @@ fi
 exec "$d/lib/ld-linux-x86-64.so.2" --library-path "$d/lib" "$d/bin/ps2EntryRunner" "$d/jogo/SLUS_210.87" "$@"
 EOF
 chmod +x "$OUT/jogar.sh"
+# Ko-op online (PLANO_ONLINE.md): pergunta hospedar ou entrar (e o endereço) e roda o jogar.sh com MKSM_ONLINE.
+cat > "$OUT/jogar-online.sh" <<'EOF'
+#!/usr/bin/env bash
+# Ko-op online: os dois PCs com esta mesma versão e o próprio jogo. O anfitrião é o jogador 1; o convidado, o 2, e joga com o
+# cartão de memória do anfitrião (numa cópia: o dele não muda). Porta UDP 47800 (no anfitrião: libere no firewall; pela
+# internet, abra a porta no roteador ou use IPv6).
+#   ./jogar-online.sh hospedar            espera o amigo (a janela mostra o endereço deste PC)
+#   ./jogar-online.sh entrar <endereço>   conecta no amigo que hospeda
+# Sem argumentos, pergunta (no terminal, ou numa janela do kdialog/zenity com dois cliques).
+d="$(cd "$(dirname "$0")" && pwd)"
+modo=${1:-} endereco=${2:-}
+pergunta() {
+    if [[ -t 0 ]]; then read -rp "$1 " r; echo "$r"
+    elif command -v kdialog >/dev/null; then kdialog --inputbox "$1"
+    elif command -v zenity >/dev/null; then zenity --entry --text="$1"
+    fi
+}
+[[ -n "$modo" ]] || modo=$(pergunta "Ko-op online: hospedar (h) ou entrar (e)?")
+case "$modo" in
+    h* | H*) export MKSM_ONLINE=hospedar ;;
+    e* | E*)
+        [[ -n "$endereco" ]] || endereco=$(pergunta "Endereço do anfitrião (ex.: 192.168.0.10):")
+        [[ -n "$endereco" ]] || exit 1
+        export MKSM_ONLINE="entrar:$endereco" ;;
+    *) echo "uso: $0 [hospedar | entrar <endereço>]" >&2; exit 2 ;;
+esac
+exec "$d/jogar.sh"
+EOF
+chmod +x "$OUT/jogar-online.sh"
 # Igual ao jogar.sh, com a medição ligada (N22, A1): a cada 2 s, quadros do jogo, imagens novas e o pior intervalo.
 cat > "$OUT/jogar-medindo.sh" <<'EOF'
 #!/usr/bin/env bash

@@ -681,7 +681,7 @@ index 11b53b6..35bfea4 100644
          void reset() noexcept;
  
 diff --git a/ps2xIOP/src/emulator/iop_emulator.cpp b/ps2xIOP/src/emulator/iop_emulator.cpp
-index e5f63a9..8fd535f 100644
+index e5f63a9..d796c6e 100644
 --- a/ps2xIOP/src/emulator/iop_emulator.cpp
 +++ b/ps2xIOP/src/emulator/iop_emulator.cpp
 @@ -1,6 +1,9 @@
@@ -945,7 +945,7 @@ index e5f63a9..8fd535f 100644
                  const uint64_t target = totalCycles + cycles;
                  while (totalCycles < target)
                  {
-@@ -577,10 +683,23 @@ namespace ps2x::iop::detail
+@@ -577,10 +683,24 @@ namespace ps2x::iop::detail
                      }
                      const uint64_t before = totalCycles;
                      runCpu(next->cpu, static_cast<uint32_t>(std::min<uint64_t>(kDefaultSlice, target - totalCycles)));
@@ -966,10 +966,11 @@ index e5f63a9..8fd535f 100644
                          ++totalCycles;
                  }
 +                cycleDebt = totalCycles - target;
++                spu2AdvanceCycles(totalCycles); // deterministic mode only (MKSM_DETERMINISTICO, spu2_voices.cpp)
              }
              catch (...)
              {
-@@ -692,10 +811,12 @@ namespace ps2x::iop::detail
+@@ -692,10 +812,12 @@ namespace ps2x::iop::detail
          IopTimrman timrman;
          IopIoman ioman;
          IopCpuCore cpuCore;
@@ -982,7 +983,7 @@ index e5f63a9..8fd535f 100644
          std::multimap<uint64_t, ScheduledGuestCallback> pendingGuestCallbacks;
          uint32_t nextModuleId = 1;
          uint32_t moduleCursor = kModuleLoadBase;
-@@ -712,6 +833,119 @@ namespace ps2x::iop::detail
+@@ -712,6 +834,121 @@ namespace ps2x::iop::detail
          GuestCallback checkKelfPathCallback;
      };
  
@@ -1083,6 +1084,8 @@ index e5f63a9..8fd535f 100644
 +            r.pod(d.nextModuleId), r.pod(d.moduleCursor), r.pod(d.totalCycles), r.pod(d.totalInstructions), r.pod(d.eeCycleCarry);
 +            r.pod(d.secrMcCommandHandler), r.pod(d.secrMcDevIdHandler), r.pod(d.checkKelfPathCallback);
 +            d.jit.clear();
++            // Not in the file: two loads of the same file must run the same (online lockstep, PLANO_ONLINE.md O2).
++            d.cycleDebt = 0u;
 +        }
 +    };
 +
@@ -1102,7 +1105,7 @@ index e5f63a9..8fd535f 100644
      IopEmulator::IopEmulator(IopHost &host)
          : m_impl(std::make_unique<Impl>(host))
      {
-@@ -741,11 +975,17 @@ namespace ps2x::iop::detail
+@@ -741,11 +978,17 @@ namespace ps2x::iop::detail
  
      void IopEmulator::runEeCycles(uint64_t eeCycles) noexcept
      {
@@ -1649,7 +1652,7 @@ index d0fc95d..d180aa9 100644
                      return fmt::format("// NOP operation, no action needed for VU0");
                  case VU0_S2_VRNEXT:
 diff --git a/ps2xRuntime/CMakeLists.txt b/ps2xRuntime/CMakeLists.txt
-index 589d768..e6ed2e4 100644
+index 589d768..ccbecbf 100644
 --- a/ps2xRuntime/CMakeLists.txt
 +++ b/ps2xRuntime/CMakeLists.txt
 @@ -11,7 +11,7 @@ option(PS2X_ENABLE_RUNNER_PCH "Precompile the heavy runtime headers for ps2Entry
@@ -1702,7 +1705,7 @@ index 589d768..e6ed2e4 100644
      src/lib/ps2_iop_host.cpp
      src/lib/ps2_memory.cpp
      src/lib/ps2_pad.cpp
-@@ -390,12 +399,29 @@ add_library(ps2_runtime STATIC
+@@ -390,12 +399,30 @@ add_library(ps2_runtime STATIC
      src/lib/ps2_vfs.cpp
      src/lib/ps2_runtime.cpp
      src/lib/ps2_vif1_interpreter.cpp
@@ -1715,6 +1718,7 @@ index 589d768..e6ed2e4 100644
 +    src/lib/mksm_rpg.cpp
 +    src/lib/mksm_idioma.cpp
 +    src/lib/online/mksm_determinismo.cpp
++    src/lib/online/mksm_online.cpp
 +    src/lib/mksm_mods.cpp
 +    src/lib/ps2_savestate.cpp
  )
@@ -1732,7 +1736,7 @@ index 589d768..e6ed2e4 100644
  if(PS2X_ENABLE_RUNTIME_LOGS)
      target_compile_definitions(ps2_runtime PUBLIC
          PS2_RUNTIME_LOGS=1
-@@ -462,6 +488,20 @@ else()
+@@ -462,6 +489,20 @@ else()
      )
  endif()
  
@@ -1753,7 +1757,7 @@ index 589d768..e6ed2e4 100644
  if(PS2X_ENABLE_RUNNER_UNITY_BUILD)
      set_target_properties(ps2EntryRunner PROPERTIES
          UNITY_BUILD ON
-@@ -507,6 +547,87 @@ target_include_directories(ps2_runtime PUBLIC
+@@ -507,6 +548,87 @@ target_include_directories(ps2_runtime PUBLIC
  )
  
  target_link_libraries(ps2_runtime PUBLIC ps2_host_backend ffmpeg ps2_iop)
@@ -1841,7 +1845,7 @@ index 589d768..e6ed2e4 100644
  target_link_libraries(ps2EntryRunner
      PRIVATE
      ps2_runtime
-@@ -591,6 +712,58 @@ if(PS2X_IS_ANDROID)
+@@ -591,6 +713,58 @@ if(PS2X_IS_ANDROID)
      target_sources(ps2EntryRunner PRIVATE src/lib/ps2_android_runtime.cpp)
  endif()
  
@@ -2551,7 +2555,7 @@ index 67c8184..b074c3f 100644
      void recordViWriteForBranch(uint8_t reg, int32_t oldValue);
      void reportReservedInstruction(bool upper, uint32_t instruction);
 diff --git a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
-index c5e31c4..6bc8313 100644
+index c5e31c4..5a9a8e2 100644
 --- a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
 +++ b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
 @@ -1,4 +1,8 @@
@@ -2563,7 +2567,16 @@ index c5e31c4..6bc8313 100644
  
  #include "ps2_log.h"
  #include "ps2_runtime_macros.h"
-@@ -51,6 +55,7 @@ namespace
+@@ -9,6 +13,8 @@
+ #include <limits>
+ #include <stdexcept>
+ 
++void mksmVblankDeterministico(uint8_t *rdram); // ps2_runtime.cpp: o HACK do callback de CD da CRI, no modo determinístico
++
+ namespace
+ {
+     constexpr int KE_OK = 0;
+@@ -51,6 +57,7 @@ namespace
      }
  
      constexpr uint64_t kVBlankPeriodCycles = microsecondsToEeCycles(16667u);
@@ -2571,7 +2584,7 @@ index c5e31c4..6bc8313 100644
      constexpr uint64_t kVBlankDurationCycles = microsecondsToEeCycles(500u);
      constexpr uint64_t kAlarmTickCycles = microsecondsToEeCycles(kAlarmTickMicroseconds);
  
-@@ -111,6 +116,8 @@ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
+@@ -111,6 +118,8 @@ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
      m_timeSliceExpired = false;
      m_insideInterrupt = false;
      m_pendingEeTimerInterrupts = 0u;
@@ -2580,7 +2593,7 @@ index c5e31c4..6bc8313 100644
      m_eeCycle = 0u;
      m_sliceEndCycle = kDefaultTimeSliceCycles;
      m_stopRequested.store(false, std::memory_order_release);
-@@ -164,6 +171,11 @@ void EeScheduler::run()
+@@ -164,6 +173,11 @@ void EeScheduler::run()
          {
              break;
          }
@@ -2592,7 +2605,7 @@ index c5e31c4..6bc8313 100644
  
          if (m_currentThreadId == 0)
          {
-@@ -274,6 +286,47 @@ void EeScheduler::run()
+@@ -274,6 +288,47 @@ void EeScheduler::run()
              }
              else
              {
@@ -2640,14 +2653,18 @@ index c5e31c4..6bc8313 100644
                  m_runtime.reportMissingFunction(m_rdram,
                                                  &context,
                                                  context.pc,
-@@ -384,22 +437,76 @@ bool EeScheduler::checkpointDue(uint32_t cycles) noexcept
+@@ -384,22 +439,80 @@ bool EeScheduler::checkpointDue(uint32_t cycles) noexcept
          return true;
      }
  
 +    // Frame skip: the guest fell behind real time (heavy scene), so jump its clock to the
 +    // next event instead of slowing everything down. The game sees a long frame and drops
-+    // one, like on the console. PS2X_UNCAPPED keeps the plain clock.
-+    static const bool uncapped = [] { const char *v = std::getenv("PS2X_UNCAPPED"); return v && *v == '1'; }();
++    // one, like on the console. PS2X_UNCAPPED keeps the plain clock, and so does MKSM_DETERMINISTICO (online
++    // lockstep, PLANO_ONLINE.md O2: the jump depends on the host's speed; real time then only holds the EE at the
++    // deadline wait in processDueDeadlines, which runs no guest code).
++    static const bool uncapped = [] {
++        const char *v = std::getenv("PS2X_UNCAPPED"), *d = std::getenv("MKSM_DETERMINISTICO");
++        return (v && *v == '1') || (d && *d == '1'); }();
 +    const int64_t hostDue = m_nextDeadlineHostNs.load(std::memory_order_relaxed);
 +    if (!uncapped && hostDue != 0 && nextEventCycle > m_eeCycle &&
 +        std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() >
@@ -2719,7 +2736,7 @@ index c5e31c4..6bc8313 100644
  bool EeScheduler::isExecutingGuest() const noexcept
  {
      return m_guestExecuting.load(std::memory_order_acquire);
-@@ -423,7 +530,7 @@ void EeScheduler::setupCurrentThread(uint32_t stack, uint32_t stackSize, uint32_
+@@ -423,7 +536,7 @@ void EeScheduler::setupCurrentThread(uint32_t stack, uint32_t stackSize, uint32_
  int EeScheduler::createThread(const EeThreadCreateParams &params)
  {
      assertExecutor();
@@ -2728,7 +2745,7 @@ index c5e31c4..6bc8313 100644
      {
          return KE_ILLEGAL_PRIORITY;
      }
-@@ -490,6 +597,8 @@ int EeScheduler::startThread(int id, uint32_t arg, const R5900Context &caller, b
+@@ -490,6 +603,8 @@ int EeScheduler::startThread(int id, uint32_t arg, const R5900Context &caller, b
      }
  
      target->context = R5900Context{};
@@ -2737,7 +2754,7 @@ index c5e31c4..6bc8313 100644
      target->context.pc = target->entry;
      target->arg = arg;
      target->suspendCount = 0;
-@@ -1549,7 +1658,8 @@ void EeScheduler::publishSnapshot()
+@@ -1549,7 +1664,8 @@ void EeScheduler::publishSnapshot()
  
  void EeScheduler::assertExecutor() const
  {
@@ -2747,7 +2764,7 @@ index c5e31c4..6bc8313 100644
  }
  
  int EeScheduler::allocateThreadId()
-@@ -1753,7 +1863,8 @@ void EeScheduler::processPendingEvents()
+@@ -1753,7 +1869,8 @@ void EeScheduler::processPendingEvents()
              dispatchIrq(false, 9u + timer);
          }
      }
@@ -2757,16 +2774,29 @@ index c5e31c4..6bc8313 100644
      {
          std::lock_guard lock(m_eventMutex);
          pending.swap(m_events);
-@@ -1775,6 +1886,8 @@ void EeScheduler::processPendingEvents()
+@@ -1775,6 +1892,12 @@ void EeScheduler::processPendingEvents()
  
  void EeScheduler::processDueDeadlines()
  {
 +    // PS2X_UNCAPPED=1: deadlines wait only for EE cycles, never for real time (benchmark; the game runs faster than real speed).
 +    static const bool uncapped = [] { const char *v = std::getenv("PS2X_UNCAPPED"); return v && *v == '1'; }();
++    // MKSM_DETERMINISTICO (online lockstep, PLANO_ONLINE.md O2): the events due by cycles fire together, in cycle order,
++    // once the latest of their host deadlines has passed. Taking them in batches by host deadline (below, the default)
++    // let a vblank and a kernel alarm due at the same point fire in a different order in each PC.
++    static const bool cyclesOnly = [] { const char *d = std::getenv("MKSM_DETERMINISTICO"); return d && *d == '1'; }();
      for (;;)
      {
          std::vector<ScheduledEvent> due;
-@@ -1798,7 +1911,7 @@ void EeScheduler::processDueDeadlines()
+@@ -1786,7 +1909,7 @@ void EeScheduler::processDueDeadlines()
+             {
+                 if (item.deadlineCycle <= m_eeCycle &&
+                     (pacingDeadline == std::chrono::steady_clock::time_point{} ||
+-                     item.hostDeadline < pacingDeadline))
++                     (cyclesOnly ? item.hostDeadline > pacingDeadline : item.hostDeadline < pacingDeadline)))
+                 {
+                     pacingDeadline = item.hostDeadline;
+                 }
+@@ -1798,7 +1921,7 @@ void EeScheduler::processDueDeadlines()
                  return;
              }
  
@@ -2775,16 +2805,16 @@ index c5e31c4..6bc8313 100644
              {
                  m_eventCv.wait_until(lock, pacingDeadline, [this]()
                                       { return !m_events.empty() ||
-@@ -1814,7 +1927,7 @@ void EeScheduler::processDueDeadlines()
+@@ -1814,7 +1937,7 @@ void EeScheduler::processDueDeadlines()
              auto firstFuture = std::partition(m_deadlines.begin(), m_deadlines.end(),
                                                [this, pacedNow](const ScheduledEvent &item)
                                                { return item.deadlineCycle <= m_eeCycle &&
 -                                                       item.hostDeadline <= pacedNow; });
-+                                                       (uncapped || item.hostDeadline <= pacedNow); });
++                                                       (uncapped || cyclesOnly || item.hostDeadline <= pacedNow); });
              due.insert(due.end(),
                         std::make_move_iterator(m_deadlines.begin()),
                         std::make_move_iterator(firstFuture));
-@@ -1847,11 +1960,20 @@ void EeScheduler::processDueDeadlines()
+@@ -1847,11 +1970,20 @@ void EeScheduler::processDueDeadlines()
          {
              if (scheduled.event.type == EeEventType::VBlankStart)
              {
@@ -2807,16 +2837,23 @@ index c5e31c4..6bc8313 100644
                                EeEvent{EeEventType::VBlankStart, 0, 0});
              }
              processEvent(scheduled.event);
-@@ -1868,6 +1990,8 @@ void EeScheduler::processEvent(const EeEvent &event)
+@@ -1867,7 +1999,15 @@ void EeScheduler::processEvent(const EeEvent &event)
+         requestStop();
          break;
      case EeEventType::VBlankStart:
++    {
++        // MKSM_DETERMINISTICO: o que a janela simulava em tempo real (o callback de CD da CRI) roda aqui, num ponto fixo.
++        static const bool deterministico = [] { const char *d = std::getenv("MKSM_DETERMINISTICO"); return d && *d == '1'; }();
++        if (deterministico && m_rdram)
++            mksmVblankDeterministico(m_rdram);
++    }
          ++m_vsyncTick;
 +        ps2_perf::counters().vsyncs.fetch_add(1u, std::memory_order_relaxed);
 +        gsAsyncNoteVblank();
          m_runtime.memory().gs().vsyncTick.store(m_vsyncTick, std::memory_order_release);
          if ((m_vsyncTick & 1u) != 0u)
          {
-@@ -1996,6 +2120,7 @@ void EeScheduler::writeGuestU32(uint32_t address, uint32_t value)
+@@ -1996,6 +2136,7 @@ void EeScheduler::writeGuestU32(uint32_t address, uint32_t value)
  
  void EeScheduler::waitForEvent()
  {
@@ -2824,7 +2861,25 @@ index c5e31c4..6bc8313 100644
      std::unique_lock lock(m_eventMutex);
      if (!m_events.empty() || m_stopRequested.load(std::memory_order_acquire))
      {
-@@ -2071,6 +2196,7 @@ void EeScheduler::updateNextDeadline()
+@@ -2029,10 +2170,15 @@ void EeScheduler::waitForEvent()
+     if (hasTimerDeadline)
+     {
+         const auto timerHostDeadline = std::chrono::steady_clock::now() + eeCyclesToHostDuration(timerCycles);
+-        if (timerHostDeadline < hostDeadline)
++        // MKSM_DETERMINISTICO (online lockstep, PLANO_ONLINE.md O2): which comes first is decided by EE cycles. By host
++        // time, a guest running behind real time had the vblank's (past) deadline win, the clock jumped to it and the
++        // timer interrupt came late, at the vblank's cycle: a different point in each PC. Host time then only sets how
++        // long to sleep.
++        static const bool cyclesDecide = [] { const char *d = std::getenv("MKSM_DETERMINISTICO"); return d && *d == '1'; }();
++        if (cyclesDecide ? (m_deadlines.empty() || m_eeCycle + timerCycles < deadlineCycle) : timerHostDeadline < hostDeadline)
+         {
+             deadlineCycle = m_eeCycle + timerCycles;
+-            hostDeadline = timerHostDeadline;
++            hostDeadline = cyclesDecide ? std::min(timerHostDeadline, hostDeadline) : timerHostDeadline;
+         }
+     }
+ 
+@@ -2071,6 +2217,7 @@ void EeScheduler::updateNextDeadline()
      if (m_deadlines.empty())
      {
          m_nextDeadlineCycle.store(0u, std::memory_order_release);
@@ -2832,7 +2887,7 @@ index c5e31c4..6bc8313 100644
          return;
      }
      const auto it = std::min_element(m_deadlines.begin(), m_deadlines.end(),
-@@ -2082,6 +2208,8 @@ void EeScheduler::updateNextDeadline()
+@@ -2082,6 +2229,8 @@ void EeScheduler::updateNextDeadline()
                                           }
                                           return left.sequence < right.sequence;
                                       });
@@ -3876,7 +3931,7 @@ index bbf7edf..0c3e8fb 100644
      void notifyMpegCdStreamEof(PS2Runtime *runtime = nullptr);
      void sceMpegFlush(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
 diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/MemoryCard.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/MemoryCard.cpp
-index 564d873..5ef590b 100644
+index 564d873..ea735d9 100644
 --- a/ps2xRuntime/src/lib/Kernel/Stubs/MemoryCard.cpp
 +++ b/ps2xRuntime/src/lib/Kernel/Stubs/MemoryCard.cpp
 @@ -1,5 +1,7 @@
@@ -3887,7 +3942,16 @@ index 564d873..5ef590b 100644
  
  namespace ps2_stubs
  {
-@@ -286,6 +288,10 @@ namespace ps2_stubs
+@@ -116,6 +118,8 @@ namespace ps2_stubs
+         {
+             const PS2Runtime::IoPaths &paths = PS2Runtime::getIoPaths();
+             std::filesystem::path root = paths.mcRoot;
++            if (const char *sessao = std::getenv("MKSM_CARTAO"); sessao && *sessao) // online: o convidado usa uma cópia do cartão do anfitrião
++                root = sessao;
+             if (root.empty())
+             {
+                 if (!paths.elfDirectory.empty())
+@@ -286,6 +290,10 @@ namespace ps2_stubs
  
          void writeMcDateTime(SceMcStDateTime &out, std::time_t value)
          {
@@ -3898,7 +3962,7 @@ index 564d873..5ef590b 100644
              std::tm tm{};
              if (!localtimeSafeMc(&value, &tm))
              {
-@@ -478,6 +484,12 @@ namespace ps2_stubs
+@@ -478,6 +486,12 @@ namespace ps2_stubs
          }
      }
  
@@ -3911,7 +3975,7 @@ index 564d873..5ef590b 100644
      MemoryCardDebugSnapshot getMemoryCardDebugSnapshot()
      {
          MemoryCardDebugSnapshot snapshot{};
-@@ -1068,6 +1080,8 @@ namespace ps2_stubs
+@@ -1068,6 +1082,8 @@ namespace ps2_stubs
              }
              else
              {
@@ -3920,7 +3984,7 @@ index 564d873..5ef590b 100644
                  const size_t bytesRead = std::fread(dst, 1u, static_cast<size_t>(size), it->second.file);
                  result = std::ferror(it->second.file) ? kMcResultDeniedPermit : static_cast<int32_t>(bytesRead);
                  if (std::ferror(it->second.file))
-@@ -1272,6 +1286,8 @@ namespace ps2_stubs
+@@ -1272,6 +1288,8 @@ namespace ps2_stubs
          const uint8_t *src = (size > 0) ? getConstMemPtr(rdram, srcAddr) : nullptr;
  
          int32_t result = kMcResultNoEntry;
@@ -3929,7 +3993,7 @@ index 564d873..5ef590b 100644
          {
              std::lock_guard<std::mutex> lock(g_mcStateMutex);
              auto it = g_mcFiles.find(fd);
-@@ -1294,6 +1310,8 @@ namespace ps2_stubs
+@@ -1294,6 +1312,8 @@ namespace ps2_stubs
                  if (!std::ferror(it->second.file))
                  {
                      std::fflush(it->second.file);
@@ -3938,7 +4002,7 @@ index 564d873..5ef590b 100644
                  }
                  else
                  {
-@@ -1303,6 +1321,8 @@ namespace ps2_stubs
+@@ -1303,6 +1323,8 @@ namespace ps2_stubs
  
              setMcCommandResultLocked(kMcCmdWrite, result);
          }
@@ -3947,7 +4011,7 @@ index 564d873..5ef590b 100644
          setReturnS32(ctx, 0);
      }
  
-@@ -1530,3 +1550,27 @@ namespace ps2_stubs
+@@ -1530,3 +1552,27 @@ namespace ps2_stubs
          setReturnS32(ctx, 1);
      }
  }
@@ -7134,10 +7198,10 @@ index 37b6a4d..6a6a46c 100644
  
      return 0;
 diff --git a/ps2xRuntime/src/lib/ps2_pad.cpp b/ps2xRuntime/src/lib/ps2_pad.cpp
-index 8590f14..125d02c 100644
+index 8590f14..20460f6 100644
 --- a/ps2xRuntime/src/lib/ps2_pad.cpp
 +++ b/ps2xRuntime/src/lib/ps2_pad.cpp
-@@ -1,6 +1,23 @@
+@@ -1,6 +1,24 @@
 +#include <algorithm>
 +#include <cassert>
 +#include <chrono>
@@ -7147,6 +7211,7 @@ index 8590f14..125d02c 100644
 +#include "ps2_pad_bindings.h"
 +#include "mksm_rpg.h"
 +#include "online/mksm_determinismo.h"
++#include "online/mksm_online.h"
 +#include <cstdio>
 +#include <cstdlib>
  #include <cstring>
@@ -7161,7 +7226,7 @@ index 8590f14..125d02c 100644
  
  namespace
  {
-@@ -25,7 +42,142 @@ namespace
+@@ -25,7 +43,142 @@ namespace
      constexpr uint16_t PAD_L2 = 0x0100u;
  }
  
@@ -7305,11 +7370,14 @@ index 8590f14..125d02c 100644
  {
      if (!data || size < 32)
          return false;
-@@ -37,88 +189,181 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
+@@ -37,88 +190,195 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
      data[3] = 0xFF;
      data[4] = data[5] = data[6] = data[7] = kPadStickCenter;
  
-+    if (g_gfxBlockInput.load(std::memory_order_relaxed))
++    // Ko-op online (PLANO_ONLINE.md O3): os botões deste quadro vêm do lockstep, nos dois PCs; o local só vai para a fila.
++    const bool online = mksm_online::ativo();
++    const bool blocked = g_gfxBlockInput.load(std::memory_order_relaxed);
++    if (blocked && !online)
 +    {
 +        if (port <= 1)
 +            g_padButtons[port].store(0xFFFFu, std::memory_order_relaxed);
@@ -7319,7 +7387,9 @@ index 8590f14..125d02c 100644
 -    constexpr int kGamepad = 0;
 -    const bool useGamepad = IsGamepadAvailable(kGamepad);
 +    // Each player's device (R3 window, "Controles"): by default player 1 = keyboard + controller 1, player 2 = controller 2.
-+    const PadDevice device = padDevice(port == 1 ? 1 : 0);
++    PadDevice device = padDevice(port == 1 ? 1 : 0);
++    if (blocked) // online com a janela R3 aberta: este PC não aperta nada, mas o quadro segue pelo lockstep
++        device.keyboard = false, device.gamepad = -1;
 +    const int kGamepad = device.gamepad;
 +    const bool useGamepad = kGamepad >= 0 && IsGamepadAvailable(kGamepad);
      auto clearBit = [&btns](uint16_t mask)
@@ -7409,41 +7479,12 @@ index 8590f14..125d02c 100644
          data[4] = static_cast<uint8_t>(128 + rx * 127);
          data[5] = static_cast<uint8_t>(128 + ry * 127);
 +        // The stick stays analog only: MKSM opens the map on the D-pad.
-     }
--    else
++    }
 +
 +    // Buttons and keys mapped to the left stick (keyboard WASD by default): full push, both axes at once for diagonals.
 +    int stickX = 0, stickY = 0;
 +    for (int i = 0; i < kPadBindingCount && port <= 1; ++i)
-     {
--        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
--            clearBit(PAD_UP);
--        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
--            clearBit(PAD_DOWN);
--        if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A))
--            clearBit(PAD_LEFT);
--        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
--            clearBit(PAD_RIGHT);
--        if (IsKeyDown(KEY_X) || IsKeyDown(KEY_SPACE))
--            clearBit(PAD_CROSS);
--        if (IsKeyDown(KEY_C) || IsKeyDown(KEY_ESCAPE))
--            clearBit(PAD_CIRCLE);
--        if (IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))
--            clearBit(PAD_SQUARE);
--        if (IsKeyDown(KEY_V) || IsKeyDown(KEY_KP_1))
--            clearBit(PAD_TRIANGLE);
--        if (IsKeyDown(KEY_Q))
--            clearBit(PAD_L1);
--        if (IsKeyDown(KEY_E))
--            clearBit(PAD_R1);
--        if (IsKeyDown(KEY_LEFT_SHIFT))
--            clearBit(PAD_L2);
--        if (IsKeyDown(KEY_RIGHT_SHIFT))
--            clearBit(PAD_R2);
--        if (IsKeyDown(KEY_ENTER))
--            clearBit(PAD_START);
--        if (IsKeyDown(KEY_TAB))
--            clearBit(PAD_SELECT);
++    {
 +        const PadBinding &b = bindings[i];
 +        const bool down = (useGamepad && b.gamepad != 0 && IsGamepadButtonDown(kGamepad, b.gamepad)) ||
 +                          (device.keyboard && ((b.key != 0 && IsKeyDown(b.key)) || (b.key2 != 0 && IsKeyDown(b.key2))));
@@ -7454,11 +7495,12 @@ index 8590f14..125d02c 100644
 +        else if (device.keyboard || (useGamepad && b.gamepad != 0 && IsGamepadButtonDown(kGamepad, b.gamepad)))
 +            clearBit(b.bit);
      }
+-    else
 +    if (stickX)
 +        data[6] = stickX < 0 ? 0x00 : 0xFF;
 +    if (stickY)
 +        data[7] = stickY < 0 ? 0x00 : 0xFF;
- 
++
 +    // Diagnóstico: MKSM_AUTO_PAD="xds" aperta Cross/Down/Start em ciclo, 6 leituras a cada 200.
 +    // Test harness (see ARQUITETURA.md §6): timed holds and taps, and stopping MKSM_AUTO_PAD.
 +    static const auto diagStart = std::chrono::steady_clock::now();
@@ -7510,7 +7552,35 @@ index 8590f14..125d02c 100644
 +        }
 +    if (const char *script = std::getenv("MKSM_AUTO_PAD"); script != nullptr && script[0] != '\0' && port == 0 &&
 +        (padUntil == nullptr || diagSeconds < std::atof(padUntil)))
-+    {
+     {
+-        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
+-            clearBit(PAD_UP);
+-        if (IsKeyDown(KEY_DOWN) || IsKeyDown(KEY_S))
+-            clearBit(PAD_DOWN);
+-        if (IsKeyDown(KEY_LEFT) || IsKeyDown(KEY_A))
+-            clearBit(PAD_LEFT);
+-        if (IsKeyDown(KEY_RIGHT) || IsKeyDown(KEY_D))
+-            clearBit(PAD_RIGHT);
+-        if (IsKeyDown(KEY_X) || IsKeyDown(KEY_SPACE))
+-            clearBit(PAD_CROSS);
+-        if (IsKeyDown(KEY_C) || IsKeyDown(KEY_ESCAPE))
+-            clearBit(PAD_CIRCLE);
+-        if (IsKeyDown(KEY_Z) || IsKeyDown(KEY_KP_0))
+-            clearBit(PAD_SQUARE);
+-        if (IsKeyDown(KEY_V) || IsKeyDown(KEY_KP_1))
+-            clearBit(PAD_TRIANGLE);
+-        if (IsKeyDown(KEY_Q))
+-            clearBit(PAD_L1);
+-        if (IsKeyDown(KEY_E))
+-            clearBit(PAD_R1);
+-        if (IsKeyDown(KEY_LEFT_SHIFT))
+-            clearBit(PAD_L2);
+-        if (IsKeyDown(KEY_RIGHT_SHIFT))
+-            clearBit(PAD_R2);
+-        if (IsKeyDown(KEY_ENTER))
+-            clearBit(PAD_START);
+-        if (IsKeyDown(KEY_TAB))
+-            clearBit(PAD_SELECT);
 +        static uint32_t reads = 0u;
 +        const uint32_t count = reads++;
 +        if (count % 200u < 6u)
@@ -7529,6 +7599,15 @@ index 8590f14..125d02c 100644
 +        }
 +    }
 +
++    if (online && port <= 1)
++    {
++        data[2] = static_cast<uint8_t>(btns & 0xFF), data[3] = static_cast<uint8_t>(btns >> 8);
++        mksm_online::controle(port, data);
++        btns = static_cast<uint16_t>(data[2] | data[3] << 8);
+     }
++    if (port == 0 && mksm_online::deterministico()) // o que a janela gravaria na RAM, num ponto fixo (com os botões finais)
++        mksm_online::quadroFixo(btns);
+ 
 +    // Controle 2: o direcional para cima (que não faz nada no jogo) liga e desliga a defesa contínua, como segurar L2,
 +    // para quem joga o co-op com um controle só. Só numa partida de história/co-op; fora dela, desliga.
 +    if (port == 1)
@@ -7551,7 +7630,7 @@ index 8590f14..125d02c 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..a4b230f 100644
+index 45cb9d2..9f254ab 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7565,7 +7644,7 @@ index 45cb9d2..a4b230f 100644
  #include "ps2_log.h"
  #include "ps2_stubs.h"
  #include "ps2_syscalls.h"
-@@ -6,6 +12,12 @@
+@@ -6,6 +12,13 @@
  #include "ps2_runtime_macros.h"
  #include "runtime/gs/gs_frontend.h"
  #include "runtime/ee_scheduler.h"
@@ -7574,11 +7653,12 @@ index 45cb9d2..a4b230f 100644
 +#include "mksm_mods.h"
 +#include "mksm_rpg.h"
 +#include "online/mksm_determinismo.h"
++#include "online/mksm_online.h"
 +#include "mksm_idioma.h"
  #include "ThreadNaming.h"
  #include "Kernel/Stubs/Audio.h"
  #include "Kernel/Stubs/GS.h"
-@@ -14,8 +26,12 @@
+@@ -14,8 +27,12 @@
  #include "ps2_iop_host.h"
  #include "ps2x/iop/iop_subsystem.h"
  
@@ -7591,10 +7671,12 @@ index 45cb9d2..a4b230f 100644
  #include <fstream>
  #include <algorithm>
  #include <array>
-@@ -27,6 +43,10 @@
+@@ -27,6 +44,12 @@
  #include <unordered_map>
  #include <sstream>
  
++void mksmAdxfCallback(uint8_t *rdram); // abaixo: o HACK do callback de CD da CRI
++
 +using mksm_idioma::tr; // textos das telas do runtime no idioma escolhido (mksm_idioma.h)
 +
 +void startSpu2Stream(); // ps2_spu2_stream.cpp
@@ -7602,7 +7684,7 @@ index 45cb9d2..a4b230f 100644
  namespace ps2_stubs
  {
      void resetSifState();
-@@ -90,7 +110,13 @@ namespace
+@@ -90,7 +113,13 @@ namespace
      constexpr uint32_t kGuestHeapDefaultBase = 0x00100000u;
      constexpr uint32_t kGuestHeapDefaultAlignment = 16u;
      constexpr uint32_t kGuestHeapSafetyPad = 0x1000u;
@@ -7617,7 +7699,7 @@ index 45cb9d2..a4b230f 100644
  
      constexpr uint32_t COP0_CAUSE_EXCCODE_MASK = 0x0000007Cu;
      constexpr uint32_t COP0_CAUSE_BD = 0x80000000u;
-@@ -107,7 +133,34 @@ namespace
+@@ -107,7 +136,34 @@ namespace
          bool wrapped = false;
      };
  
@@ -7653,7 +7735,7 @@ index 45cb9d2..a4b230f 100644
  
      bool computeFileCrc32(const std::string &path, uint32_t &crcOut)
      {
-@@ -153,7 +206,7 @@ namespace
+@@ -153,7 +209,7 @@ namespace
  
      void pushDispatchPc(uint32_t pc)
      {
@@ -7662,7 +7744,7 @@ index 45cb9d2..a4b230f 100644
          h.pcs[h.next] = pc;
          h.next = (h.next + 1u) % static_cast<uint32_t>(h.pcs.size());
          if (h.next == 0u)
-@@ -164,7 +217,7 @@ namespace
+@@ -164,7 +220,7 @@ namespace
  
      std::string formatDispatchHistory()
      {
@@ -7671,7 +7753,7 @@ index 45cb9d2..a4b230f 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +426,1550 @@ namespace
+@@ -373,10 +429,1636 @@ namespace
      }
  }
  
@@ -8073,6 +8155,8 @@ index 45cb9d2..a4b230f 100644
 +            break;
 +        }
 +        case RowLang: // Idioma / Language: fica no mksm.ini só depois de escolhido aqui (senão segue o do sistema)
++            if (mksm_online::ativo()) // online: os textos do jogo ficam na RAM, o idioma é o do anfitrião nos dois
++                break;
 +            mksm_idioma::escolhe((mksm_idioma::atual() + (dir < 0 ? mksm_idioma::quantos() - 1 : 1)) % mksm_idioma::quantos());
 +            g_idiomaEscolhido = true;
 +            break;
@@ -8145,6 +8229,30 @@ index 45cb9d2..a4b230f 100644
 +        return (b->gamepad && d.gamepad >= 0 && IsGamepadAvailable(d.gamepad) && IsGamepadButtonPressed(d.gamepad, b->gamepad)) ||
 +               (d.keyboard && ((b->key && IsKeyPressed(b->key)) || (b->key2 && IsKeyPressed(b->key2))));
 +    }
++    // Ações da janela no RPG: no online vão pela fila do lockstep (mksm_online::acao) e valem nos dois PCs no mesmo
++    // quadro; a janela supõe que deram certo (a mudança aparece dois ou três quadros depois).
++    bool rpgTakeNode(int player, int node)
++    {
++        if (!mksm_online::ativo())
++            return mksm_rpg::takeNode(player, node);
++        mksm_online::acao(mksm_online::kAcaoNo, node);
++        return true;
++    }
++    void rpgRespec(int player)
++    {
++        if (!mksm_online::ativo())
++            mksm_rpg::respec(player);
++        else
++            mksm_online::acao(mksm_online::kAcaoRefazer);
++    }
++    void rpgSetAbilitySlot(int player, int slot, int ability)
++    {
++        if (!mksm_online::ativo())
++            mksm_rpg::setAbilitySlot(player, slot, ability);
++        else
++            mksm_online::acao(mksm_online::kAcaoAtalho, slot, ability);
++    }
++
 +    bool boundDown(int pad, const char *ps2Name)
 +    {
 +        const PadBinding *b = boundTo(pad, ps2Name);
@@ -8283,14 +8391,14 @@ index 45cb9d2..a4b230f 100644
 +            if (custo < 1 || custo > mksm_rpg::snapshot(m.rpgPlayer).freePoints)
 +                plano.clear(), take = false;
 +            for (size_t k = 1; k < plano.size() && take; ++k)
-+                take = mksm_rpg::takeNode(m.rpgPlayer, plano[k]);
++                take = rpgTakeNode(m.rpgPlayer, plano[k]);
 +            if (take && !plano.empty())
 +                take = false, plano.push_back(-1); // marca: pegou pelo caminho
 +        }
 +        const bool pegouCaminho = !plano.empty() && plano.back() == -1;
 +        if (pegouCaminho)
 +            plano.pop_back();
-+        if (pegouCaminho || (take && mksm_rpg::takeNode(m.rpgPlayer, m.treeSel)))
++        if (pegouCaminho || (take && rpgTakeNode(m.rpgPlayer, m.treeSel)))
 +        {
 +            // caminho da entrada até o nó novo pelos nós pegos (busca em largura): a luz corre por ele antes do estouro
 +            std::vector<int> parent(count, -2);
@@ -8575,6 +8683,8 @@ index 45cb9d2..a4b230f 100644
 +            {
 +                m.open = true, m.row = 0, m.confirmReset = false;
 +                m.rpgPlayer = m.ctlPlayer = m.pad; // cada jogador vê só o próprio RPG: o do controle que abriu a janela
++                if (mksm_online::ativo()) // online: o jogador deste PC (o convidado é o 2, com o controle 1 dele)
++                    m.rpgPlayer = mksm_online::jogadorLocal();
 +                const mksm_rpg::Snapshot me = mksm_rpg::snapshot(m.rpgPlayer);
 +                if (me.active && me.freePoints > 0) // subiu de nível: pausa, R3, e já abre na árvore
 +                    m.tab = TabTree;
@@ -8626,12 +8736,12 @@ index 45cb9d2..a4b230f 100644
 +                    else
 +                        options.insert(options.begin(), -1);
 +                    const int at = static_cast<int>(std::find(options.begin(), options.end(), cur) - options.begin()), count = static_cast<int>(options.size());
-+                    mksm_rpg::setAbilitySlot(m.rpgPlayer, slot, options[((at < count ? at : 0) + (left ? count - 1 : 1)) % count]);
++                    rpgSetAbilitySlot(m.rpgPlayer, slot, options[((at < count ? at : 0) + (left ? count - 1 : 1)) % count]);
 +                }
 +                else if (accept && m.row == RpgRespec) // X duas vezes: a árvore inteira volta para os pontos (gasta um refazer)
 +                {
 +                    if (m.confirmReset)
-+                        mksm_rpg::respec(m.rpgPlayer);
++                        rpgRespec(m.rpgPlayer);
 +                    m.confirmReset = !m.confirmReset;
 +                }
 +            }
@@ -8976,27 +9086,37 @@ index 45cb9d2..a4b230f 100644
 +    // segundo sem ser vista (o cursor fica no último valor lido). Antes, um L3 nesse quadro se perdia.
 +    struct { bool open = false, hard = false; double seen = -10.0; } g_diff;
 +
++    // Entradas da tela de dificuldade: na janela, o relógio e as teclas do PC; no modo determinístico (online), os quadros
++    // e os botões do lockstep, na leitura do controle (mksmQuadroDeterministico), para os dois PCs decidirem igual.
++    struct DiffEntrada
++    {
++        double agora;
++        bool l3;              // jogador 1 apertou L3 (F2): liga e desliga o RPG
++        bool l2[2], r2[2];    // segurando L2/R2: anda pela lista de lutadores
++        bool menuAberto;      // a janela R3 por cima (só na janela)
++    };
++
 +    // Modo RPG na tela de dificuldade de um jogo novo: com o cursor no Hard, L3 (F2 no teclado) liga e desliga.
-+    void updateRpgDifficulty(const uint8_t *rdram)
++    void updateRpgDifficultyCore(const uint8_t *rdram, const DiffEntrada &e)
 +    {
 +        if (bool hard = false; mksm_rpg::difficultyScreen(rdram, hard))
-+            g_diff.seen = GetTime(), g_diff.hard = hard;
++            g_diff.seen = e.agora, g_diff.hard = hard;
 +        uint32_t loaded = 0; // 0x50BC14 = 1: a partida começou a carregar; o painel some na hora, sem esperar a folga
 +        std::memcpy(&loaded, rdram + 0x50BC14u, 4u);
-+        g_diff.open = GetTime() - g_diff.seen < 0.5 && loaded == 0u;
++        g_diff.open = e.agora - g_diff.seen < 0.5 && loaded == 0u;
 +        const bool open = g_diff.open, hard = g_diff.hard;
 +        static bool wasOpen = false;
 +        if (open && !wasOpen) // cada jogo novo começa sem RPG e com os lutadores da seleção
 +            mksm_rpg::setArmed(false), mksm_rpg::setFighterPick(0, -1), mksm_rpg::setFighterPick(1, -1);
 +        wasOpen = open;
-+        if (!open || g_gfxMenu.open)
++        if (!open || e.menuAberto)
 +            return;
 +        static const bool autoArm = std::getenv("MKSM_RPG_AUTO_ARM") != nullptr; // roteiro de teste: arma no Hard
 +        if (!hard)
 +            mksm_rpg::setArmed(false); // o RPG é uma variante do Hard
 +        else if (autoArm)
 +            mksm_rpg::setArmed(true);
-+        else if (IsKeyPressed(KEY_F2) || boundPressed(0, "L3"))
++        else if (e.l3)
 +            mksm_rpg::setArmed(!mksm_rpg::armed());
 +        if (const char *test = std::getenv("MKSM_TEST_LUTADOR")) // roteiro de teste: "90" ou "88,83" (jogador 1, jogador 2)
 +        {
@@ -9011,15 +9131,13 @@ index 45cb9d2..a4b230f 100644
 +        static double nextStep[2] = {};
 +        for (int j = 0; j < 2; ++j)
 +        {
-+            // L2/R2 como o jogador mapeou na aba Controles (Shift esq./dir. continuam valendo no teclado)
-+            const int want = boundDown(j, "R2") || (j == 0 && IsKeyDown(KEY_RIGHT_SHIFT)) ? 1
-+                           : boundDown(j, "L2") || (j == 0 && IsKeyDown(KEY_LEFT_SHIFT)) ? -1 : 0;
++            const int want = e.r2[j] ? 1 : e.l2[j] ? -1 : 0;
 +            // um passo ao apertar; segurado, passa sozinho depois de 0,4 s (a lista tem ~60 nomes)
 +            int dir = 0;
 +            if (want != heldDir[j])
-+                dir = want, heldDir[j] = want, nextStep[j] = GetTime() + 0.4;
-+            else if (want != 0 && GetTime() >= nextStep[j])
-+                dir = want, nextStep[j] = GetTime() + 0.09;
++                dir = want, heldDir[j] = want, nextStep[j] = e.agora + 0.4;
++            else if (want != 0 && e.agora >= nextStep[j])
++                dir = want, nextStep[j] = e.agora + 0.09;
 +            if (dir == 0)
 +                continue;
 +            const int n = fighterCount() + 1; // posição 0 = o escolhido no jogo
@@ -9033,12 +9151,62 @@ index 45cb9d2..a4b230f 100644
 +        }
 +    }
 +
++    void updateRpgDifficulty(const uint8_t *rdram) // na janela; no modo determinístico, mksmQuadroDeterministico
++    {
++        if (mksm_online::deterministico())
++            return;
++        DiffEntrada e{GetTime(), IsKeyPressed(KEY_F2) || boundPressed(0, "L3"), {}, {}, g_gfxMenu.open};
++        for (int j = 0; j < 2; ++j) // L2/R2 como o jogador mapeou na aba Controles (Shift esq./dir. continuam valendo no teclado)
++            e.r2[j] = boundDown(j, "R2") || (j == 0 && IsKeyDown(KEY_RIGHT_SHIFT)),
++            e.l2[j] = boundDown(j, "L2") || (j == 0 && IsKeyDown(KEY_LEFT_SHIFT));
++        updateRpgDifficultyCore(rdram, e);
++    }
++
++    // O que a janela grava na RAM do jogo a cada quadro dela (no modo determinístico, na leitura do controle).
++    void escreveRamDaJanela(uint8_t *rdram)
++    {
++        // Todos os lutadores (pedido do usuário, 16/11), no Versus e na seleção da história: o jogo libera cada um num bit da lista do
++        // Konten em 0x5D8280 (CharLocked(n) testa o bit n); Baraka, Scorpion e Reptile ficam nos bits 80-87,
++        // Kitana, Sub-Zero e Johnny Cage nos 88-91. Só escreve se faltar bit: o jogo raramente grava essa
++        // palavra (ao liberar algo), e assim a janela quase nunca escreve junto. MKSM_VERSUS_TODOS=0 desliga.
++        static const bool unlockAll = [] { const char *v = std::getenv("MKSM_VERSUS_TODOS"); return !v || v[0] != '0'; }();
++        constexpr uint32_t kFighters = 0x0FFF0000u;
++        uint32_t word = 0;
++        std::memcpy(&word, rdram + 0x5D8288u, 4u);
++        if (unlockAll && (word & kFighters) != kFighters)
++            word |= kFighters, std::memcpy(rdram + 0x5D8288u, &word, 4u);
++        // Sub-Zero e Scorpion na seleção da história: as marcas de "terminou com Kung Lao/Liu Kang" (func_1D9908/1D98D8).
++        for (const uint32_t flag : {0x5D82B4u, 0x5D82B8u})
++        {
++            uint32_t done = 0;
++            std::memcpy(&done, rdram + flag, 4u);
++            if (unlockAll && done != 1u)
++                done = 1u, std::memcpy(rdram + flag, &done, 4u);
++        }
++        // Widescreen (PCSX2's 16:9 patch, data half): MKSM's horizontal aspect factor at 0x4F4B38
++        // (1.0 in the ELF) set to 0.75; the window then shows the picture at 16:9.
++        const float aspectFactor = gfx().widescreen ? 0.75f : 1.0f;
++        std::memcpy(rdram + 0x4F4B38u, &aspectFactor, 4u);
++        // 0x50BC14 é 0 nos menus e 1 numa partida (carregamento e pausa inclusos); save+0x88: 0 sozinho, 1 co-op.
++        uint32_t loaded = 0, save = 0, mode = 9;
++        std::memcpy(&loaded, rdram + 0x50BC14u, 4u);
++        std::memcpy(&save, rdram + 0x4D8B80u, 4u);
++        if (save != 0u && save + 0x100u < PS2_RAM_SIZE)
++            std::memcpy(&mode, rdram + save + 0x88u, 4u);
++        mksm_rpg::setInStory(loaded != 0u && mode <= 1u);
++    }
++
 +    // Por cima da imagem do jogo (posições em fração dela, certas em 4:3 e 16:9): marca na tela de
 +    // dificuldade, nível ao lado do nome do personagem e o aviso de nível novo.
 +    void drawRpgOverlay(const Rectangle &area, const uint8_t *rdram, bool inPlay, bool inGameMenu, bool gameDrawing, bool gameAlive)
 +    {
 +        if (g_gfxMenu.open) // a janela R3 fica por cima de tudo
 +            return;
++        if (const std::string online = mksm_online::status(); !online.empty()) // Ko-op online: ping, atraso, dessincronia
++        {
++            const float size = std::max(10.0f, area.height / 40.0f);
++            hudText(online.c_str(), area.x + size, area.y + size * 0.6f, size, Color{150, 210, 236, 255});
++        }
 +        if (inPlay && !inGameMenu && g_p2BlockLatch.load(std::memory_order_relaxed))
 +        {
 +            const float size = std::max(10.0f, area.height / 36.0f);
@@ -9224,7 +9392,7 @@ index 45cb9d2..a4b230f 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +1980,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +2069,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -9249,7 +9417,7 @@ index 45cb9d2..a4b230f 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +1996,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +2085,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -9277,7 +9445,7 @@ index 45cb9d2..a4b230f 100644
          return;
      }
  
-@@ -450,13 +2037,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +2126,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -9314,7 +9482,7 @@ index 45cb9d2..a4b230f 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +2075,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +2164,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -9350,7 +9518,7 @@ index 45cb9d2..a4b230f 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +2114,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +2203,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -9359,7 +9527,7 @@ index 45cb9d2..a4b230f 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +2136,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +2225,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -9370,7 +9538,7 @@ index 45cb9d2..a4b230f 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +2162,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +2251,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -9380,7 +9548,7 @@ index 45cb9d2..a4b230f 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +2302,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +2391,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -9476,7 +9644,7 @@ index 45cb9d2..a4b230f 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2387,76 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2476,76 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -9522,7 +9690,8 @@ index 45cb9d2..a4b230f 100644
 +                std::fprintf(stderr, "[pgo] perfil gravado aos %d s\n", at);
 +                std::_Exit(0);
 +            }).detach();
-+#endif
+ #endif
+-        SetTargetFPS(60);
 +        mksm_det::registra(m_memory.getRDRAM(), m_memory.getScratchpad(), m_memory.getIOPRAM()); // PLANO_ONLINE.md, O1
 +        // Test harness: PS2X_DUMP_RAM_AT="70,74" writes ram_<s>.bin (32 MB) and vu1_<s>.bin at those seconds.
 +        if (const char *dumpAt = std::getenv("PS2X_DUMP_RAM_AT"))
@@ -9549,13 +9718,12 @@ index 45cb9d2..a4b230f 100644
 +                }
 +            }).detach();
 +        }
- #endif
--        SetTargetFPS(60);
++#endif
 +        SetTargetFPS(gfx().vsync ? 240 : 60); // com vsync quem segura o ritmo é a troca do buffer (applyVsync)
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2692,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2781,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -9566,7 +9734,7 @@ index 45cb9d2..a4b230f 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +3934,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +4023,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -9578,7 +9746,22 @@ index 45cb9d2..a4b230f 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +4085,16 @@ void PS2Runtime::run()
+@@ -2341,6 +4155,14 @@ void PS2Runtime::HandleIntegerOverflow(R5900Context *ctx)
+ 
+ void PS2Runtime::run()
+ {
++    // MKSM_ONLINE: conecta no outro PC antes de o jogo começar (PLANO_ONLINE.md O3), com o aviso na janela enquanto espera
++    mksm_online::iniciar(m_memory.getRDRAM(), getIoPaths().elfPath.string(), getIoPaths().mcRoot.string(), [](const char *msg)
++                         {
++                             BeginDrawing();
++                             ClearBackground(BLACK);
++                             DrawText(msg, 24, 24, 20, RAYWHITE);
++                             EndDrawing();
++                         });
+     m_stopRequested.store(false, std::memory_order_relaxed);
+     ps2_stubs::resetSifState();
+     resetIop();
+@@ -2360,13 +4182,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9595,26 +9778,13 @@ index 45cb9d2..a4b230f 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4116,63 @@ void PS2Runtime::run()
+@@ -2388,9 +4213,50 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
-+        // HACK MKSM: Simula o sceCdCallback de forma precisa e cirúrgica
-+        uint32_t table_base = 0x54FB60u;
-+        for (int i = 0; i < 16; ++i) {
-+            uint32_t slot = table_base + (static_cast<uint32_t>(i) * 0x44u);
-+
-+            // Verifica se o slot está ativo (byte 0 == 1)
-+            if (m_memory.read8(slot) == 1) {
-+                uint8_t slot_status = m_memory.read8(slot + 1);
-+                uint8_t cb_flag = m_memory.read8(slot + 3);
-+
-+                // Só dispara o callback se o status for 2 (Lendo) e o flag ainda for 0
-+                if (slot_status == 2 && cb_flag == 0) {
-+                    m_memory.write8(slot + 3, 1);
-+                }
-+            }
-+        }
++        // HACK MKSM: simula o sceCdCallback (no modo determinístico, no vblank da GameThread: mksmVblankDeterministico)
++        if (!mksm_online::deterministico())
++            mksmAdxfCallback(m_memory.getRDRAM());
 +        // HACK MKSM (diagnóstico run25): observador de transições de estado do ADXF.
 +        PS2_IF_AGRESSIVE_LOGS({
 +            static uint32_t sPrevLoop = 0xFFFFFFFFu;
@@ -9660,7 +9830,7 @@ index 45cb9d2..a4b230f 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4183,267 @@ void PS2Runtime::run()
+@@ -2401,25 +4267,239 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -9863,7 +10033,7 @@ index 45cb9d2..a4b230f 100644
 +        {
 +            if (IsKeyPressed(KEY_F5))
 +                ps2_savestate::request(ps2_savestate::Save);
-+            if (IsKeyPressed(KEY_F6))
++            if (IsKeyPressed(KEY_F6) && !mksm_online::ativo()) // online: carregar só de um lado dessincronizaria
 +                ps2_savestate::request(ps2_savestate::Load);
 +            ps2_savestate::pollAuto();
 +        }
@@ -9877,7 +10047,8 @@ index 45cb9d2..a4b230f 100644
 +        std::memcpy(&selectPause, m_memory.getRDRAM() + 0x6BEE2Cu, 4u);
 +        std::memcpy(&inGameMenu, m_memory.getRDRAM() + 0x4C49E8u, 4u);
 +        updateGfxMenu(inPlay == 0u || selectPause == 1u); // a pausa do Select também conta 0x4F4B68 = 1
-+        if (inPlay == 1u && selectPause == 0u && inGameMenu == 0u && !g_gfxMenu.open) // na luta: L3 e R3 usam as habilidades da árvore
++        // na luta: L3 e R3 usam as habilidades da árvore (no online, pelo lockstep: mksm_online.cpp, habilidades)
++        if (!mksm_online::ativo() && inPlay == 1u && selectPause == 0u && inGameMenu == 0u && !g_gfxMenu.open)
 +            for (int pad = 0; pad < 2; ++pad)
 +            {
 +                if (boundPressed(pad, "L3"))
@@ -9886,41 +10057,12 @@ index 45cb9d2..a4b230f 100644
 +                    mksm_rpg::useAbility(pad, 1);
 +            }
 +        updateRpgDifficulty(m_memory.getRDRAM());
++        // No modo determinístico (online), o que a janela grava na RAM do jogo vai para a leitura do controle
++        // (mksmQuadroDeterministico): gravado aqui, cada PC gravaria num ponto diferente do jogo.
++        if (!mksm_online::deterministico())
 +        {
-+            // 0x50BC14 é 0 nos menus e 1 numa partida (carregamento e pausa inclusos); save+0x88: 0 sozinho, 1 co-op.
-+            uint32_t loaded = 0, save = 0, mode = 9;
-+            std::memcpy(&loaded, m_memory.getRDRAM() + 0x50BC14u, 4u);
-+            std::memcpy(&save, m_memory.getRDRAM() + 0x4D8B80u, 4u);
-+            if (save != 0u && save + 0x100u < PS2_RAM_SIZE)
-+                std::memcpy(&mode, m_memory.getRDRAM() + save + 0x88u, 4u);
-+            mksm_rpg::setInStory(loaded != 0u && mode <= 1u);
-+        }
-+        // Todos os lutadores (pedido do usuário, 16/11), no Versus e na seleção da história: o jogo libera cada um num bit da lista do
-+        // Konten em 0x5D8280 (CharLocked(n) testa o bit n); Baraka, Scorpion e Reptile ficam nos bits 80-87,
-+        // Kitana, Sub-Zero e Johnny Cage nos 88-91. Só escreve se faltar bit: o jogo raramente grava essa
-+        // palavra (ao liberar algo), e assim a janela quase nunca escreve junto. MKSM_VERSUS_TODOS=0 desliga.
-+        {
-+            static const bool unlockAll = [] { const char *v = std::getenv("MKSM_VERSUS_TODOS"); return !v || v[0] != '0'; }();
-+            constexpr uint32_t kFighters = 0x0FFF0000u;
-+            uint32_t word = 0;
-+            std::memcpy(&word, m_memory.getRDRAM() + 0x5D8288u, 4u);
-+            if (unlockAll && (word & kFighters) != kFighters)
-+                word |= kFighters, std::memcpy(m_memory.getRDRAM() + 0x5D8288u, &word, 4u);
-+            // Sub-Zero e Scorpion na seleção da história: as marcas de "terminou com Kung Lao/Liu Kang" (func_1D9908/1D98D8).
-+            for (const uint32_t flag : {0x5D82B4u, 0x5D82B8u})
-+            {
-+                uint32_t done = 0;
-+                std::memcpy(&done, m_memory.getRDRAM() + flag, 4u);
-+                if (unlockAll && done != 1u)
-+                    done = 1u, std::memcpy(m_memory.getRDRAM() + flag, &done, 4u);
-+            }
-+        }
-+        mksm_idioma::aplicaJogo(m_memory.getRDRAM()); // textos do jogo no idioma escolhido (idiomas/)
-+        // Widescreen (PCSX2's 16:9 patch, data half): MKSM's horizontal aspect factor at 0x4F4B38
-+        // (1.0 in the ELF) set to 0.75; the window then shows the picture at 16:9.
-+        {
-+            const float aspectFactor = gfx().widescreen ? 0.75f : 1.0f;
-+            std::memcpy(m_memory.getRDRAM() + 0x4F4B38u, &aspectFactor, 4u);
++            escreveRamDaJanela(m_memory.getRDRAM());
++            mksm_idioma::aplicaJogo(m_memory.getRDRAM()); // textos do jogo no idioma escolhido (idiomas/)
 +        }
 +        // The hint: in the Select pause, and in the frontend menus. Those read like a load screen or a
 +        // stall (0x4F4B68 == 0), so the hint waits for a second of the game drawing at menu speed
@@ -9942,7 +10084,7 @@ index 45cb9d2..a4b230f 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4454,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4510,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -10151,13 +10293,42 @@ index 45cb9d2..a4b230f 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4672,6 @@ void PS2Runtime::run()
+@@ -2470,3 +4728,35 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }
 +
 +// Menu Gráfico -> mksm_rpg.cpp (hookFrame aplica no limiar do bloom do jogo).
-+bool mksmBloomEnabled() { return gfx().bloom; }
++bool mksmBloomEnabled() { return gfx().bloom && !mksm_online::ativo(); } // online: o bloom grava na RAM do jogo, fica desligado nos dois
++// HACK MKSM: simula o sceCdCallback de forma precisa e cirúrgica. Em cada um dos 16 handles ADXF da CRI (0x54FB60 +
++// k*0x44) ativo (byte 0 == 1) e lendo (status 2) com o flag do callback ainda 0, liga o flag. Na janela, a cada quadro
++// dela; no modo determinístico, no vblank, na GameThread (da janela, cada PC ligava num ponto diferente do jogo e a
++// thread de som da CRI andava diferente: PLANO_ONLINE.md O2).
++void mksmAdxfCallback(uint8_t *rdram)
++{
++    for (uint32_t i = 0; i < 16u; ++i)
++    {
++        uint8_t *slot = rdram + 0x54FB60u + i * 0x44u;
++        if (slot[0] == 1u && slot[1] == 2u && slot[3] == 0u)
++            slot[3] = 1u;
++    }
++}
++void mksmVblankDeterministico(uint8_t *rdram) { mksmAdxfCallback(rdram); } // EeScheduler.cpp, VBlankStart
++bool mksmWidescreen() { return gfx().widescreen; }
++void mksmSetWidescreen(bool on) { gfx().widescreen = on; } // online: o convidado usa o do anfitrião (o fator fica na RAM)
++// Modo determinístico: na leitura do controle 1, com os botões finais dos dois jogadores (os do lockstep no online), o que a
++// janela faria por conta própria e mudaria a RAM ou o estado que o jogo lê (mksm_online::quadroFixo).
++void mksmQuadroDeterministico(uint8_t *rdram, uint16_t b1, uint16_t b2, uint64_t quadro)
++{
++    static uint16_t antes1 = 0xFFFFu;
++    DiffEntrada e{static_cast<double>(quadro) / 60.0, (antes1 & 0x0002u) && !(b1 & 0x0002u), {}, {}, false};
++    antes1 = b1;
++    const uint16_t b[2] = {b1, b2};
++    for (int j = 0; j < 2; ++j)
++        e.l2[j] = !(b[j] & 0x0100u), e.r2[j] = !(b[j] & 0x0200u);
++    updateRpgDifficultyCore(rdram, e);
++    escreveRamDaJanela(rdram);
++}
 diff --git a/ps2xRuntime/src/lib/ps2_vif1_interpreter.cpp b/ps2xRuntime/src/lib/ps2_vif1_interpreter.cpp
 index f872edd..cd64b07 100644
 --- a/ps2xRuntime/src/lib/ps2_vif1_interpreter.cpp

@@ -1326,4 +1326,12 @@ Bat = Murciélago
 0x6cc = PTERODÁCTILO
 0x6d2 = JOHNNY CAGE DE PIEDRA
 0x6d3 = SOLDADO TARKATA
+Anfitrião = Anfitrión
+Convidado = Invitado
+%s · ping %.0f ms · atraso %u = %s · ping %.0f ms · retardo %u
+DESSINCRONIA = DESINCRONIZACIÓN
+desconectado = desconectado
+Ko-op online: esperando o convidado na porta UDP %s\nEndereço deste PC: %s = Ko-op en línea: esperando al invitado en el puerto UDP %s\nDirección de este PC: %s
+Ko-op online: conectando em %s = Ko-op en línea: conectando a %s
+Ko-op online: recebendo o cartão do anfitrião (%u%%) = Ko-op en línea: recibiendo la tarjeta del anfitrión (%u%%)
 )IDI";

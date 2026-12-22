@@ -342,6 +342,9 @@ struct SaveStateAccess
     }
     static void afterSchedulerLoad(EeScheduler &s)
     {
+        // EE cycles not yet handed to the IOP are not in the file: zero them, or two loads of the same file give the
+        // IOP its batches at different points and the runs drift apart (online lockstep, PLANO_ONLINE.md O1/O2).
+        s.m_iopPendingCycles = 0u;
         s.m_checkpointPending.store(true, std::memory_order_release);
         s.updateNextDeadline();
         s.renewTimeSlice();

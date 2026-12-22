@@ -77,6 +77,28 @@ rem O runtime cria mc0\ na pasta atual antes de saber onde esta o ELF.
 cd /d "%D%jogo"
 start "" "%D%bin\MKSM.exe" "%D%jogo\SLUS_210.87"
 EOF
+# Ko-op online (PLANO_ONLINE.md): pergunta hospedar ou entrar (e o endereço) e chama o Jogar.bat com MKSM_ONLINE.
+crlf > "$OUT/Jogar-online.bat" <<'EOF'
+@echo off
+rem Ko-op online: os dois PCs com esta mesma versao e o proprio jogo. Quem hospeda e o jogador 1; quem entra, o 2, e joga
+rem com o cartao de memoria de quem hospeda (numa copia: o dele nao muda). Porta UDP 47800: quem hospeda deixa o
+rem Windows liberar o MKSM.exe na rede; pela internet, abra a porta no roteador ou use IPv6.
+setlocal
+set "D=%~dp0"
+echo Ko-op online
+echo   H = hospedar: voce e o jogador 1; a janela mostra o endereco deste PC para passar ao amigo
+echo   E = entrar: o amigo hospeda; voce e o jogador 2
+choice /c HE /m "Hospedar ou entrar"
+if errorlevel 2 goto entrar
+set "MKSM_ONLINE=hospedar"
+goto jogar
+:entrar
+set /p "ENDERECO=Endereco de quem hospeda (ex.: 192.168.0.10): "
+if "%ENDERECO%"=="" exit /b 1
+set "MKSM_ONLINE=entrar:%ENDERECO%"
+:jogar
+call "%D%Jogar.bat"
+EOF
 # Igual ao Jogar.bat, com a medição ligada: a cada 2 s, quadros do jogo, imagens novas e o pior intervalo vão para
 # medida.txt (o usuário manda o arquivo; N22, A1).
 crlf > "$OUT/Jogar-medindo.bat" <<'EOF'

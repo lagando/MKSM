@@ -1,0 +1,1047 @@
+// Ko-op online por lockstep (PLANO_ONLINE.md, O3). Os dois PCs rodam o jogo do boot no modo determinístico
+// (MKSM_DETERMINISTICO: vozes do SPU2 pelos ciclos do IOP, sem pulo de quadro, hora fixa) e trocam só os botões: o
+// apertado no quadro k vale no quadro k + atraso nos dois PCs. Quadro = leitura do controle 1 (a mesma em qualquer
+// velocidade). A cada 60 quadros os dois comparam um hash dos 32 MB do PS2: diferente = dessincronia (só avisa, por ora).
+//
+// MKSM_ONLINE=hospedar[:porta]          espera o convidado (UDP, porta padrão 47800)
+// MKSM_ONLINE=entrar:<endereço>[:porta]  conecta no anfitrião (IPv4, IPv6 entre colchetes ou nome)
+// MKSM_ONLINE_ATRASO=<quadros>           atraso de entrada (1 a 8; padrão 2), quem manda é o anfitrião
+//
+// Rede numa thread própria (manda de novo o que o outro não confirmou e responde mesmo durante uma carga, quando o jogo
+// não lê o controle); o jogo espera na leitura do controle 1 até ter os botões do outro para aquele quadro.
+#include "mksm_online.h"
+#include "../mksm_idioma.h"
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+#if defined(_WIN32)
+#include <winsock2.h>
+#include <ws2tcpip.h>
+using Sock = SOCKET;
+static const Sock kSemSock = INVALID_SOCKET;
+static void fechaSock(Sock s) { closesocket(s); }
+#else
+#include <arpa/inet.h>
+#include <netdb.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <sys/socket.h>
+#include <unistd.h>
+using Sock = int;
+static const Sock kSemSock = -1;
+static void fechaSock(Sock s) { close(s); }
+#endif
+
+// ps2_runtime.cpp e ps2_pad.cpp
+void mksmQuadroDeterministico(uint8_t *rdram, uint16_t b1, uint16_t b2, uint64_t quadro);
+bool mksmWidescreen();
+void mksmSetWidescreen(bool on);
+extern std::atomic<uint16_t> g_padButtons[2];
+
+namespace mksm_online
+{
+    namespace
+    {
+        using Relogio = std::chrono::steady_clock;
+        constexpr uint32_t kProto = 2u; // 2: ações do RPG em cada quadro (10 bytes)
+        constexpr char kMagic[4] = {'M', 'K', 'O', 'N'};
+        constexpr uint8_t kHello = 1u, kWelcome = 2u, kQuadros = 3u, kTchau = 4u, kMsgPede = 5u, kMsgParte = 6u, kMsgPronto = 7u;
+        constexpr size_t kTamParte = 1100u; // pedaço do pacote da sessão (cabe num pacote UDP sem fragmentar)
+        constexpr uint32_t kAnel = 1024u;     // quadros guardados de cada lado
+        constexpr uint32_t kPorPacote = 32u;  // botões não confirmados por pacote (pacote perdido não trava)
+        constexpr uint32_t kHashCada = 60u;
+        constexpr size_t kRamJogo = 32u * 1024u * 1024u;
+
+        // Botões (2), analógicos dir. e esq. (4), ação do RPG (tipo, a, b; 0 = nenhuma) e uma folga.
+        constexpr size_t kEntrada = 10u;
+        struct Entrada { uint8_t b[kEntrada] = {0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80, 0, 0, 0, 0}; };
+
+        // Anel de entradas por quadro: tem(k) só se o quadro k chegou (o número guardado confere).
+        struct Anel
+        {
+            std::array<Entrada, kAnel> e{};
+            std::array<uint32_t, kAnel> quadro{};
+            bool tem(uint32_t k) const { return k != 0u && quadro[k % kAnel] == k; }
+            void poe(uint32_t k, const Entrada &x) { e[k % kAnel] = x, quadro[k % kAnel] = k; }
+            const Entrada &de(uint32_t k) const { return e[k % kAnel]; }
+        };
+
+        struct Estado
+        {
+            bool ativo = false, anfitriao = false;
+            Sock sock = kSemSock;
+            sockaddr_storage outro{};
+            socklen_t outroLen = 0;
+            uint32_t atraso = 2u;
+            uint8_t *ee = nullptr;
+
+            std::mutex m;
+            std::condition_variable cv;
+            Anel local, remoto;
+            uint32_t quadro = 0u;      // última leitura do controle 1 (o quadro atual)
+            uint32_t ultimoLocal = 0u; // maior quadro com entrada local
+            uint32_t ackRemoto = 0u;   // o outro já tem todos os nossos até este
+            uint32_t contiguoRemoto = 0u; // temos todos os do outro até este
+            Entrada p1, p2;            // deste quadro
+            uint32_t hashQuadro = 0u;  // o nosso último hash e o do outro (quadro, valor)
+            uint64_t hashValor = 0u;
+            std::array<uint64_t, 64> meusHashes{};
+            std::array<uint32_t, 64> meusHashesQuadro{};
+            uint32_t dessinc = 0u, primeiraDessinc = 0u, hashesConferidos = 0u;
+            Relogio::time_point ultimoPacote{}, inicio{};
+            uint32_t ecoTs = 0u;
+            Relogio::time_point ecoChegou{};
+            double pingMs = 0.0;
+            bool caiu = false;
+            std::atomic<bool> sair{false};
+            std::thread rede;
+            uint16_t l3r3Antes[2] = {0xFFFFu, 0xFFFFu};
+            std::deque<std::array<uint8_t, 3>> acoes; // ações locais do RPG à espera de um quadro
+            uint64_t quadroFixo = 0u; // leituras do controle 1 no modo determinístico (relógio da tela de dificuldade)
+        };
+        Estado g;
+        // MKSM_ONLINE liga o modo determinístico já na carga do programa: os getenv dele ficam guardados em estáticos na
+        // primeira chamada, e o IOP pode rodar antes do iniciar().
+        [[maybe_unused]] const bool g_cedo = []
+        {
+            if (const char *v = std::getenv("MKSM_ONLINE"); v && *v)
+            {
+#if defined(_WIN32)
+                _putenv_s("MKSM_DETERMINISTICO", "1");
+#else
+                setenv("MKSM_DETERMINISTICO", "1", 1);
+#endif
+            }
+            return true;
+        }();
+
+        uint32_t agoraMs() { return static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Relogio::now() - g.inicio).count()); }
+
+        // Palavras fora do hash: 0x771684 (contador que, no boot, uma rodada incrementa umas leituras antes da outra e que
+        // depois volta a bater; nada mais muda com ele: medido em 22/12, PLANO_ONLINE.md O2).
+        constexpr uint32_t kForaDoHash[] = {0x771684u};
+
+        // Mesmo hash do medidor (mksm_determinismo.cpp): quatro faixas, ~1,5 ms nos 32 MB.
+        uint64_t hashRam(const uint8_t *p, size_t n)
+        {
+            uint64_t h[4] = {0x9E3779B97F4A7C15ull, 0xC2B2AE3D27D4EB4Full, 0x165667B19E3779F9ull, 0x27D4EB2F165667C5ull};
+            uint8_t bloco[32];
+            for (size_t i = 0; i + 32 <= n; i += 32)
+            {
+                const uint8_t *b = p + i;
+                for (uint32_t fora : kForaDoHash)
+                    if (fora >= i && fora < i + 32)
+                    {
+                        std::memcpy(bloco, p + i, 32), std::memset(bloco + (fora - i), 0, 4);
+                        b = bloco;
+                    }
+                for (int k = 0; k < 4; ++k)
+                {
+                    uint64_t w;
+                    std::memcpy(&w, b + k * 8, 8);
+                    h[k] = (h[k] ^ w) * 0x100000001B3ull;
+                    h[k] ^= h[k] >> 31;
+                }
+            }
+            return h[0] ^ (h[1] * 3) ^ (h[2] * 5) ^ (h[3] * 7);
+        }
+
+        // Pacotes: "MKON", tipo, campos em little-endian (o x86 e o ARM de hoje; o PS2 também).
+        struct Escreve
+        {
+            uint8_t b[1400];
+            size_t n = 0;
+            template <typename T> void v(const T &x) { std::memcpy(b + n, &x, sizeof(T)), n += sizeof(T); }
+            void raw(const void *p, size_t k) { std::memcpy(b + n, p, k), n += k; }
+        };
+        struct Le
+        {
+            const uint8_t *b;
+            size_t n, at = 0;
+            bool ok = true;
+            template <typename T> T v()
+            {
+                T x{};
+                if (at + sizeof(T) > n) return ok = false, x;
+                std::memcpy(&x, b + at, sizeof(T)), at += sizeof(T);
+                return x;
+            }
+            void raw(void *p, size_t k)
+            {
+                if (at + k > n) { ok = false, std::memset(p, 0, k); return; }
+                std::memcpy(p, b + at, k), at += k;
+            }
+        };
+        Escreve cabecalho(uint8_t tipo)
+        {
+            Escreve w;
+            w.raw(kMagic, 4), w.v(tipo);
+            return w;
+        }
+
+        void manda(const Escreve &w)
+        {
+            if (g.sock != kSemSock && g.outroLen)
+                sendto(g.sock, reinterpret_cast<const char *>(w.b), static_cast<int>(w.n), 0, reinterpret_cast<const sockaddr *>(&g.outro), g.outroLen);
+        }
+
+        // Pacote de quadros (sob g.m): os nossos que o outro ainda não confirmou (até kPorPacote), o que já temos dele, o
+        // último hash e o eco do relógio (ping).
+        Escreve pacoteQuadros()
+        {
+            Escreve w = cabecalho(kQuadros);
+            const uint32_t ultimo = g.ultimoLocal;
+            uint32_t primeiro = std::max(g.ackRemoto + 1u, ultimo >= kPorPacote ? ultimo - kPorPacote + 1u : 1u);
+            if (primeiro > ultimo) primeiro = ultimo + 1u;
+            const uint8_t n = static_cast<uint8_t>(ultimo + 1u - primeiro);
+            w.v(primeiro), w.v(n);
+            for (uint32_t k = primeiro; k < primeiro + n; ++k)
+                w.raw(g.local.de(k).b, kEntrada);
+            w.v(g.contiguoRemoto), w.v(g.hashQuadro), w.v(g.hashValor);
+            const uint32_t idade = g.ecoTs ? static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Relogio::now() - g.ecoChegou).count()) : 0u;
+            w.v(agoraMs()), w.v(g.ecoTs), w.v(idade);
+            return w;
+        }
+
+        // Um pacote de quadros do outro (sob g.m).
+        void recebeQuadros(Le &r)
+        {
+            const uint32_t primeiro = r.v<uint32_t>();
+            const uint8_t n = r.v<uint8_t>();
+            Entrada e[256];
+            for (uint32_t i = 0; i < n; ++i)
+                r.raw(e[i].b, kEntrada);
+            const uint32_t ack = r.v<uint32_t>(), hq = r.v<uint32_t>();
+            const uint64_t hv = r.v<uint64_t>();
+            const uint32_t ts = r.v<uint32_t>(), eco = r.v<uint32_t>(), idade = r.v<uint32_t>();
+            if (!r.ok)
+                return;
+            for (uint32_t i = 0; i < n; ++i)
+                if (primeiro + i > g.contiguoRemoto && primeiro + i <= g.contiguoRemoto + kAnel / 2u)
+                    g.remoto.poe(primeiro + i, e[i]);
+            while (g.remoto.tem(g.contiguoRemoto + 1u))
+                ++g.contiguoRemoto;
+            g.ackRemoto = std::max(g.ackRemoto, ack);
+            if (hq != 0u)
+            {
+                const uint32_t slot = (hq / kHashCada) % 64u;
+                if (g.meusHashesQuadro[slot] == hq)
+                {
+                    ++g.hashesConferidos;
+                    if (g.meusHashes[slot] != hv && g.dessinc++ == 0u)
+                    {
+                        g.primeiraDessinc = hq;
+                        std::fprintf(stderr, "[online] DESSINCRONIA no quadro %u (hash local %016llx, do outro %016llx)\n", hq,
+                                     static_cast<unsigned long long>(g.meusHashes[slot]), static_cast<unsigned long long>(hv));
+                    }
+                    g.meusHashesQuadro[slot] = 0u; // conferido
+                }
+            }
+            g.ecoTs = ts, g.ecoChegou = Relogio::now();
+            if (eco != 0u)
+            {
+                const double rtt = static_cast<double>(agoraMs()) - eco - idade;
+                if (rtt >= 0.0 && rtt < 5000.0)
+                    g.pingMs = g.pingMs == 0.0 ? rtt : g.pingMs * 0.9 + rtt * 0.1;
+            }
+        }
+
+        bool recebe(uint8_t *buf, size_t cap, size_t &n, sockaddr_storage &de, socklen_t &deLen, int esperaMs)
+        {
+#if defined(_WIN32)
+            WSAPOLLFD p{g.sock, POLLRDNORM, 0};
+            if (WSAPoll(&p, 1, esperaMs) <= 0)
+                return false;
+#else
+            pollfd p{g.sock, POLLIN, 0};
+            if (poll(&p, 1, esperaMs) <= 0)
+                return false;
+#endif
+            deLen = sizeof(de);
+            const auto k = recvfrom(g.sock, reinterpret_cast<char *>(buf), static_cast<int>(cap), 0, reinterpret_cast<sockaddr *>(&de), &deLen);
+            if (k < 5 || std::memcmp(buf, kMagic, 4) != 0)
+                return false;
+            n = static_cast<size_t>(k);
+            return true;
+        }
+
+        // O pacote veio do outro PC (mesmo endereço e porta do aperto de mão)?
+        bool doOutro(const sockaddr_storage &de)
+        {
+            if (de.ss_family != g.outro.ss_family)
+                return false;
+            if (de.ss_family == AF_INET)
+            {
+                const auto &a = reinterpret_cast<const sockaddr_in &>(de), &b = reinterpret_cast<const sockaddr_in &>(g.outro);
+                return a.sin_port == b.sin_port && a.sin_addr.s_addr == b.sin_addr.s_addr;
+            }
+            const auto &a = reinterpret_cast<const sockaddr_in6 &>(de), &b = reinterpret_cast<const sockaddr_in6 &>(g.outro);
+            return a.sin6_port == b.sin6_port && std::memcmp(&a.sin6_addr, &b.sin6_addr, sizeof(a.sin6_addr)) == 0;
+        }
+
+        void lacoRede()
+        {
+            uint8_t buf[2048];
+            auto ultimoEnvio = Relogio::now();
+            while (!g.sair.load(std::memory_order_relaxed))
+            {
+                size_t n = 0;
+                sockaddr_storage de{};
+                socklen_t deLen = 0;
+                if (recebe(buf, sizeof(buf), n, de, deLen, 4) && doOutro(de))
+                {
+                    Le r{buf, n, 5};
+                    std::lock_guard<std::mutex> lock(g.m);
+                    g.ultimoPacote = Relogio::now();
+                    if (buf[4] == kQuadros)
+                        recebeQuadros(r);
+                    else if (buf[4] == kTchau)
+                    {
+                        g.caiu = true;
+                        std::fprintf(stderr, "[online] o outro PC saiu\n");
+                    }
+                    g.cv.notify_all();
+                }
+                const auto agora = Relogio::now();
+                if (agora - ultimoEnvio >= std::chrono::milliseconds(8)) // reenvio e sinal de vida (também nas cargas)
+                {
+                    std::lock_guard<std::mutex> lock(g.m);
+                    manda(pacoteQuadros());
+                    ultimoEnvio = agora;
+                    static auto ultimoRelato = agora;
+                    if (agora - ultimoRelato >= std::chrono::seconds(10))
+                    {
+                        ultimoRelato = agora;
+                        std::fprintf(stderr, "[online] quadro %u, ping %.1f ms, hashes conferidos %u, dessincronias %u\n", g.quadro, g.pingMs,
+                                     g.hashesConferidos, g.dessinc);
+                    }
+                    if (!g.caiu && agora - g.ultimoPacote > std::chrono::seconds(30))
+                    {
+                        g.caiu = true;
+                        std::fprintf(stderr, "[online] 30 s sem notícia do outro PC: sessão encerrada, o jogo segue sozinho\n");
+                        g.cv.notify_all();
+                    }
+                }
+            }
+        }
+
+        void defineEnv(const char *k, const std::string &v)
+        {
+#if defined(_WIN32)
+            _putenv_s(k, v.c_str());
+#else
+            setenv(k, v.c_str(), 1);
+#endif
+        }
+
+        uint64_t hashBytes(const void *p, size_t n)
+        {
+            uint64_t h = 1469598103934665603ull; // FNV-1a
+            for (size_t i = 0; i < n; ++i)
+                h = (h ^ static_cast<const uint8_t *>(p)[i]) * 1099511628211ull;
+            return h;
+        }
+        std::string leArquivo(const std::filesystem::path &f)
+        {
+            std::ifstream in(f, std::ios::binary);
+            return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        }
+        uint64_t hashArquivo(const std::string &f)
+        {
+            if (f.empty())
+                return 0u;
+            const std::string d = leArquivo(f);
+            return hashBytes(d.data(), d.size());
+        }
+        // Pasta dos perfis do RPG por slot do cartão (rpg_mc*_slot*.ini, lutadores_mc*_slot*.ini): a do mksm_rpg::cardFile.
+        std::filesystem::path dirRpg()
+        {
+            if (const char *d = std::getenv("MKSM_RPG_DIR"); d && *d)
+                return d;
+            if (const char *ini = std::getenv("MKSM_INI"); ini && *ini)
+                return std::filesystem::path(ini).parent_path();
+            return ".";
+        }
+        // Configurações que mudam o jogo (o mksm.ini vira variáveis de ambiente no jogar.sh / Jogar.bat): no online valem as do
+        // anfitrião nos dois PCs.
+        bool chaveDoJogo(const std::string &k)
+        {
+            static const char *prefixos[] = {"RPG_", "GOLPE_", "FRASE_"};
+            static const char *exatas[] = {"MKSM_VERSUS_TODOS", "MKSM_LUTADOR", "MKSM_SALA", "MKSM_TEST_LUTADOR", "MKSM_RPG_AUTO_ARM",
+                                           "MKSM_SKIP_INTRO", "MKSM_NO_IDLE_SKIP", "PS2X_GS_CSR_LAG", "MKSM_MOVIE", "PS2X_VU1_THREAD"};
+            for (const char *p : prefixos)
+                if (k.rfind(p, 0) == 0)
+                    return true;
+            for (const char *e : exatas)
+                if (k == e)
+                    return true;
+            return false;
+        }
+        std::vector<std::string> ambienteDoJogo()
+        {
+            std::vector<std::string> v;
+#if defined(_WIN32)
+            char **env = _environ;
+#else
+            char **env = ::environ; // unistd.h (o g++ liga _GNU_SOURCE)
+#endif
+            for (char **e = env; e && *e; ++e)
+            {
+                const std::string kv = *e;
+                const size_t eq = kv.find('=');
+                if (eq != std::string::npos && eq > 0 && chaveDoJogo(kv.substr(0, eq)))
+                    v.push_back(kv);
+            }
+            std::sort(v.begin(), v.end());
+            return v;
+        }
+        // Pacote da sessão: "MKSS", configurações do jogo (chave=valor) e arquivos (0: do cartão, caminho relativo à pasta
+        // dele; 1: perfil do RPG). Do anfitrião para o convidado, no aperto de mão.
+        std::string montaSessao(const std::string &cartao, const std::filesystem::path &rpg)
+        {
+            std::string out = "MKSS";
+            const auto u32 = [&out](uint32_t x) { out.append(reinterpret_cast<const char *>(&x), 4); };
+            const auto u16 = [&out](uint16_t x) { out.append(reinterpret_cast<const char *>(&x), 2); };
+            const std::vector<std::string> env = ambienteDoJogo();
+            u32(static_cast<uint32_t>(env.size()));
+            for (const std::string &kv : env)
+                u16(static_cast<uint16_t>(std::min<size_t>(kv.size(), 0xFFFF))), out.append(kv.substr(0, 0xFFFF));
+            std::vector<std::pair<std::pair<uint8_t, std::string>, std::filesystem::path>> arquivos;
+            std::error_code ec;
+            if (!cartao.empty() && std::filesystem::is_directory(cartao, ec))
+                for (auto it = std::filesystem::recursive_directory_iterator(cartao, ec); !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
+                    if (it->is_regular_file(ec))
+                        arquivos.push_back({{0u, std::filesystem::relative(it->path(), cartao, ec).generic_string()}, it->path()});
+            for (const auto &e : std::filesystem::directory_iterator(rpg, ec))
+            {
+                const std::string nome = e.path().filename().string();
+                if (e.is_regular_file(ec) && (nome.rfind("rpg_mc", 0) == 0 || nome.rfind("lutadores_mc", 0) == 0) && nome.find("_slot") != std::string::npos)
+                    arquivos.push_back({{1u, nome}, e.path()});
+            }
+            std::sort(arquivos.begin(), arquivos.end());
+            u32(static_cast<uint32_t>(arquivos.size()));
+            for (const auto &[chave, caminho] : arquivos)
+            {
+                const std::string dados = leArquivo(caminho);
+                out.push_back(static_cast<char>(chave.first));
+                u16(static_cast<uint16_t>(chave.second.size())), out.append(chave.second);
+                u32(static_cast<uint32_t>(dados.size())), out.append(dados);
+            }
+            return out;
+        }
+        // Caminho relativo seguro (vem da rede): sem raiz, sem "..", sem vazio.
+        bool caminhoSeguro(const std::string &rel)
+        {
+            const std::filesystem::path p(rel);
+            if (rel.empty() || p.is_absolute() || p.has_root_name() || p.has_root_directory())
+                return false;
+            for (const auto &parte : p)
+                if (parte == ".." || parte.empty())
+                    return false;
+            return true;
+        }
+        // No convidado: grava a sessão numa pasta própria (online_sessao, ao lado do mksm.ini), aponta o cartão e os perfis do
+        // RPG para ela (MKSM_CARTAO, MKSM_RPG_DIR) e troca as configurações do jogo pelas do anfitrião.
+        bool aplicaSessao(const std::string &d)
+        {
+            size_t at = 0;
+            bool ok = d.size() >= 8 && d.compare(0, 4, "MKSS") == 0;
+            at = 4;
+            const auto u32 = [&]() -> uint32_t { uint32_t x = 0; if (at + 4 > d.size()) return ok = false, 0u; std::memcpy(&x, d.data() + at, 4); at += 4; return x; };
+            const auto u16 = [&]() -> uint16_t { uint16_t x = 0; if (at + 2 > d.size()) return ok = false, 0u; std::memcpy(&x, d.data() + at, 2); at += 2; return x; };
+            const auto str = [&](size_t n) -> std::string { if (at + n > d.size()) return ok = false, std::string(); std::string r = d.substr(at, n); at += n; return r; };
+            std::vector<std::pair<std::string, std::string>> env;
+            for (uint32_t i = 0, n = ok ? u32() : 0u; ok && i < n; ++i)
+            {
+                const std::string kv = str(u16());
+                const size_t eq = kv.find('=');
+                if (eq == std::string::npos || !chaveDoJogo(kv.substr(0, eq)))
+                    return false;
+                env.push_back({kv.substr(0, eq), kv.substr(eq + 1)});
+            }
+            struct Arq { uint8_t tipo; std::string rel, dados; };
+            std::vector<Arq> arqs;
+            for (uint32_t i = 0, n = ok ? u32() : 0u; ok && i < n; ++i)
+            {
+                Arq a;
+                a.tipo = static_cast<uint8_t>(str(1)[0]);
+                a.rel = str(u16());
+                a.dados = str(u32());
+                if (!ok || a.tipo > 1u || !caminhoSeguro(a.rel) || (a.tipo == 1u && a.rel.find('/') != std::string::npos))
+                    return false;
+                arqs.push_back(std::move(a));
+            }
+            if (!ok || at != d.size())
+                return false;
+            const std::filesystem::path base = dirRpg() / "online_sessao";
+            std::error_code ec;
+            std::filesystem::remove_all(base, ec); // a sessão anterior (só esta pasta, criada aqui)
+            std::filesystem::create_directories(base / "mc0", ec);
+            for (const Arq &a : arqs)
+            {
+                const std::filesystem::path f = a.tipo == 0u ? base / "mc0" / a.rel : base / a.rel;
+                std::filesystem::create_directories(f.parent_path(), ec);
+                std::ofstream out(f, std::ios::binary | std::ios::trunc);
+                out.write(a.dados.data(), static_cast<std::streamsize>(a.dados.size()));
+                if (!out)
+                    return false;
+            }
+            for (const std::string &kv : ambienteDoJogo()) // as do convidado que o anfitrião não tem saem
+            {
+                const std::string k = kv.substr(0, kv.find('='));
+                if (std::none_of(env.begin(), env.end(), [&k](const auto &e) { return e.first == k; }))
+                    defineEnv(k.c_str(), "");
+            }
+            for (const auto &[k, val] : env)
+                defineEnv(k.c_str(), val);
+            defineEnv("MKSM_CARTAO", (base / "mc0").string());
+            defineEnv("MKSM_RPG_DIR", base.string());
+            std::fprintf(stderr, "[online] sessão do anfitrião: %zu configurações, %zu arquivos (cartão e perfis do RPG) em %s\n", env.size(), arqs.size(),
+                         base.string().c_str());
+            return true;
+        }
+
+        // Endereço deste PC na rede (IPv4 da rede de casa e IPv6 público, se houver), para o anfitrião passar ao amigo. O connect
+        // de UDP só escolhe a rota: não manda nada.
+        std::string meuEndereco(int familia)
+        {
+            Sock s = socket(familia, SOCK_DGRAM, IPPROTO_UDP);
+            if (s == kSemSock)
+                return "";
+            sockaddr_storage alvo{};
+            socklen_t len = 0;
+            if (familia == AF_INET)
+            {
+                auto *a = reinterpret_cast<sockaddr_in *>(&alvo);
+                a->sin_family = AF_INET, a->sin_port = htons(53), len = sizeof(sockaddr_in);
+                inet_pton(AF_INET, "8.8.8.8", &a->sin_addr);
+            }
+            else
+            {
+                auto *a = reinterpret_cast<sockaddr_in6 *>(&alvo);
+                a->sin6_family = AF_INET6, a->sin6_port = htons(53), len = sizeof(sockaddr_in6);
+                inet_pton(AF_INET6, "2001:4860:4860::8888", &a->sin6_addr);
+            }
+            std::string r;
+            sockaddr_storage eu{};
+            socklen_t euLen = sizeof(eu);
+            char txt[64] = {};
+            if (connect(s, reinterpret_cast<sockaddr *>(&alvo), len) == 0 && getsockname(s, reinterpret_cast<sockaddr *>(&eu), &euLen) == 0)
+            {
+                const void *addr = familia == AF_INET ? static_cast<const void *>(&reinterpret_cast<sockaddr_in *>(&eu)->sin_addr)
+                                                      : static_cast<const void *>(&reinterpret_cast<sockaddr_in6 *>(&eu)->sin6_addr);
+                if (inet_ntop(familia, addr, txt, sizeof(txt)))
+                    r = txt;
+            }
+            fechaSock(s);
+            return r;
+        }
+
+        bool resolve(const std::string &host, const std::string &porta, sockaddr_storage &out, socklen_t &len)
+        {
+            addrinfo dica{}, *res = nullptr;
+            dica.ai_family = AF_UNSPEC, dica.ai_socktype = SOCK_DGRAM;
+            if (getaddrinfo(host.c_str(), porta.c_str(), &dica, &res) != 0 || !res)
+                return false;
+            std::memcpy(&out, res->ai_addr, res->ai_addrlen);
+            len = static_cast<socklen_t>(res->ai_addrlen);
+            freeaddrinfo(res);
+            return true;
+        }
+
+        Sock abre(int familia, uint16_t porta)
+        {
+            Sock s = socket(familia, SOCK_DGRAM, IPPROTO_UDP);
+            if (s == kSemSock)
+                return s;
+            if (familia == AF_INET6)
+            {
+                int nao = 0; // IPv4 e IPv6 no mesmo socket
+                setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY, reinterpret_cast<const char *>(&nao), sizeof(nao));
+            }
+            sockaddr_storage a{};
+            socklen_t len = 0;
+            if (familia == AF_INET6)
+            {
+                auto *a6 = reinterpret_cast<sockaddr_in6 *>(&a);
+                a6->sin6_family = AF_INET6, a6->sin6_port = htons(porta), len = sizeof(sockaddr_in6); // endereço zerado = qualquer um
+            }
+            else
+            {
+                auto *a4 = reinterpret_cast<sockaddr_in *>(&a);
+                a4->sin_family = AF_INET, a4->sin_port = htons(porta), a4->sin_addr.s_addr = htonl(INADDR_ANY), len = sizeof(sockaddr_in);
+            }
+            if (bind(s, reinterpret_cast<sockaddr *>(&a), len) != 0)
+            {
+                fechaSock(s);
+                return kSemSock;
+            }
+            return s;
+        }
+
+        // Parte "hospedar[:porta]" / "entrar:<endereço>[:porta]" (IPv6 entre colchetes).
+        bool parse(const std::string &v, bool &host, std::string &endereco, std::string &porta)
+        {
+            porta = "47800";
+            if (v.rfind("hospedar", 0) == 0)
+            {
+                host = true;
+                if (v.size() > 9 && v[8] == ':') porta = v.substr(9);
+                return v.size() == 8 || v[8] == ':';
+            }
+            if (v.rfind("entrar:", 0) != 0 || v.size() <= 7)
+                return false;
+            host = false;
+            std::string resto = v.substr(7);
+            if (resto[0] == '[')
+            {
+                const size_t fim = resto.find(']');
+                if (fim == std::string::npos) return false;
+                endereco = resto.substr(1, fim - 1);
+                if (fim + 1 < resto.size() && resto[fim + 1] == ':') porta = resto.substr(fim + 2);
+            }
+            else if (const size_t dp = resto.find(':'); dp != std::string::npos && resto.find(':', dp + 1) == std::string::npos)
+                endereco = resto.substr(0, dp), porta = resto.substr(dp + 1);
+            else
+                endereco = resto; // sem porta (ou IPv6 sem colchetes)
+            return !endereco.empty();
+        }
+
+
+        // Liga as habilidades do RPG (L3/R3) pelo lockstep: borda de descida do bit, como o boundPressed da janela.
+        void habilidades(int jogador, uint16_t btns);
+    }
+}
+
+// mksm_rpg.cpp: o pedido da habilidade (a janela não pode pedir no online: só o PC local veria).
+namespace mksm_rpg { void useAbility(int player, int slot); bool takeNode(int player, int node); bool respec(int player); void setAbilitySlot(int player, int slot, int ability); }
+
+namespace mksm_online
+{
+    namespace
+    {
+        void aplicaAcao(int jogador, const Entrada &e)
+        {
+            switch (e.b[6])
+            {
+            case kAcaoNo: mksm_rpg::takeNode(jogador, e.b[7]); break;
+            case kAcaoRefazer: mksm_rpg::respec(jogador); break;
+            case kAcaoAtalho: mksm_rpg::setAbilitySlot(jogador, e.b[7], static_cast<int8_t>(e.b[8])); break;
+            default: break;
+            }
+        }
+
+        void habilidades(int jogador, uint16_t btns)
+        {
+            const uint16_t antes = g.l3r3Antes[jogador];
+            g.l3r3Antes[jogador] = btns;
+            if (g.ee == nullptr)
+                return;
+            uint32_t inPlay = 0u, selectPause = 0u, inGameMenu = 0u; // como a janela (ps2_runtime.cpp, N21)
+            std::memcpy(&inPlay, g.ee + 0x4F4B68u, 4u), std::memcpy(&selectPause, g.ee + 0x6BEE2Cu, 4u), std::memcpy(&inGameMenu, g.ee + 0x4C49E8u, 4u);
+            if (inPlay != 1u || selectPause != 0u || inGameMenu != 0u)
+                return;
+            if ((antes & 0x0002u) && !(btns & 0x0002u)) mksm_rpg::useAbility(jogador, 0); // L3
+            if ((antes & 0x0004u) && !(btns & 0x0004u)) mksm_rpg::useAbility(jogador, 1); // R3
+        }
+    }
+
+    bool ativo() { return g.ativo; }
+    int jogadorLocal() { return g.anfitriao ? 0 : 1; }
+    void acao(Acao tipo, int a, int b)
+    {
+        std::lock_guard<std::mutex> lock(g.m);
+        g.acoes.push_back({static_cast<uint8_t>(tipo), static_cast<uint8_t>(a), static_cast<uint8_t>(static_cast<int8_t>(b))});
+    }
+    bool anfitriao() { return g.anfitriao; }
+
+    bool deterministico()
+    {
+        static const bool on = [] { const char *v = std::getenv("MKSM_DETERMINISTICO"); return v && *v == '1'; }();
+        return on;
+    }
+
+    void quadroFixo(uint16_t b1)
+    {
+        if (!g.ee)
+            return;
+        uint16_t b2;
+        {
+            std::lock_guard<std::mutex> lock(g.m);
+            b2 = g.ativo ? static_cast<uint16_t>(g.p2.b[0] | g.p2.b[1] << 8) : g_padButtons[1].load(std::memory_order_relaxed);
+        }
+        mksm_idioma::aplicaJogo(g.ee);
+        mksmQuadroDeterministico(g.ee, b1, b2, ++g.quadroFixo);
+    }
+
+    void iniciar(uint8_t *ee, const std::string &elf, const std::string &cartao, const std::function<void(const char *)> &espera)
+    {
+        g.ee = ee;
+        const char *v = std::getenv("MKSM_ONLINE");
+        if (!v || !*v)
+            return;
+        if (!autoteste())
+        {
+            std::fprintf(stderr, "[online] autoteste falhou: online desligado\n");
+            return;
+        }
+        std::string endereco, porta;
+        bool host = false;
+        if (!parse(v, host, endereco, porta))
+        {
+            std::fprintf(stderr, "[online] MKSM_ONLINE=%s não entendido (hospedar[:porta] ou entrar:<endereço>[:porta])\n", v);
+            return;
+        }
+#if defined(_WIN32)
+        WSADATA wsa;
+        WSAStartup(MAKEWORD(2, 2), &wsa);
+#endif
+        g.anfitriao = host, g.inicio = Relogio::now();
+        if (const char *a = std::getenv("MKSM_ONLINE_ATRASO"))
+            g.atraso = static_cast<uint32_t>(std::clamp(std::atoi(a), 1, 8));
+        sockaddr_storage alvo{};
+        socklen_t alvoLen = 0;
+        if (!host && !resolve(endereco, porta, alvo, alvoLen))
+        {
+            std::fprintf(stderr, "[online] não achei o endereço %s\n", endereco.c_str());
+            return;
+        }
+        const int familia = host ? AF_INET6 : alvo.ss_family;
+        g.sock = abre(familia, host ? static_cast<uint16_t>(std::atoi(porta.c_str())) : 0u);
+        if (g.sock == kSemSock && host) // sem IPv6 no sistema
+            g.sock = abre(AF_INET, static_cast<uint16_t>(std::atoi(porta.c_str())));
+        if (g.sock == kSemSock)
+        {
+            std::fprintf(stderr, "[online] não consegui abrir a porta UDP %s\n", porta.c_str());
+            return;
+        }
+        if (host && !std::getenv("MKSM_RELOGIO"))
+            defineEnv("MKSM_RELOGIO", std::to_string(static_cast<long long>(std::time(nullptr))));
+
+        // Aperto de mão, antes de o jogo começar (até 120 s para o outro aparecer). O convidado manda hello; o anfitrião
+        // responde com welcome (atraso, hora fixa, idioma, widescreen e o tamanho do pacote da sessão: as configurações do
+        // jogo e o cartão de memória, sessao.cpp). O convidado pede os pedaços que faltam até completar, confere o hash,
+        // grava a sessão e manda pronto.
+        const std::string sessao = host ? montaSessao(cartao, dirRpg()) : std::string();
+        const uint64_t elfHash = hashArquivo(elf);
+        const uint32_t partes = static_cast<uint32_t>((sessao.size() + kTamParte - 1u) / kTamParte);
+        std::string recebida;
+        std::vector<bool> tem;
+        uint32_t faltam = 0u;
+        uint64_t esperado = 0u;
+        bool temWelcome = false, conectou = false;
+        uint8_t buf[2048];
+        const auto limite = Relogio::now() + std::chrono::seconds(120);
+        auto ultimoPedido = Relogio::now() - std::chrono::seconds(1), ultimaTela = ultimoPedido;
+        const auto welcome = [&] {
+            Escreve w = cabecalho(kWelcome);
+            w.v(kProto), w.v(g.atraso), w.v(static_cast<uint64_t>(std::strtoull(std::getenv("MKSM_RELOGIO"), nullptr, 10)));
+            char idioma[8]{};
+            std::strncpy(idioma, mksm_idioma::codigo(mksm_idioma::atual()), sizeof(idioma) - 1);
+            w.raw(idioma, sizeof(idioma));
+            w.v(static_cast<uint8_t>(mksmWidescreen()));
+            w.v(static_cast<uint32_t>(sessao.size())), w.v(partes), w.v(hashBytes(sessao.data(), sessao.size())), w.v(elfHash);
+            manda(w);
+        };
+        std::string enderecos;
+        if (host)
+        {
+            const std::string v4 = meuEndereco(AF_INET), v6 = meuEndereco(AF_INET6);
+            enderecos = v4.empty() ? "" : v4;
+            if (!v6.empty() && v6.rfind("fe80", 0) != 0)
+                enderecos += (enderecos.empty() ? "" : "   IPv6: ") + v6;
+        }
+        std::fprintf(stderr, host ? "[online] esperando o convidado na porta UDP %s (este PC: %s)\n" : "[online] conectando em %s:%s\n",
+                     host ? porta.c_str() : endereco.c_str(), host ? (enderecos.empty() ? "?" : enderecos.c_str()) : porta.c_str());
+        while (!conectou && Relogio::now() < limite)
+        {
+            const auto agora = Relogio::now();
+            if (espera && agora - ultimaTela >= std::chrono::milliseconds(100))
+            {
+                char msg[200];
+                if (host)
+                    std::snprintf(msg, sizeof(msg), mksm_idioma::tr("Ko-op online: esperando o convidado na porta UDP %s\nEndereço deste PC: %s"),
+                                  porta.c_str(), enderecos.empty() ? "?" : enderecos.c_str());
+                else if (!temWelcome)
+                    std::snprintf(msg, sizeof(msg), mksm_idioma::tr("Ko-op online: conectando em %s"), endereco.c_str());
+                else
+                    std::snprintf(msg, sizeof(msg), mksm_idioma::tr("Ko-op online: recebendo o cartão do anfitrião (%u%%)"),
+                                  tem.empty() ? 100u : static_cast<unsigned>(100u * (tem.size() - faltam) / tem.size()));
+                espera(msg);
+                ultimaTela = agora;
+            }
+            if (!host && agora - ultimoPedido >= std::chrono::milliseconds(temWelcome ? 40 : 200))
+            {
+                ultimoPedido = agora;
+                g.outro = alvo, g.outroLen = alvoLen;
+                if (!temWelcome)
+                {
+                    Escreve w = cabecalho(kHello);
+                    w.v(kProto);
+                    manda(w);
+                }
+                else // pede até 64 pedaços que faltam
+                {
+                    Escreve w = cabecalho(kMsgPede);
+                    uint8_t n = 0;
+                    const size_t ondeN = w.n;
+                    w.v(n);
+                    for (uint32_t i = 0; i < tem.size() && n < 64u; ++i)
+                        if (!tem[i])
+                            w.v(i), ++n;
+                    std::memcpy(w.b + ondeN, &n, 1);
+                    manda(w);
+                }
+            }
+            size_t n = 0;
+            sockaddr_storage de{};
+            socklen_t deLen = 0;
+            if (!recebe(buf, sizeof(buf), n, de, deLen, 20))
+                continue;
+            Le r{buf, n, 5};
+            const uint8_t tipo = buf[4];
+            if (host)
+            {
+                if (tipo == kHello && r.v<uint32_t>() == kProto && r.ok)
+                {
+                    g.outro = de, g.outroLen = deLen;
+                    welcome();
+                }
+                else if (g.outroLen && doOutro(de) && tipo == kMsgPede)
+                {
+                    const uint8_t k = r.v<uint8_t>();
+                    for (uint8_t i = 0; i < k && r.ok; ++i)
+                    {
+                        const uint32_t idx = r.v<uint32_t>();
+                        if (!r.ok || idx >= partes)
+                            break;
+                        Escreve w = cabecalho(kMsgParte);
+                        const size_t de0 = static_cast<size_t>(idx) * kTamParte, tam = std::min(kTamParte, sessao.size() - de0);
+                        w.v(idx), w.v(static_cast<uint16_t>(tam)), w.raw(sessao.data() + de0, tam);
+                        manda(w);
+                    }
+                }
+                else if (g.outroLen && doOutro(de) && (tipo == kMsgPronto || tipo == kQuadros))
+                    conectou = true; // (quadros: o pronto se perdeu e o convidado já começou)
+            }
+            else if (tipo == kWelcome && !temWelcome)
+            {
+                const uint32_t proto = r.v<uint32_t>(), atraso = r.v<uint32_t>();
+                const uint64_t relogio = r.v<uint64_t>();
+                char idioma[8]{};
+                r.raw(idioma, sizeof(idioma));
+                idioma[sizeof(idioma) - 1] = '\0';
+                const uint8_t wide = r.v<uint8_t>();
+                const uint32_t tamanho = r.v<uint32_t>(), nPartes = r.v<uint32_t>();
+                esperado = r.v<uint64_t>();
+                const uint64_t elfDele = r.v<uint64_t>();
+                if (!r.ok || proto != kProto)
+                {
+                    std::fprintf(stderr, "[online] o anfitrião tem outra versão do online (protocolo %u, aqui %u)\n", proto, kProto);
+                    continue;
+                }
+                if (elfDele != elfHash)
+                    std::fprintf(stderr, "[online] AVISO: o jogo (ELF) do anfitrião é diferente deste: vai dessincronizar\n");
+                if (tamanho > 64u * 1024u * 1024u || nPartes != (tamanho + kTamParte - 1u) / kTamParte)
+                    continue;
+                g.atraso = std::clamp<uint32_t>(atraso, 1u, 8u);
+                defineEnv("MKSM_RELOGIO", std::to_string(relogio));
+                mksmSetWidescreen(wide != 0u); // o fator de aspecto fica na RAM do jogo: o do anfitrião nos dois
+                // Textos do jogo no idioma do anfitrião (ficam na RAM: idiomas diferentes = memórias diferentes)
+                int achou = -1;
+                for (int i = 0; i < mksm_idioma::quantos(); ++i)
+                    if (std::strcmp(mksm_idioma::codigo(i), idioma) == 0)
+                        achou = i;
+                if (achou >= 0)
+                    mksm_idioma::escolhe(achou);
+                else
+                    std::fprintf(stderr, "[online] o idioma do anfitrião (%s) não existe aqui: os textos vão diferir\n", idioma);
+                recebida.assign(tamanho, '\0');
+                tem.assign(nPartes, false);
+                faltam = nPartes;
+                temWelcome = true;
+                ultimoPedido = Relogio::now() - std::chrono::seconds(1);
+            }
+            else if (tipo == kMsgParte && temWelcome)
+            {
+                const uint32_t idx = r.v<uint32_t>();
+                const uint16_t tam = r.v<uint16_t>();
+                if (!r.ok || idx >= tem.size() || tem[idx] || static_cast<size_t>(idx) * kTamParte + tam > recebida.size() || r.at + tam > r.n)
+                    continue;
+                std::memcpy(recebida.data() + static_cast<size_t>(idx) * kTamParte, buf + r.at, tam);
+                tem[idx] = true, --faltam;
+            }
+            if (!host && temWelcome && faltam == 0u)
+            {
+                if (hashBytes(recebida.data(), recebida.size()) != esperado || !aplicaSessao(recebida))
+                {
+                    std::fprintf(stderr, "[online] a sessão do anfitrião chegou errada: pedindo de novo\n");
+                    tem.assign(tem.size(), false), faltam = static_cast<uint32_t>(tem.size());
+                    continue;
+                }
+                for (int i = 0; i < 3; ++i)
+                    manda(cabecalho(kMsgPronto));
+                conectou = true;
+            }
+        }
+        if (!conectou)
+        {
+            std::fprintf(stderr, "[online] ninguém respondeu em 120 s: o jogo segue sozinho\n");
+            fechaSock(g.sock), g.sock = kSemSock;
+            return;
+        }
+        defineEnv("MKSM_DETERMINISTICO", "1");
+        for (uint32_t k = 1; k <= g.atraso; ++k) // os primeiros quadros, antes de qualquer botão chegar: ninguém aperta nada
+            g.local.poe(k, Entrada{}), g.remoto.poe(k, Entrada{});
+        g.ultimoLocal = g.contiguoRemoto = g.atraso;
+        g.ultimoPacote = Relogio::now();
+        g.ativo = true;
+        g.rede = std::thread(lacoRede);
+        std::atexit([] // fechar o jogo: avisa o outro PC e para a thread (thread viva na destruição de g abortaria)
+                    {
+                        g.sair.store(true, std::memory_order_relaxed);
+                        if (g.rede.joinable())
+                            g.rede.join();
+                        manda(cabecalho(kTchau));
+                    });
+        std::fprintf(stderr, "[online] conectado (%s), atraso de %u quadros, hora fixa %s, sessão de %zu bytes\n", host ? "anfitrião" : "convidado",
+                     g.atraso, std::getenv("MKSM_RELOGIO"), host ? sessao.size() : recebida.size());
+    }
+
+    void controle(int port, uint8_t *data)
+    {
+        if (!g.ativo)
+            return;
+        std::unique_lock<std::mutex> lock(g.m);
+        if (port == 0)
+        {
+            const uint32_t k = ++g.quadro;
+            Entrada eu;
+            std::memcpy(eu.b, data + 2, 6);
+            if (!g.acoes.empty()) // uma ação do RPG por quadro (a janela raramente manda mais)
+                std::memcpy(eu.b + 6, g.acoes.front().data(), 3), g.acoes.pop_front();
+            if (g.caiu) // sessão encerrada: o outro jogador fica parado, o local segue no controle dele
+            {
+                (g.anfitriao ? g.p1 : g.p2) = eu, (g.anfitriao ? g.p2 : g.p1) = Entrada{};
+            }
+            else
+            {
+                g.local.poe(k + g.atraso, eu);
+                g.ultimoLocal = k + g.atraso;
+                manda(pacoteQuadros());
+                bool avisou = false;
+                while (!g.caiu && !g.remoto.tem(k))
+                {
+                    g.cv.wait_for(lock, std::chrono::milliseconds(50));
+                    if (!avisou && Relogio::now() - g.ultimoPacote > std::chrono::seconds(3))
+                    {
+                        avisou = true;
+                        std::fprintf(stderr, "[online] sem notícia do outro PC há 3 s (quadro %u): esperando\n", k);
+                    }
+                }
+                const Entrada meu = g.local.de(k), dele = g.caiu && !g.remoto.tem(k) ? Entrada{} : g.remoto.de(k);
+                g.p1 = g.anfitriao ? meu : dele, g.p2 = g.anfitriao ? dele : meu;
+                if (k % kHashCada == 0u && g.ee)
+                {
+                    const uint64_t h = hashRam(g.ee, kRamJogo);
+                    const uint32_t slot = (k / kHashCada) % 64u;
+                    g.meusHashes[slot] = h, g.meusHashesQuadro[slot] = k;
+                    g.hashQuadro = k, g.hashValor = h;
+                }
+            }
+            std::memcpy(data + 2, g.p1.b, 6);
+            const uint16_t b1 = static_cast<uint16_t>(g.p1.b[0] | g.p1.b[1] << 8), b2 = static_cast<uint16_t>(g.p2.b[0] | g.p2.b[1] << 8);
+            const Entrada e1 = g.p1, e2 = g.p2;
+            lock.unlock();
+            aplicaAcao(0, e1), aplicaAcao(1, e2);
+            habilidades(0, b1), habilidades(1, b2);
+            return;
+        }
+        if (port == 1)
+            std::memcpy(data + 2, g.p2.b, 6);
+    }
+
+    std::string status()
+    {
+        if (!g.ativo)
+            return "";
+        std::lock_guard<std::mutex> lock(g.m);
+        char s[160];
+        std::snprintf(s, sizeof(s), mksm_idioma::tr("%s · ping %.0f ms · atraso %u"), mksm_idioma::tr(g.anfitriao ? "Anfitrião" : "Convidado"),
+                      g.pingMs, g.atraso);
+        std::string r = s;
+        if (g.dessinc)
+            r += std::string(" · ") + mksm_idioma::tr("DESSINCRONIA");
+        if (g.caiu)
+            r += std::string(" · ") + mksm_idioma::tr("desconectado");
+        return r;
+    }
+
+    bool autoteste()
+    {
+        bool host = false;
+        std::string e, p;
+        if (!parse("hospedar", host, e, p) || !host || p != "47800") return false;
+        if (!parse("hospedar:5000", host, e, p) || !host || p != "5000") return false;
+        if (!parse("entrar:192.168.0.10", host, e, p) || host || e != "192.168.0.10" || p != "47800") return false;
+        if (!parse("entrar:casa.exemplo:1234", host, e, p) || e != "casa.exemplo" || p != "1234") return false;
+        if (!parse("entrar:[2001:db8::1]:99", host, e, p) || e != "2001:db8::1" || p != "99") return false;
+        if (!parse("entrar:2001:db8::1", host, e, p) || e != "2001:db8::1" || p != "47800") return false;
+        if (parse("entrar:", host, e, p) || parse("xyz", host, e, p)) return false;
+        // caminhos que chegam pela rede (pacote da sessão)
+        if (!caminhoSeguro("BASLUS-21087/icon.sys") || !caminhoSeguro("rpg_mc0_slot1.ini") || caminhoSeguro("../x") ||
+            caminhoSeguro("a/../b") || caminhoSeguro("/etc/passwd") || caminhoSeguro("") || !chaveDoJogo("RPG_XP") || chaveDoJogo("MKSM_ONLINE") ||
+            !chaveDoJogo("MKSM_SKIP_INTRO") || chaveDoJogo("PS2X_VOL_MASTER"))
+            return false;
+        {
+            std::vector<uint8_t> ram(0x772000u, 0);
+            const uint64_t h0 = hashRam(ram.data(), ram.size());
+            ram[0x771684u] = 0x67u;
+            if (hashRam(ram.data(), ram.size()) != h0) return false;
+            ram[0x771688u] = 1u;
+            if (hashRam(ram.data(), ram.size()) == h0) return false;
+        }
+        Anel a;
+        Entrada x;
+        x.b[0] = 0x12;
+        a.poe(5, x);
+        if (!a.tem(5) || a.tem(5 + kAnel) || a.tem(4) || a.tem(0) || a.de(5).b[0] != 0x12) return false;
+        a.poe(5 + kAnel, Entrada{});
+        if (a.tem(5) || !a.tem(5 + kAnel)) return false;
+        // ida e volta de um pacote de quadros (em g, ainda desligado; desfeito no fim)
+        for (uint32_t k = 1; k <= 40; ++k)
+        {
+            Entrada e;
+            e.b[0] = static_cast<uint8_t>(k), e.b[5] = static_cast<uint8_t>(k * 3u), e.b[6] = static_cast<uint8_t>(k == 20u ? kAcaoAtalho : kAcaoNada), e.b[8] = 0xFFu;
+            g.local.poe(k, e);
+        }
+        g.ultimoLocal = 40u, g.ackRemoto = 2u, g.hashQuadro = 60u, g.hashValor = 0x1234u;
+        g.contiguoRemoto = 8u; // do outro já chegaram 1..8 (o pacote leva a confirmação)
+        for (uint32_t k = 1; k <= 8; ++k)
+            g.remoto.poe(k, Entrada{});
+        Escreve w = pacoteQuadros(); // 32 quadros: 9..40 (o limite do pacote)
+        Le r{w.b, w.n, 5};
+        recebeQuadros(r); // o "outro" recebe o nosso: ida e volta no mesmo estado
+        bool ok = r.ok && w.b[4] == kQuadros && g.contiguoRemoto == 40u && g.remoto.de(40).b[0] == 40u && g.remoto.de(9).b[5] == 27u &&
+                  g.ackRemoto == 8u && g.remoto.de(20).b[6] == kAcaoAtalho && static_cast<int8_t>(g.remoto.de(20).b[8]) == -1 && g.remoto.de(21).b[6] == 0u;
+        g.local = Anel{}, g.remoto = Anel{}, g.ultimoLocal = g.ackRemoto = g.contiguoRemoto = g.hashQuadro = 0u;
+        g.hashValor = 0u, g.ecoTs = 0u, g.pingMs = 0.0, g.hashesConferidos = 0u;
+        return ok;
+    }
+}

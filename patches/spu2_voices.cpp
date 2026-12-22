@@ -429,63 +429,135 @@ namespace ps2x::iop::detail
         }
     }
 
-    void spu2RenderVoices(int32_t *stereo, unsigned frames)
+    namespace
     {
-        std::lock_guard<std::mutex> lock(g_mutex);
-        const float level = reverbLevel();
-        g_send.assign(static_cast<size_t>(frames) * 2u, 0.0f);
-        bool sent = false;
-        for (uint32_t coreIndex = 0u; coreIndex < 2u; ++coreIndex)
+        // Advances the voices by `frames` and mixes them into stereo (caller holds g_mutex).
+        void renderLocked(int32_t *stereo, unsigned frames)
         {
-            Core &core = g_cores[coreIndex];
-            const bool effect = level > 0.0f && (core.attr & 0x80u) != 0u;
-            const int32_t mvolL = fixedVolume(core.mvolL), mvolR = fixedVolume(core.mvolR);
-            for (uint32_t index = 0u; index < kVoices; ++index)
+            const float level = reverbLevel();
+            g_send.assign(static_cast<size_t>(frames) * 2u, 0.0f);
+            bool sent = false;
+            for (uint32_t coreIndex = 0u; coreIndex < 2u; ++coreIndex)
             {
-                Voice &voice = core.voices[index];
-                if (voice.phase == Phase::Off)
-                    continue;
-                const bool left = (core.vmixl & (1u << index)) != 0u, right = (core.vmixr & (1u << index)) != 0u;
-                const int32_t volL = left ? fixedVolume(voice.volL) : 0, volR = right ? fixedVolume(voice.volR) : 0;
-                const bool sendL = effect && (core.vmixel & (1u << index)) != 0u, sendR = effect && (core.vmixer & (1u << index)) != 0u;
-                const int32_t sendVolL = fixedVolume(voice.volL), sendVolR = fixedVolume(voice.volR);
-                sent = sent || sendL || sendR;
-                const uint32_t step = std::min<uint32_t>(voice.pitch, 0x3FFFu);
-                for (unsigned frame = 0u; frame < frames && voice.phase != Phase::Off; ++frame)
+                Core &core = g_cores[coreIndex];
+                const bool effect = level > 0.0f && (core.attr & 0x80u) != 0u;
+                const int32_t mvolL = fixedVolume(core.mvolL), mvolR = fixedVolume(core.mvolR);
+                for (uint32_t index = 0u; index < kVoices; ++index)
                 {
-                    voice.counter += step;
-                    while (voice.counter >= 0x1000u && voice.phase != Phase::Off)
+                    Voice &voice = core.voices[index];
+                    if (voice.phase == Phase::Off)
+                        continue;
+                    const bool left = (core.vmixl & (1u << index)) != 0u, right = (core.vmixr & (1u << index)) != 0u;
+                    const int32_t volL = left ? fixedVolume(voice.volL) : 0, volR = right ? fixedVolume(voice.volR) : 0;
+                    const bool sendL = effect && (core.vmixel & (1u << index)) != 0u, sendR = effect && (core.vmixer & (1u << index)) != 0u;
+                    const int32_t sendVolL = fixedVolume(voice.volL), sendVolR = fixedVolume(voice.volR);
+                    sent = sent || sendL || sendR;
+                    const uint32_t step = std::min<uint32_t>(voice.pitch, 0x3FFFu);
+                    for (unsigned frame = 0u; frame < frames && voice.phase != Phase::Off; ++frame)
                     {
-                        voice.counter -= 0x1000u;
-                        std::copy(voice.recent + 1, voice.recent + 4, voice.recent);
-                        voice.recent[3] = nextSample(core, index, voice);
+                        voice.counter += step;
+                        while (voice.counter >= 0x1000u && voice.phase != Phase::Off)
+                        {
+                            voice.counter -= 0x1000u;
+                            std::copy(voice.recent + 1, voice.recent + 4, voice.recent);
+                            voice.recent[3] = nextSample(core, index, voice);
+                        }
+                        const uint32_t i = (voice.counter >> 4) & 0xFFu;
+                        const int32_t sample = ((kGauss[0xFFu - i] * voice.recent[0]) >> 15) + ((kGauss[0x1FFu - i] * voice.recent[1]) >> 15) +
+                                               ((kGauss[0x100u + i] * voice.recent[2]) >> 15) + ((kGauss[i] * voice.recent[3]) >> 15);
+                        const int32_t shaped = sample * voice.envelope >> 15;
+                        stereo[frame * 2u] += (shaped * volL >> 15) * mvolL >> 15;
+                        stereo[frame * 2u + 1u] += (shaped * volR >> 15) * mvolR >> 15;
+                        if (sendL)
+                            g_send[frame * 2u] += static_cast<float>((shaped * sendVolL >> 15) * mvolL >> 15);
+                        if (sendR)
+                            g_send[frame * 2u + 1u] += static_cast<float>((shaped * sendVolR >> 15) * mvolR >> 15);
+                        advanceEnvelope(voice);
                     }
-                    const uint32_t i = (voice.counter >> 4) & 0xFFu;
-                    const int32_t sample = ((kGauss[0xFFu - i] * voice.recent[0]) >> 15) + ((kGauss[0x1FFu - i] * voice.recent[1]) >> 15) +
-                                           ((kGauss[0x100u + i] * voice.recent[2]) >> 15) + ((kGauss[i] * voice.recent[3]) >> 15);
-                    const int32_t shaped = sample * voice.envelope >> 15;
-                    stereo[frame * 2u] += (shaped * volL >> 15) * mvolL >> 15;
-                    stereo[frame * 2u + 1u] += (shaped * volR >> 15) * mvolR >> 15;
-                    if (sendL)
-                        g_send[frame * 2u] += static_cast<float>((shaped * sendVolL >> 15) * mvolL >> 15);
-                    if (sendR)
-                        g_send[frame * 2u + 1u] += static_cast<float>((shaped * sendVolR >> 15) * mvolR >> 15);
-                    advanceEnvelope(voice);
                 }
             }
+            static bool tail = false; // keep running a while after the last send so the echo decays
+            static unsigned tailFrames = 0u;
+            if (sent)
+                tail = true, tailFrames = 0u;
+            if (!tail)
+                return;
+            const float gain = level * 0.25f;
+            for (unsigned frame = 0u; frame < frames; ++frame)
+                for (uint32_t c = 0; c < 2u; ++c)
+                    stereo[frame * 2u + c] += static_cast<int32_t>(g_reverb.process(c, g_send[frame * 2u + c]) * gain);
+            if (!sent && (tailFrames += frames) > 48000u * 3u)
+                tail = false;
         }
-        static bool tail = false; // keep running a while after the last send so the echo decays
-        static unsigned tailFrames = 0u;
-        if (sent)
-            tail = true, tailFrames = 0u;
-        if (!tail)
+
+        // Deterministic mode (MKSM_DETERMINISTICO=1, the online lockstep: PLANO_ONLINE.md O2). The IOP driver reads
+        // ENVX, NAX and ENDX, so voices advanced by the audio thread in real time made the game's RAM depend on the
+        // host's timing. Here the IOP advances them by its own cycles (spu2AdvanceCycles, 768 per 48 kHz frame) and
+        // the audio thread only plays what came out, through a short queue.
+        bool deterministic()
+        {
+            static const bool on = [] { const char *v = std::getenv("MKSM_DETERMINISTICO"); return v && *v == '1'; }();
+            return on;
+        }
+        constexpr uint64_t kIopCyclesPerFrame = 36864000u / 48000u;
+        constexpr uint32_t kQueueFrames = 9600u;  // 200 ms ring
+        constexpr uint32_t kMaxLagFrames = 4800u; // play at most 100 ms behind the guest (a stall drops the excess)
+        std::mutex g_queueMutex;
+        std::vector<int32_t> g_queue(kQueueFrames * 2u), g_chunk;
+        uint64_t g_queueStart = 0u, g_queueSize = 0u; // in frames
+        uint64_t g_cycleBase = 0u;
+        bool g_cycleBaseSet = false;
+    }
+
+    void spu2AdvanceCycles(uint64_t iopCycle)
+    {
+        if (!deterministic())
             return;
-        const float gain = level * 0.25f;
-        for (unsigned frame = 0u; frame < frames; ++frame)
-            for (uint32_t c = 0; c < 2u; ++c)
-                stereo[frame * 2u + c] += static_cast<int32_t>(g_reverb.process(c, g_send[frame * 2u + c]) * gain);
-        if (!sent && (tailFrames += frames) > 48000u * 3u)
-            tail = false;
+        if (!g_cycleBaseSet || iopCycle < g_cycleBase)
+        {
+            g_cycleBase = iopCycle, g_cycleBaseSet = true;
+            return;
+        }
+        const uint64_t frames = (iopCycle - g_cycleBase) / kIopCyclesPerFrame;
+        if (frames == 0u)
+            return;
+        g_cycleBase += frames * kIopCyclesPerFrame;
+        g_chunk.assign(static_cast<size_t>(frames) * 2u, 0);
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            renderLocked(g_chunk.data(), static_cast<unsigned>(frames));
+        }
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        for (uint64_t f = 0u; f < frames; ++f)
+        {
+            if (g_queueSize == kQueueFrames)
+                ++g_queueStart, --g_queueSize;
+            const uint64_t at = (g_queueStart + g_queueSize++) % kQueueFrames;
+            g_queue[at * 2u] = g_chunk[f * 2u], g_queue[at * 2u + 1u] = g_chunk[f * 2u + 1u];
+        }
+    }
+
+    void spu2RenderVoices(int32_t *stereo, unsigned frames)
+    {
+        if (!deterministic())
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            renderLocked(stereo, frames);
+            return;
+        }
+        std::lock_guard<std::mutex> lock(g_queueMutex);
+        if (g_queueSize > frames + kMaxLagFrames) // the guest ran ahead in a burst: keep the latency short
+        {
+            const uint64_t drop = g_queueSize - frames - kMaxLagFrames;
+            g_queueStart += drop, g_queueSize -= drop;
+        }
+        const uint64_t n = std::min<uint64_t>(frames, g_queueSize);
+        for (uint64_t f = 0u; f < n; ++f)
+        {
+            const uint64_t at = (g_queueStart + f) % kQueueFrames;
+            stereo[f * 2u] += g_queue[at * 2u], stereo[f * 2u + 1u] += g_queue[at * 2u + 1u];
+        }
+        g_queueStart += n, g_queueSize -= n; // short of frames (a stall): the rest stays silent
     }
 }
 
@@ -513,5 +585,8 @@ namespace ps2x::iop::detail
         if (ram.size() == g_ram.size())
             g_ram = std::move(ram);
         r.pod(g_cores);
+        g_cycleBaseSet = false;
+        std::lock_guard<std::mutex> queueLock(g_queueMutex);
+        g_queueStart = g_queueSize = 0u;
     }
 }

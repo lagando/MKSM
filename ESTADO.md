@@ -7,6 +7,13 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 22/12: Ko-op online em lockstep (primeira versão, Linux) e o SSD
+
+- **Online (`PLANO_ONLINE.md` O1–O3):** `MKSM_ONLINE=hospedar` num PC e `MKSM_ONLINE=entrar:<endereço>` no outro (no `mksm.ini` ou no ambiente); os dois abrem o jogo e ele começa junto, do boot, com o controle do anfitrião no jogador 1 e o do convidado no 2. Só os botões viajam (UDP, porta 47800), com 2 quadros de atraso. O convidado recebe do anfitrião, antes de o jogo começar, as configurações que mudam o jogo e o cartão de memória com os perfis do RPG (numa pasta `online_sessao/`, sem tocar no dele). **[medido]** Ko-op de 10 min com dois jogos no mesmo PC: 248 hashes conferidos, 0 dessincronias, memórias iguais nas 15.100 leituras do controle.
+- **O que impedia (achado e consertado, `ARQUITETURA.md` §4):** a principal causa era um HACK antigo que simula o `sceCdCallback` da CRI na thread da janela, em tempo real; também as vozes do SPU2 na thread de áudio, a espera ociosa e os prazos do escalonador decididos pelo relógio do PC, e a janela gravando na RAM do jogo (textos, lutadores liberados, widescreen, tela de dificuldade). Tudo atrás de `MKSM_DETERMINISTICO=1` (o online liga sozinho): o jogo normal não muda.
+- **Q4:** os enxertos de golpes saíram do `hookFrame` para `enxertaGolpes()` em `mksm_lutadores.inc` (mesma unidade de compilação, sem mudar o código gerado).
+- **SSD do usuário (21/12):** travas em gravação pesada (`ata3 ... WRITE FPDMA QUEUED ... frozen`) perdiam gravações e zeravam arquivos (o primeiro teste de instalação da 2.0 quebrou por isso); SMART limpo. Regra do udev (espera 120 s, fila 1) e limpeza de espaço; depois disso, o teste de instalação do zip 2.0 do Linux passou.
+
 ## 17/12: versão 2.0 montada
 
 - Zips em `dist/` (Linux 33 MB, Windows 344 MB), saídos do commit das notas (`notas/release_2.0.md`), com o perfil do PGO do Windows refeito no código de hoje (duas rodadas de treino gravadas). Pastas portáteis montadas com os scripts do worktree. Testes de co-op Shao Kahn + Lagando e Lagando + Shao Kahn: golpes de cada um certos, L2 do Lagando do Kung Lao.

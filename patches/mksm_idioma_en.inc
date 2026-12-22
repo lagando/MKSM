@@ -382,4 +382,12 @@ Arte Perfeita = Perfect Art
 +50% de dano dos especiais; -20% de dano de combo = +50% special move damage; -20% combo damage
 Ativa (L3/R3): 8 s com 50% mais dano; recarga 45 s = Active (L3/R3): 8 s with 50% more damage; cooldown 45 s
 Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogadores no Ko-op; recarga 60 s = Active (L3/R3): 10 s with +25% damage and 20% less damage taken, for both players in Ko-op; cooldown 60 s
+Anfitrião = Host
+Convidado = Guest
+%s · ping %.0f ms · atraso %u = %s · ping %.0f ms · delay %u
+DESSINCRONIA = DESYNC
+desconectado = disconnected
+Ko-op online: esperando o convidado na porta UDP %s\nEndereço deste PC: %s = Online Ko-op: waiting for the guest on UDP port %s\nThis PC's address: %s
+Ko-op online: conectando em %s = Online Ko-op: connecting to %s
+Ko-op online: recebendo o cartão do anfitrião (%u%%) = Online Ko-op: receiving the host's memory card (%u%%)
 )IDI";

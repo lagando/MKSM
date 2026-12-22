@@ -86,6 +86,14 @@
     }
     bool selfTest()
     {
+        // trigonometria própria (determinística entre Linux e Windows): perto da da biblioteca
+        for (float x = -20.0f; x <= 20.0f; x += 0.37f)
+            if (std::fabs(senoFixo(x) - std::sin(x)) > 2e-6f || std::fabs(cossenoFixo(x) - std::cos(x)) > 2e-6f)
+                return false;
+        for (float y = -3.0f; y <= 3.0f; y += 0.25f)
+            for (float x = -3.0f; x <= 3.0f; x += 0.25f)
+                if (std::fabs(atan2Fixo(y, x) - std::atan2(y, x)) > 2e-5f && !(x == 0.0f && y == 0.0f))
+                    return false;
         Config c; // os padrões do plano, independentes do mksm.ini
         c.xpFirst = 300, c.xpStep = 100, c.xpAccel = 50, c.maxLevel = 100, c.enemyDamage = c.enemyHealth = 30, c.enemyPerLevel = 0;
         c.xpExtra[0] = c.xpExtra[1] = c.xpExtra[2] = 0; // a tabela abaixo é a curva base; os acréscimos são conferidos depois
