@@ -372,6 +372,19 @@ Two per region, at the tree's ends. When you take the node, the skill goes to th
 | 🔥 Awakened Fury | Fury | 50% more damage | 8 s | 45 s |
 | 📣 War Cry | Fury | +25% damage and 20% less damage taken, for both players in Ko-op | 10 s | 60 s |
 
+<a id="online"></a>
+
+## 🎮 Online Ko-op (beta, next version)
+
+Two PCs play Ko-op over the network as if on the same couch: each PC runs the whole game and they exchange only the buttons of each frame (lockstep), so each one's picture and sound are perfect and the delay is the same for both (2 frames, ~33 ms, on a normal connection). Linux with Windows works.
+
+- **Both need:** this same version and their own copy of the game (the ISO). The host is player 1; the guest is player 2 and plays with the host's memory card and settings (in a copy: the guest's own card is untouched).
+- **Host:** `jogar-online.sh hospedar` (Linux) or `Jogar-online.bat` → H (Windows). The window shows the **invite code** (already copied): send it to your friend (WhatsApp, Discord...). When they send back the **reply code**, paste it in the window with **Ctrl+V**. On Windows, let the firewall allow MKSM.exe when it asks.
+- **Join:** `jogar-online.sh entrar <code>` or `Jogar-online.bat` → E, and paste the invite code. The window shows the reply code (already copied): send it to the host.
+- **Same network (or with UDP port 47800 open, or over IPv6):** you can join directly by the address shown in the host's window (`entrar 192.168.0.10`), without exchanging codes.
+- **On screen:** host/guest, ping and delay in the corner; "DESYNC" if the two games diverge (report it with the log). When starting, the guest measures the ping and raises the delay on a slow connection.
+- **Limits of this version:** both games start together, from the menu (you cannot join in the middle of a match); with CGNAT on both sides (some 4G and ISPs) the code connection may fail: then use IPv6 or the open port. Details and tests: [`PLANO_ONLINE.md`](PLANO_ONLINE.md).
+
 <a id="languages"></a>
 
 ## 🌐 Languages

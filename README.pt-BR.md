@@ -374,6 +374,19 @@ Duas por região, nas pontas da árvore. Ao pegar o nó, a habilidade vai para o
 | 🔥 Fúria Desperta | Fúria | 50% mais dano | 8 s | 45 s |
 | 📣 Grito de Guerra | Fúria | +25% de dano e 20% menos dano recebido, nos dois jogadores no Ko-op | 10 s | 60 s |
 
+<a id="online"></a>
+
+## 🎮 Ko-op online (beta, na próxima versão)
+
+Dois PCs jogam o Ko-op pela rede como se estivessem no mesmo sofá: cada PC roda o jogo inteiro e os dois trocam só os botões de cada quadro (lockstep), então a imagem e o som de cada um são perfeitos e o atraso é igual para os dois (2 quadros, ~33 ms, numa rede comum). Linux com Windows funciona.
+
+- **Os dois precisam:** desta mesma versão e do próprio jogo (o ISO). Quem hospeda é o jogador 1; quem entra é o jogador 2 e joga com o cartão de memória e as configurações de quem hospeda (numa cópia: o cartão dele não muda).
+- **Hospedar:** `jogar-online.sh hospedar` (Linux) ou `Jogar-online.bat` → H (Windows). A janela mostra o **código de convite** (já copiado): mande para o amigo (WhatsApp, Discord...). Quando ele mandar o **código de resposta**, cole na janela com **Ctrl+V**. No Windows, deixe o firewall liberar o MKSM.exe quando ele perguntar.
+- **Entrar:** `jogar-online.sh entrar <código>` ou `Jogar-online.bat` → E, e cole o código de convite. A janela mostra o código de resposta (já copiado): mande para quem hospeda.
+- **Na mesma rede (ou com a porta UDP 47800 aberta, ou por IPv6):** dá para entrar direto pelo endereço que aparece na janela de quem hospeda (`entrar 192.168.0.10`), sem trocar códigos.
+- **Na tela:** no canto, anfitrião/convidado, ping e atraso; "DESSINCRONIA" se os dois jogos divergirem (avise com o log). Ao começar, o convidado mede o ping e aumenta o atraso se a conexão for lenta.
+- **Limites desta versão:** os dois jogos começam juntos, do menu (não dá para entrar no meio de uma partida); com CGNAT dos dois lados (alguns 4G e operadoras) a conexão por código pode não fechar: aí use IPv6 ou a porta aberta. Detalhes e testes: [`PLANO_ONLINE.md`](PLANO_ONLINE.md).
+
 <a id="idiomas"></a>
 
 ## 🌐 Idiomas
