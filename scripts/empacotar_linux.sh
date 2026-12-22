@@ -82,8 +82,8 @@ cat > "$OUT/jogar-online.sh" <<'EOF'
 # código de convite que aparece na janela (já copiado); o convidado entra com ele e manda de volta o código de resposta, que
 # o anfitrião cola na janela (Ctrl+V). Na mesma rede, dá para entrar pelo endereço (porta UDP 47800).
 #   ./jogar-online.sh hospedar                        espera o amigo
-#   ./jogar-online.sh entrar <código ou endereço>     conecta no amigo que hospeda
-# Sem argumentos, pergunta (no terminal, ou numa janela do kdialog/zenity com dois cliques).
+#   ./jogar-online.sh entrar [<código ou endereço>]   conecta no amigo que hospeda (sem o código, o jogo pede na janela)
+# Sem argumentos, pergunta hospedar ou entrar (no terminal, ou numa janela do kdialog/zenity). Dentro do jogo: F1, aba Online.
 d="$(cd "$(dirname "$0")" && pwd)"
 modo=${1:-} endereco=${2:-}
 pergunta() {
@@ -95,10 +95,7 @@ pergunta() {
 [[ -n "$modo" ]] || modo=$(pergunta "Ko-op online: hospedar (h) ou entrar (e)?")
 case "$modo" in
     h* | H*) export MKSM_ONLINE=hospedar ;;
-    e* | E*)
-        [[ -n "$endereco" ]] || endereco=$(pergunta "Código de convite do anfitrião (ou o endereço dele, ex.: 192.168.0.10):")
-        [[ -n "$endereco" ]] || exit 1
-        export MKSM_ONLINE="entrar:$endereco" ;;
+    e* | E*) export MKSM_ONLINE="entrar${endereco:+:$endereco}" ;; # sem o código: o jogo pede na janela (Ctrl+V)
     *) echo "uso: $0 [hospedar | entrar <código ou endereço>]" >&2; exit 2 ;;
 esac
 exec "$d/jogar.sh"

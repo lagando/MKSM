@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
+#include <cerrno>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -42,6 +44,7 @@ static void fechaSock(Sock s) { closesocket(s); }
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <netinet/in.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -113,6 +116,16 @@ namespace mksm_online
             uint32_t ecoTs = 0u;
             Relogio::time_point ecoChegou{};
             double pingMs = 0.0;
+            // Espera pelos botões do outro (O5): quadros que esperaram, a soma e a pior, na janela do relato de 10 s.
+            uint32_t esperas = 0u;
+            double esperaMs = 0.0, esperaPiorMs = 0.0;
+            // Ritmo (O5): a folga do outro no último pacote (botões nossos que ele tinha além do quadro dele), quanto esticar
+            // os próximos vblanks (este PC à frente) e se o jogo esperou o outro desde o último vblank.
+            int folgaDele = 0;
+            std::atomic<int64_t> esticaNs{0};
+            std::atomic<bool> esperouVblank{false};
+            std::atomic<uint32_t> esticados{0}; // vblanks esticados e o total, na janela do relato de 10 s
+            std::atomic<int64_t> esticadoNs{0};
             bool caiu = false;
             std::atomic<bool> sair{false};
             std::thread rede;
@@ -265,6 +278,8 @@ namespace mksm_online
             while (g.remoto.tem(g.contiguoRemoto + 1u))
                 ++g.contiguoRemoto;
             g.ackRemoto = std::max(g.ackRemoto, ack);
+            // O último botão dele é o do quadro dele mais o atraso (o controle manda o pacote logo depois de cada leitura).
+            g.folgaDele = static_cast<int>(static_cast<int64_t>(ack) - (static_cast<int64_t>(primeiro) + n - 1 - g.atraso));
             if (hq != 0u)
             {
                 const uint32_t slot = (hq / kHashCada) % 64u;
@@ -295,7 +310,7 @@ namespace mksm_online
             }
         }
 
-        bool recebe(uint8_t *buf, size_t cap, size_t &n, sockaddr_storage &de, socklen_t &deLen, int esperaMs)
+        bool recebeSoquete(uint8_t *buf, size_t cap, size_t &n, sockaddr_storage &de, socklen_t &deLen, int esperaMs)
         {
 #if defined(_WIN32)
             WSAPOLLFD p{g.sock, POLLRDNORM, 0};
@@ -312,6 +327,67 @@ namespace mksm_online
                 return false;
             n = static_cast<size_t>(k);
             return true;
+        }
+
+        // Teste da rede sem sudo (O5): MKSM_ONLINE_TESTE_REDE=<ida e volta ms>[,<variação ms>[,<perda %>]] nos dois jogos
+        // segura cada pacote recebido por metade da ida e volta, mais um sorteio de até a variação, e descarta a perda pedida.
+        struct RedeTeste { double meia = 0.0, variacao = 0.0, perda = 0.0; bool ligado = false; };
+        const RedeTeste &redeTeste()
+        {
+            static const RedeTeste t = []
+            {
+                RedeTeste r;
+                double volta = 0.0, var = 0.0, perda = 0.0;
+                if (const char *v = std::getenv("MKSM_ONLINE_TESTE_REDE"); v && *v && std::sscanf(v, "%lf,%lf,%lf", &volta, &var, &perda) >= 1)
+                {
+                    r.meia = std::max(0.0, volta / 2.0), r.variacao = std::max(0.0, var), r.perda = std::clamp(perda, 0.0, 100.0) / 100.0;
+                    r.ligado = true;
+                    std::fprintf(stderr, "[online] teste de rede: ida e volta %.0f ms, variação %.0f ms, perda %.0f%%\n", volta, var, perda);
+                }
+                return r;
+            }();
+            return t;
+        }
+        struct Retido { Relogio::time_point solta; std::vector<uint8_t> b; sockaddr_storage de{}; socklen_t deLen = 0; };
+        std::vector<Retido> g_retidos; // uma thread recebe de cada vez (o aperto de mão termina antes da thread de rede)
+        double sorteio() // 0..1; só o teste de rede usa (nada do jogo)
+        {
+            static uint64_t x = static_cast<uint64_t>(Relogio::now().time_since_epoch().count()) | 1u;
+            x ^= x << 13, x ^= x >> 7, x ^= x << 17;
+            return static_cast<double>(x >> 11) / 9007199254740992.0;
+        }
+        bool recebe(uint8_t *buf, size_t cap, size_t &n, sockaddr_storage &de, socklen_t &deLen, int esperaMs)
+        {
+            const RedeTeste &t = redeTeste();
+            if (!t.ligado)
+                return recebeSoquete(buf, cap, n, de, deLen, esperaMs);
+            const auto fim = Relogio::now() + std::chrono::milliseconds(esperaMs);
+            for (;;)
+            {
+                const auto agora = Relogio::now();
+                auto it = std::min_element(g_retidos.begin(), g_retidos.end(), [](const Retido &a, const Retido &b) { return a.solta < b.solta; });
+                if (it != g_retidos.end() && it->solta <= agora)
+                {
+                    n = std::min(cap, it->b.size());
+                    std::memcpy(buf, it->b.data(), n);
+                    de = it->de, deLen = it->deLen;
+                    g_retidos.erase(it);
+                    return true;
+                }
+                if (agora >= fim)
+                    return false;
+                const auto ate = it != g_retidos.end() && it->solta < fim ? it->solta : fim;
+                Retido r;
+                r.b.resize(2048);
+                size_t k = 0;
+                if (!recebeSoquete(r.b.data(), r.b.size(), k, r.de, r.deLen, static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(ate - agora).count()) + 1))
+                    continue;
+                if (sorteio() < t.perda)
+                    continue; // perdido
+                r.b.resize(k);
+                r.solta = Relogio::now() + std::chrono::microseconds(static_cast<int64_t>((t.meia + sorteio() * t.variacao) * 1000.0));
+                g_retidos.push_back(std::move(r));
+            }
         }
 
         uint64_t hashBytes(const void *p, size_t n); // abaixo
@@ -582,8 +658,10 @@ namespace mksm_online
                     if (agora - ultimoRelato >= std::chrono::seconds(10))
                     {
                         ultimoRelato = agora;
-                        std::fprintf(stderr, "[online] quadro %u, ping %.1f ms, hashes conferidos %u, dessincronias %u, correções %u\n", g.quadro,
-                                     g.pingMs, g.hashesConferidos, g.dessinc, g.correcoes);
+                        std::fprintf(stderr, "[online] quadro %u, ping %.1f ms, hashes conferidos %u, dessincronias %u, correções %u, esperas %u (%.0f ms, pior %.1f ms), ritmo %u vblanks (+%.0f ms)\n",
+                                     g.quadro, g.pingMs, g.hashesConferidos, g.dessinc, g.correcoes, g.esperas, g.esperaMs, g.esperaPiorMs,
+                                     g.esticados.exchange(0u), static_cast<double>(g.esticadoNs.exchange(0)) / 1e6);
+                        g.esperas = 0u, g.esperaMs = g.esperaPiorMs = 0.0;
                     }
                     if (!g.caiu && agora - g.ultimoPacote > std::chrono::seconds(30))
                     {
@@ -1062,6 +1140,8 @@ namespace mksm_online
                 if (v.size() > 9 && v[8] == ':') porta = v.substr(9);
                 return v.size() == 8 || v[8] == ':';
             }
+            if (v == "entrar") // sem endereço: a tela de espera pede o código (aba Online da janela, O6)
+                return host = false, endereco.clear(), true;
             if (v.rfind("entrar:", 0) != 0 || v.size() <= 7)
                 return false;
             host = false;
@@ -1078,6 +1158,21 @@ namespace mksm_online
             else
                 endereco = resto; // sem porta (ou IPv6 sem colchetes)
             return !endereco.empty();
+        }
+
+        // O que o convidado colou na tela de espera: tira espaços e quebras de linha (quem copia do WhatsApp leva junto) e aceita
+        // um código de convite ou, com comRede, um endereço que existe.
+        bool coladoValido(std::string colado, std::string &endereco, std::string &porta, bool comRede)
+        {
+            colado.erase(std::remove_if(colado.begin(), colado.end(), [](unsigned char c) { return std::isspace(c) != 0; }), colado.end());
+            bool host = false;
+            uint32_t s = 0;
+            std::vector<Candidato> cs;
+            sockaddr_storage a{};
+            socklen_t al = 0;
+            if (colado.empty() || !parse("entrar:" + colado, host, endereco, porta) || host)
+                return endereco.clear(), false;
+            return decodifica(endereco, s, cs) || (comRede && resolve(endereco, porta, a, al));
         }
 
 
@@ -1174,6 +1269,29 @@ namespace mksm_online
             g.atraso = static_cast<uint32_t>(std::clamp(std::atoi(a), 1, 8));
         sockaddr_storage alvo{};
         socklen_t alvoLen = 0;
+        // "entrar" sem endereço (aba Online da janela, ou o atalho com o código em branco): pede na tela de espera até colarem
+        // um código de convite ou um endereço que existe.
+        for (const char *erro = nullptr; !host && endereco.empty();)
+        {
+            if (!espera)
+                return;
+            std::string msg = mksm_idioma::tr("Ko-op online: cole aqui (Ctrl+V) o código de convite que o anfitrião mandou\n(ou o endereço dele, se for na mesma rede).");
+            if (erro)
+                msg += std::string("\n\n") + erro;
+            static bool avisou = false;
+            if (!avisou)
+                avisou = true, std::fprintf(stderr, "[online] esperando o código de convite na janela (Ctrl+V)\n");
+            std::string colado = espera(msg.c_str(), nullptr);
+            // Teste sem ninguém colar (scripts/teste_online.sh, CODIGO=2): o código de convite num arquivo.
+            if (static const char *arq = std::getenv("MKSM_ONLINE_CODIGO_ARQ"); colado.empty() && arq && *arq)
+                colado = leArquivo(arq);
+            if (colado.find_first_not_of(" \t\r\n") == std::string::npos)
+                continue;
+            if (coladoValido(colado, endereco, porta, true))
+                break;
+            endereco.clear();
+            erro = mksm_idioma::tr("Não reconheci o que foi colado: confira o código e cole de novo.");
+        }
         // Convidado com código de convite (O4) em vez de endereço: os candidatos do anfitrião vêm do código.
         uint32_t sessaoConvite = 0;
         std::vector<Candidato> candidatosDele;
@@ -1545,16 +1663,28 @@ namespace mksm_online
                 g.local.poe(k + g.atraso, eu);
                 g.ultimoLocal = k + g.atraso;
                 manda(pacoteQuadros());
-                bool avisou = false;
-                while (!g.caiu && !g.remoto.tem(k))
+                if (!g.caiu && !g.remoto.tem(k))
                 {
-                    g.cv.wait_for(lock, std::chrono::milliseconds(50));
-                    if (!avisou && Relogio::now() - g.ultimoPacote > std::chrono::seconds(3))
+                    const auto antes = Relogio::now();
+                    bool avisou = false;
+                    while (!g.caiu && !g.remoto.tem(k))
                     {
-                        avisou = true;
-                        std::fprintf(stderr, "[online] sem notícia do outro PC há 3 s (quadro %u): esperando\n", k);
+                        g.cv.wait_for(lock, std::chrono::milliseconds(50));
+                        if (!avisou && Relogio::now() - g.ultimoPacote > std::chrono::seconds(3))
+                        {
+                            avisou = true;
+                            std::fprintf(stderr, "[online] sem notícia do outro PC há 3 s (quadro %u): esperando\n", k);
+                        }
                     }
+                    const double ms = std::chrono::duration<double, std::milli>(Relogio::now() - antes).count();
+                    ++g.esperas, g.esperaMs += ms, g.esperaPiorMs = std::max(g.esperaPiorMs, ms);
+                    g.esperouVblank.store(true, std::memory_order_relaxed);
                 }
+                // O5, ritmo: a minha folga (botões do outro além deste quadro) contra a dele. A diferença é o dobro dos quadros
+                // que este PC está à frente; à frente um quadro ou mais, cada vblank espera 1 ms a mais por meio quadro (até 4).
+                static const bool semRitmo = std::getenv("MKSM_ONLINE_SEM_RITMO") != nullptr;
+                const int frente = g.folgaDele - static_cast<int>(static_cast<int64_t>(g.contiguoRemoto) - k);
+                g.esticaNs.store(!semRitmo && frente >= 2 ? std::min(frente - 1, 4) * 1'000'000 : 0, std::memory_order_relaxed);
                 const Entrada meu = g.local.de(k), dele = g.caiu && !g.remoto.tem(k) ? Entrada{} : g.remoto.de(k);
                 g.p1 = g.anfitriao ? meu : dele, g.p2 = g.anfitriao ? dele : meu;
                 if (k % kHashCada == 0u && g.ee)
@@ -1575,6 +1705,57 @@ namespace mksm_online
         }
         if (port == 1)
             std::memcpy(data + 2, g.p2.b, 6);
+    }
+
+    int64_t ritmo(bool &esperou)
+    {
+        static const bool semRitmo = std::getenv("MKSM_ONLINE_SEM_RITMO") != nullptr;
+        esperou = g.ativo && !semRitmo && g.esperouVblank.exchange(false, std::memory_order_relaxed);
+        const int64_t ns = g.ativo ? g.esticaNs.load(std::memory_order_relaxed) : 0;
+        if (ns > 0)
+            g.esticados.fetch_add(1u, std::memory_order_relaxed), g.esticadoNs.fetch_add(ns, std::memory_order_relaxed);
+        return ns;
+    }
+
+    void reiniciar(const char *valor)
+    {
+        if (g.ativo)
+            return;
+        defineEnv("MKSM_ONLINE", valor);
+        std::fflush(nullptr);
+#if defined(_WIN32)
+        SetEnvironmentVariableA("MKSM_ONLINE", valor); // o bloco do sistema, que o processo novo herda
+        std::vector<wchar_t> exe(32768);
+        GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size()));
+        std::wstring linha = GetCommandLineW();
+        STARTUPINFOW si{};
+        si.cb = sizeof(si);
+        PROCESS_INFORMATION pi{};
+        if (!CreateProcessW(exe.data(), linha.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
+        {
+            std::fprintf(stderr, "[online] não consegui reiniciar o jogo (erro %lu)\n", static_cast<unsigned long>(GetLastError()));
+            return;
+        }
+        CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
+        std::_Exit(0);
+#else
+        // A linha de comando inteira: no portátil, o ld-linux da pasta e o --library-path vêm antes do executável.
+        std::ifstream f("/proc/self/cmdline", std::ios::binary);
+        std::string tudo((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+        f.close();
+        std::vector<char *> argv;
+        for (size_t i = 0; i < tudo.size(); i += std::strlen(tudo.data() + i) + 1)
+            argv.push_back(tudo.data() + i);
+        argv.push_back(nullptr);
+        // No jogo novo só ficam a saída e o log abertos (janela, som e arquivos fecham no exec).
+        std::error_code ec;
+        for (const auto &e : std::filesystem::directory_iterator("/proc/self/fd", ec))
+            if (const int fd = std::atoi(e.path().filename().c_str()); fd > 2)
+                fcntl(fd, F_SETFD, FD_CLOEXEC);
+        if (argv.size() > 1)
+            execv("/proc/self/exe", argv.data());
+        std::fprintf(stderr, "[online] não consegui reiniciar o jogo (%s)\n", std::strerror(errno));
+#endif
     }
 
     std::string status()
@@ -1604,6 +1785,7 @@ namespace mksm_online
         if (!parse("entrar:[2001:db8::1]:99", host, e, p) || e != "2001:db8::1" || p != "99") return false;
         if (!parse("entrar:2001:db8::1", host, e, p) || e != "2001:db8::1" || p != "47800") return false;
         if (parse("entrar:", host, e, p) || parse("xyz", host, e, p)) return false;
+        if (!parse("entrar", host, e, p) || host || !e.empty()) return false;
         if (atrasoPara(0.0, 2u) != 2u || atrasoPara(30.0, 1u) != 2u || atrasoPara(80.0, 2u) != 3u || atrasoPara(120.0, 2u) != 5u ||
             atrasoPara(1000.0, 2u) != 8u || atrasoPara(10.0, 1u) != 1u)
             return false;
@@ -1611,6 +1793,9 @@ namespace mksm_online
             std::vector<Candidato> cs(3), volta;
             candidatoDe("192.168.0.107", 47800, cs[0]), candidatoDe("2804:14c:5b:8e9e::1a2b", 47800, cs[1]), candidatoDe("177.10.200.3", 61234, cs[2]);
             const std::string cod = codifica(0xDEADBEEFu, cs);
+            std::string end, por; // colado com espaço e quebra de linha no fim vale; lixo e vazio não
+            if (!coladoValido(" " + cod + " \r\n", end, por, false) || end != cod || coladoValido("ABC-12", end, por, false) || coladoValido(" \n", end, por, false))
+                return false;
             uint32_t sessao = 0;
             if (!decodifica(cod, sessao, volta) || sessao != 0xDEADBEEFu || volta.size() != 3 || volta[2].porta != 61234 || volta[1].familia != 6 ||
                 std::memcmp(volta[1].addr, cs[1].addr, 16) != 0)
@@ -1663,3 +1848,5 @@ namespace mksm_online
         return ok;
     }
 }
+
+int64_t mksmRitmoOnline(bool &esperou) { return mksm_online::ritmo(esperou); } // EeScheduler.cpp, VBlankStart (O5)

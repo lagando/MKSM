@@ -393,4 +393,15 @@ Ko-op online: descobrindo os endereços deste PC... = Online Ko-op: finding this
 Ko-op online: esperando o convidado (porta UDP %s)\n\nPela internet: mande este código de convite ao amigo (já copiado):\n%s\ne cole aqui (Ctrl+V) o código de resposta que ele mandar.%s\n\nNa mesma rede, ele também pode entrar pelo endereço: %s = Online Ko-op: waiting for the guest (UDP port %s)\n\nOver the internet: send this invite code to your friend (already copied):\n%s\nand paste here (Ctrl+V) the reply code they send back.%s\n\nOn the same network, they can also join by address: %s
 \nCódigo de resposta recebido: conectando... = \nReply code received: connecting...
 Ko-op online: mande este código de resposta ao anfitrião (já copiado):\n%s\n\nConectando... = Online Ko-op: send this reply code to the host (already copied):\n%s\n\nConnecting...
+Ko-op online: cole aqui (Ctrl+V) o código de convite que o anfitrião mandou\n(ou o endereço dele, se for na mesma rede). = Online Ko-op: paste here (Ctrl+V) the invite code the host sent you\n(or the host's address, if you are on the same network).
+Não reconheci o que foi colado: confira o código e cole de novo. = That was not recognized: check the code and paste it again.
+Ko-op pela internet: os dois PCs rodam o jogo e trocam só os botões. = Ko-op over the internet: both PCs run the game and exchange only the buttons.
+O jogo reinicia no modo online (o que não foi salvo no cartão se perde). = The game restarts in online mode (anything not saved to the memory card is lost).
+Hospedar (você é o jogador 1) = Host (you are player 1)
+Hospedar: X de novo para reiniciar = Host: X again to restart
+Entrar com o código do amigo (jogador 2) = Join with your friend's code (player 2)
+Entrar: X de novo para reiniciar = Join: X again to restart
+Não deu para reiniciar: use o jogar-online (Linux) ou o Jogar-online.bat (Windows). = Could not restart: use jogar-online (Linux) or Jogar-online.bat (Windows).
+Para sair do online, feche o jogo e abra de novo. = To leave online play, close the game and open it again.
+Cima/Baixo: escolher   X: confirmar   O ou R3: fechar = Up/Down: choose   X: confirm   O or R3: close
 )IDI";

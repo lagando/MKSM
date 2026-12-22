@@ -7,6 +7,15 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 22/12 (noite): online pela aba do F1, rede simulada e ritmo
+
+- **Aba Online na janela do F1 (`PLANO_ONLINE.md` O6):** Hospedar e Entrar reiniciam o jogo já no modo online (`mksm_online::reiniciar`: `execv` no Linux, `CreateProcessW` no Windows); Entrar pede o código de convite na tela de espera (Ctrl+V). Os atalhos `jogar-online.sh` e `Jogar-online.bat` também deixam o jogo pedir. **[medido]** pelo roteiro da janela, o jogo reinicia hospedando; `CODIGO=2 scripts/teste_online.sh`: conecta e joga 3 min com as memórias iguais.
+- **Rede simulada (`MKSM_ONLINE_TESTE_REDE`, O3/O5) [medido]:** 30, 80 e 160 ms de ida e volta com 2, 5 e 10% de perda: atraso de 2, 4 e 7 quadros, 0 dessincronias, memórias iguais em todas as leituras.
+- **Ritmo (O5):** depois de esperar o outro PC, o relógio do vblank não corre para recuperar, e o PC à frente estica o vblank até 4 ms. **[medido]** sem efeito com os dois a 60; com o convidado bem mais lento, o pior intervalo máximo do anfitrião caiu de 92 para 59 ms, memórias iguais.
+- **Esc não fecha mais o jogo** (`SetExitKey(KEY_NULL)`): era a tecla de sair do raylib e fechava tudo quando se apertava Esc para fechar a janela R3/F1.
+- **Portáteis:** a pasta Linux usa links físicos para o `extraido_full`, como a do Windows (3,3 GB a menos); copiar a pasta para outro PC leva o conteúdo (testado copiando as duas para o `/tmp` e rodando o jogo das cópias). Save novo da luta pesada para a medida do Windows: `capturas/savestates/luta_kitana_mileena_jade.bin` (Linux 71,7 contra Wine 56,4 vsyncs/s sem limite).
+- **SSD:** a regra do udev não valia no boot (o `60-bx500.rules` roda antes do `60-persistent-storage.rules`, que dá o modelo do disco); renomear para `99-bx500.rules` resolve (comando passado ao usuário em 22/12; conferir com `cat /sys/block/sda/device/timeout` depois de reiniciar: 120).
+
 ## 22/12: Ko-op online em lockstep (primeira versão, Linux) e o SSD
 
 - **Online (`PLANO_ONLINE.md` O1–O3):** `MKSM_ONLINE=hospedar` num PC e `MKSM_ONLINE=entrar:<endereço>` no outro (no `mksm.ini` ou no ambiente); os dois abrem o jogo e ele começa junto, do boot, com o controle do anfitrião no jogador 1 e o do convidado no 2. Só os botões viajam (UDP, porta 47800), com 2 quadros de atraso. O convidado recebe do anfitrião, antes de o jogo começar, as configurações que mudam o jogo e o cartão de memória com os perfis do RPG (numa pasta `online_sessao/`, sem tocar no dele). **[medido]** Ko-op de 10 min com dois jogos no mesmo PC: 248 hashes conferidos, 0 dessincronias, memórias iguais nas 15.100 leituras do controle.

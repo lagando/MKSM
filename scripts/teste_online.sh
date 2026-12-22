@@ -11,6 +11,9 @@
 # (Linux contra Windows, PLANO_ONLINE.md O2/O3).
 # CODIGO=1: o convidado entra pelo código de convite (tirado do log do anfitrião) e o anfitrião lê o código de resposta de
 # um arquivo (MKSM_ONLINE_RESPOSTA_ARQ), como se alguém tivesse colado (O4; usa STUN público para o endereço da internet).
+# CODIGO=2: igual, mas o convidado abre com MKSM_ONLINE=entrar (sem código, como pela aba Online do F1) e "cola" o convite
+# na tela de espera (MKSM_ONLINE_CODIGO_ARQ, com espaço e quebra de linha em volta, como quem copia do WhatsApp).
+# CPUS_ANF=<lista> / CPUS_CONV=<lista>: prende cada jogo nessas CPUs (taskset), para um ficar mais lento que o outro (ritmo, O5).
 # uso: [SEG=180] [PORTA=47800] [COOP=1] [WINE=...] [RAIZ=...] scripts/teste_online.sh SAIDA [VAR=valor...]   (VAR=valor vale para os dois)
 set -uo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
@@ -53,16 +56,17 @@ else
     guestPad=(MKSM_AUTO_HOLD="$(golpes 2 20 "$fim")")
 fi
 (cd "$OUT/anfitriao" && env "${comum[@]}" "${hostPad[@]}" MKSM_INI="$OUT/anfitriao/mksm.ini" MKSM_ONLINE="hospedar:$PORTA" MKSM_CARTAO="$OUT/anfitriao/mc0" MKSM_ONLINE_RESPOSTA_ARQ="$OUT/resposta.txt" \
-    MKSM_DET_LOG="$OUT/anfitriao/det.log" "$@" timeout "$SEG" "$EXE" "$ELF" > log.txt 2>&1) &
+    MKSM_DET_LOG="$OUT/anfitriao/det.log" "$@" ${CPUS_ANF:+taskset -c "$CPUS_ANF"} timeout "$SEG" "$EXE" "$ELF" > log.txt 2>&1) &
 host=$!
 entrada="127.0.0.1:$PORTA"
-if [[ ${CODIGO:-0} == 1 ]]; then # espera o código de convite no log do anfitrião
+if [[ ${CODIGO:-0} != 0 ]]; then # espera o código de convite no log do anfitrião
     for _ in $(seq 1 100); do
         entrada=$(grep -ao "código de convite: [0-9A-Z-]*" "$OUT/anfitriao/log.txt" 2>/dev/null | head -1 | cut -d' ' -f4)
         [[ -n "$entrada" ]] && break
         sleep 0.2
     done
     echo "código de convite: $entrada"
+    [[ ${CODIGO:-0} == 2 ]] && printf '  %s \r\n' "$entrada" > "$OUT/convite.txt"
 fi
 sleep 2
 guestExe=("$EXE")
@@ -72,10 +76,10 @@ if [[ -n "${WINE:-}" ]]; then
     guestExe=(wine "$exe")
     export WINEDEBUG=-all
 fi
-(cd "$OUT/convidado" && env "${comum[@]}" "${guestPad[@]}" MKSM_INI="$OUT/convidado/mksm.ini" MKSM_ONLINE="entrar:$entrada" \
-    MKSM_DET_LOG="$OUT/convidado/det.log" "$@" timeout "$SEG" "${guestExe[@]}" "$ELF" > log.txt 2>&1) &
+(cd "$OUT/convidado" && env "${comum[@]}" "${guestPad[@]}" MKSM_INI="$OUT/convidado/mksm.ini" MKSM_ONLINE="entrar$([[ ${CODIGO:-0} == 2 ]] || echo ":$entrada")" \
+    MKSM_ONLINE_CODIGO_ARQ="$OUT/convite.txt" MKSM_DET_LOG="$OUT/convidado/det.log" "$@" ${CPUS_CONV:+taskset -c "$CPUS_CONV"} timeout "$SEG" "${guestExe[@]}" "$ELF" > log.txt 2>&1) &
 guest=$!
-if [[ ${CODIGO:-0} == 1 ]]; then # o código de resposta do convidado vai para o arquivo que o anfitrião lê
+if [[ ${CODIGO:-0} != 0 ]]; then # o código de resposta do convidado vai para o arquivo que o anfitrião lê
     for _ in $(seq 1 100); do
         resposta=$(grep -ao "código de resposta: [0-9A-Z-]*" "$OUT/convidado/log.txt" 2>/dev/null | head -1 | cut -d' ' -f4)
         [[ -n "$resposta" ]] && break

@@ -2582,7 +2582,7 @@ index 67c8184..b074c3f 100644
      void recordViWriteForBranch(uint8_t reg, int32_t oldValue);
      void reportReservedInstruction(bool upper, uint32_t instruction);
 diff --git a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
-index c5e31c4..5a9a8e2 100644
+index c5e31c4..1d0b466 100644
 --- a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
 +++ b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
 @@ -1,4 +1,8 @@
@@ -2594,16 +2594,17 @@ index c5e31c4..5a9a8e2 100644
  
  #include "ps2_log.h"
  #include "ps2_runtime_macros.h"
-@@ -9,6 +13,8 @@
+@@ -9,6 +13,9 @@
  #include <limits>
  #include <stdexcept>
  
 +void mksmVblankDeterministico(uint8_t *rdram); // ps2_runtime.cpp: o HACK do callback de CD da CRI, no modo determinístico
++int64_t mksmRitmoOnline(bool &esperou);         // online/mksm_online.cpp: o ritmo do lockstep (PLANO_ONLINE.md O5)
 +
  namespace
  {
      constexpr int KE_OK = 0;
-@@ -51,6 +57,7 @@ namespace
+@@ -51,6 +58,7 @@ namespace
      }
  
      constexpr uint64_t kVBlankPeriodCycles = microsecondsToEeCycles(16667u);
@@ -2611,7 +2612,7 @@ index c5e31c4..5a9a8e2 100644
      constexpr uint64_t kVBlankDurationCycles = microsecondsToEeCycles(500u);
      constexpr uint64_t kAlarmTickCycles = microsecondsToEeCycles(kAlarmTickMicroseconds);
  
-@@ -111,6 +118,8 @@ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
+@@ -111,6 +119,8 @@ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
      m_timeSliceExpired = false;
      m_insideInterrupt = false;
      m_pendingEeTimerInterrupts = 0u;
@@ -2620,7 +2621,7 @@ index c5e31c4..5a9a8e2 100644
      m_eeCycle = 0u;
      m_sliceEndCycle = kDefaultTimeSliceCycles;
      m_stopRequested.store(false, std::memory_order_release);
-@@ -164,6 +173,11 @@ void EeScheduler::run()
+@@ -164,6 +174,11 @@ void EeScheduler::run()
          {
              break;
          }
@@ -2632,7 +2633,7 @@ index c5e31c4..5a9a8e2 100644
  
          if (m_currentThreadId == 0)
          {
-@@ -274,6 +288,47 @@ void EeScheduler::run()
+@@ -274,6 +289,47 @@ void EeScheduler::run()
              }
              else
              {
@@ -2680,7 +2681,7 @@ index c5e31c4..5a9a8e2 100644
                  m_runtime.reportMissingFunction(m_rdram,
                                                  &context,
                                                  context.pc,
-@@ -384,22 +439,80 @@ bool EeScheduler::checkpointDue(uint32_t cycles) noexcept
+@@ -384,22 +440,80 @@ bool EeScheduler::checkpointDue(uint32_t cycles) noexcept
          return true;
      }
  
@@ -2763,7 +2764,7 @@ index c5e31c4..5a9a8e2 100644
  bool EeScheduler::isExecutingGuest() const noexcept
  {
      return m_guestExecuting.load(std::memory_order_acquire);
-@@ -423,7 +536,7 @@ void EeScheduler::setupCurrentThread(uint32_t stack, uint32_t stackSize, uint32_
+@@ -423,7 +537,7 @@ void EeScheduler::setupCurrentThread(uint32_t stack, uint32_t stackSize, uint32_
  int EeScheduler::createThread(const EeThreadCreateParams &params)
  {
      assertExecutor();
@@ -2772,7 +2773,7 @@ index c5e31c4..5a9a8e2 100644
      {
          return KE_ILLEGAL_PRIORITY;
      }
-@@ -490,6 +603,8 @@ int EeScheduler::startThread(int id, uint32_t arg, const R5900Context &caller, b
+@@ -490,6 +604,8 @@ int EeScheduler::startThread(int id, uint32_t arg, const R5900Context &caller, b
      }
  
      target->context = R5900Context{};
@@ -2781,7 +2782,7 @@ index c5e31c4..5a9a8e2 100644
      target->context.pc = target->entry;
      target->arg = arg;
      target->suspendCount = 0;
-@@ -1549,7 +1664,8 @@ void EeScheduler::publishSnapshot()
+@@ -1549,7 +1665,8 @@ void EeScheduler::publishSnapshot()
  
  void EeScheduler::assertExecutor() const
  {
@@ -2791,7 +2792,7 @@ index c5e31c4..5a9a8e2 100644
  }
  
  int EeScheduler::allocateThreadId()
-@@ -1753,7 +1869,8 @@ void EeScheduler::processPendingEvents()
+@@ -1753,7 +1870,8 @@ void EeScheduler::processPendingEvents()
              dispatchIrq(false, 9u + timer);
          }
      }
@@ -2801,7 +2802,7 @@ index c5e31c4..5a9a8e2 100644
      {
          std::lock_guard lock(m_eventMutex);
          pending.swap(m_events);
-@@ -1775,6 +1892,12 @@ void EeScheduler::processPendingEvents()
+@@ -1775,6 +1893,12 @@ void EeScheduler::processPendingEvents()
  
  void EeScheduler::processDueDeadlines()
  {
@@ -2814,7 +2815,7 @@ index c5e31c4..5a9a8e2 100644
      for (;;)
      {
          std::vector<ScheduledEvent> due;
-@@ -1786,7 +1909,7 @@ void EeScheduler::processDueDeadlines()
+@@ -1786,7 +1910,7 @@ void EeScheduler::processDueDeadlines()
              {
                  if (item.deadlineCycle <= m_eeCycle &&
                      (pacingDeadline == std::chrono::steady_clock::time_point{} ||
@@ -2823,7 +2824,7 @@ index c5e31c4..5a9a8e2 100644
                  {
                      pacingDeadline = item.hostDeadline;
                  }
-@@ -1798,7 +1921,7 @@ void EeScheduler::processDueDeadlines()
+@@ -1798,7 +1922,7 @@ void EeScheduler::processDueDeadlines()
                  return;
              }
  
@@ -2832,7 +2833,7 @@ index c5e31c4..5a9a8e2 100644
              {
                  m_eventCv.wait_until(lock, pacingDeadline, [this]()
                                       { return !m_events.empty() ||
-@@ -1814,7 +1937,7 @@ void EeScheduler::processDueDeadlines()
+@@ -1814,7 +1938,7 @@ void EeScheduler::processDueDeadlines()
              auto firstFuture = std::partition(m_deadlines.begin(), m_deadlines.end(),
                                                [this, pacedNow](const ScheduledEvent &item)
                                                { return item.deadlineCycle <= m_eeCycle &&
@@ -2841,7 +2842,7 @@ index c5e31c4..5a9a8e2 100644
              due.insert(due.end(),
                         std::make_move_iterator(m_deadlines.begin()),
                         std::make_move_iterator(firstFuture));
-@@ -1847,11 +1970,20 @@ void EeScheduler::processDueDeadlines()
+@@ -1847,11 +1971,30 @@ void EeScheduler::processDueDeadlines()
          {
              if (scheduled.event.type == EeEventType::VBlankStart)
              {
@@ -2854,6 +2855,16 @@ index c5e31c4..5a9a8e2 100644
 +                const auto hostNow = std::chrono::steady_clock::now();
 +                if (hostNow - hostBase > 30 * kVBlankPeriod)
 +                    hostBase = hostNow;
++                // Online (PLANO_ONLINE.md O5): depois de esperar os botões do outro PC, o relógio recomeça de agora (correr
++                // para recuperar levaria este PC à frente e a esperar de novo, aos trancos), e o PC à frente estica o vblank.
++                if (cyclesOnly)
++                {
++                    bool esperou = false;
++                    const int64_t estica = mksmRitmoOnline(esperou);
++                    if (esperou && hostNow > hostBase)
++                        hostBase = hostNow;
++                    hostBase += std::chrono::nanoseconds(estica);
++                }
                  scheduleEvent(scheduled.deadlineCycle + kVBlankDurationCycles,
 -                              scheduled.hostDeadline + kVBlankDuration,
 +                              hostBase + kVBlankDuration,
@@ -2864,7 +2875,7 @@ index c5e31c4..5a9a8e2 100644
                                EeEvent{EeEventType::VBlankStart, 0, 0});
              }
              processEvent(scheduled.event);
-@@ -1867,7 +1999,15 @@ void EeScheduler::processEvent(const EeEvent &event)
+@@ -1867,7 +2010,15 @@ void EeScheduler::processEvent(const EeEvent &event)
          requestStop();
          break;
      case EeEventType::VBlankStart:
@@ -2880,7 +2891,7 @@ index c5e31c4..5a9a8e2 100644
          m_runtime.memory().gs().vsyncTick.store(m_vsyncTick, std::memory_order_release);
          if ((m_vsyncTick & 1u) != 0u)
          {
-@@ -1996,6 +2136,7 @@ void EeScheduler::writeGuestU32(uint32_t address, uint32_t value)
+@@ -1996,6 +2147,7 @@ void EeScheduler::writeGuestU32(uint32_t address, uint32_t value)
  
  void EeScheduler::waitForEvent()
  {
@@ -2888,7 +2899,7 @@ index c5e31c4..5a9a8e2 100644
      std::unique_lock lock(m_eventMutex);
      if (!m_events.empty() || m_stopRequested.load(std::memory_order_acquire))
      {
-@@ -2029,10 +2170,15 @@ void EeScheduler::waitForEvent()
+@@ -2029,10 +2181,15 @@ void EeScheduler::waitForEvent()
      if (hasTimerDeadline)
      {
          const auto timerHostDeadline = std::chrono::steady_clock::now() + eeCyclesToHostDuration(timerCycles);
@@ -2906,7 +2917,7 @@ index c5e31c4..5a9a8e2 100644
          }
      }
  
-@@ -2071,6 +2217,7 @@ void EeScheduler::updateNextDeadline()
+@@ -2071,6 +2228,7 @@ void EeScheduler::updateNextDeadline()
      if (m_deadlines.empty())
      {
          m_nextDeadlineCycle.store(0u, std::memory_order_release);
@@ -2914,7 +2925,7 @@ index c5e31c4..5a9a8e2 100644
          return;
      }
      const auto it = std::min_element(m_deadlines.begin(), m_deadlines.end(),
-@@ -2082,6 +2229,8 @@ void EeScheduler::updateNextDeadline()
+@@ -2082,6 +2240,8 @@ void EeScheduler::updateNextDeadline()
                                           }
                                           return left.sequence < right.sequence;
                                       });
@@ -7835,7 +7846,7 @@ index 8590f14..20460f6 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..f6ee827 100644
+index 45cb9d2..813f5d1 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -7958,7 +7969,7 @@ index 45cb9d2..f6ee827 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +429,1636 @@ namespace
+@@ -373,10 +429,1681 @@ namespace
      }
  }
  
@@ -8130,7 +8141,8 @@ index 45cb9d2..f6ee827 100644
 +    // "Controles" tab: which player is edited, that player's device, one row per binding, then these
 +    enum CtlRow { CtlPlayer, CtlDevice, CtlFirstBinding, CtlReset = CtlFirstBinding + kPadBindingCount, CtlClose, CtlRowCount };
 +    enum RpgRow { RpgSlotL3, RpgSlotR3, RpgRespec, RpgClose, RpgRowCount }; // "RPG" tab: nível, XP, resumo, atalhos das habilidades
-+    enum { TabGfx, TabCtl, TabRpg, TabTree, TabCount };
++    enum OnlineRow { OnlineHost, OnlineJoin, OnlineClose, OnlineRowCount }; // "Online" tab (PLANO_ONLINE.md O6)
++    enum { TabGfx, TabCtl, TabOnline, TabRpg, TabTree, TabCount }; // RPG e Árvore por último: só num jogo RPG
 +    // Lutador do jogo novo (tela de dificuldade, L1/R1): o jogo guarda o de cada jogador no save (save+0xCC e
 +    // save+0xD0) e o carrega ao montar a sala (func_1CEE00). Números achados carregando cada um no Goro's Lair.
 +    struct Fighter { int id; const char *name; const char *tag; }; // tag: aviso pequeno embaixo do nome, ou nullptr
@@ -8198,6 +8210,7 @@ index 45cb9d2..f6ee827 100644
 +    struct GfxMenu
 +    {
 +        bool open = false, waitRelease = false, saveTried = false, saved = false, captureArmed = false, confirmReset = false;
++        bool onlineFailed = false; // aba Online: o reinício não deu certo
 +        int row = 0, tab = 0; // TabGfx, TabCtl, TabRpg
 +        int rpgPlayer = 0;    // aba RPG: de qual jogador (o do controle que abriu a janela)
 +        int capture = -1;     // Controles row waiting for a button or key
@@ -8399,7 +8412,7 @@ index 45cb9d2..f6ee827 100644
 +        g_gfxMenu.saved = saveGfx();
 +    }
 +
-+    // Test harness: MKSM_GFX_SCRIPT="188o,190d,191l,194c" presses o(pen/R3) u d l r x c(lose) q e (L1/R1) at those seconds;
++    // Test harness: MKSM_GFX_SCRIPT="188o,190d,191l,194c" presses o(pen/R3) f(F1, anywhere) u d l r x c(lose) q e (L1/R1) at those seconds;
 +    // z/Z zoom out/in on the tree tab, h/j use the L3/R3 ability of player 1 in a fight.
 +    char gfxScriptStep()
 +    {
@@ -8884,7 +8897,7 @@ index 45cb9d2..f6ee827 100644
 +        {
 +            const bool r3Pad2 = allowR3 && boundPressed(1, "R3"); // o jogador 2 abre com o R3 do controle dele (o mapeado)
 +            m.pad = r3Pad2 ? 1 : 0;
-+            if (IsKeyPressed(KEY_F1) || r3Pad2 || (allowR3 && (step == 'o' || boundPressed(0, "R3"))))
++            if (IsKeyPressed(KEY_F1) || step == 'f' || r3Pad2 || (allowR3 && (step == 'o' || boundPressed(0, "R3"))))
 +            {
 +                m.open = true, m.row = 0, m.confirmReset = false;
 +                m.rpgPlayer = m.ctlPlayer = m.pad; // cada jogador vê só o próprio RPG: o do controle que abriu a janela
@@ -8908,7 +8921,8 @@ index 45cb9d2..f6ee827 100644
 +                m.tab = (m.tab + tabs - 1) % tabs, m.row = 0, m.confirmReset = false;
 +            if (pressed(GAMEPAD_BUTTON_RIGHT_TRIGGER_1))
 +                m.tab = (m.tab + 1) % tabs, m.row = 0, m.confirmReset = false;
-+            const int rows = m.tab == TabGfx ? static_cast<int>(RowCount) : m.tab == TabCtl ? static_cast<int>(CtlRowCount) : static_cast<int>(RpgRowCount);
++            const int rows = m.tab == TabGfx ? static_cast<int>(RowCount) : m.tab == TabCtl ? static_cast<int>(CtlRowCount)
++                           : m.tab == TabOnline ? static_cast<int>(OnlineRowCount) : static_cast<int>(RpgRowCount);
 +            const int oldRow = m.row;
 +            const bool up = pressed(GAMEPAD_BUTTON_LEFT_FACE_UP), down = pressed(GAMEPAD_BUTTON_LEFT_FACE_DOWN);
 +            if (up && m.tab != TabTree)
@@ -8917,6 +8931,8 @@ index 45cb9d2..f6ee827 100644
 +                m.row = (m.row + 1) % rows;
 +            if (m.tab == TabRpg && !rpg.active) // save normal: só a mensagem e "Fechar"
 +                m.row = RpgClose;
++            if (m.tab == TabOnline && mksm_online::ativo()) // na sessão: só o estado e "Fechar"
++                m.row = OnlineClose;
 +            if (m.row != oldRow)
 +                m.confirmReset = false;
 +            const bool left = pressed(GAMEPAD_BUTTON_LEFT_FACE_LEFT);
@@ -8924,7 +8940,8 @@ index 45cb9d2..f6ee827 100644
 +            const bool accept = pressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
 +            const bool back = pressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT) || pressed(GAMEPAD_BUTTON_RIGHT_THUMB) ||
 +                              IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_F1);
-+            const int closeRow = m.tab == TabGfx ? static_cast<int>(RowClose) : m.tab == TabCtl ? static_cast<int>(CtlClose) : static_cast<int>(RpgClose);
++            const int closeRow = m.tab == TabGfx ? static_cast<int>(RowClose) : m.tab == TabCtl ? static_cast<int>(CtlClose)
++                               : m.tab == TabOnline ? static_cast<int>(OnlineClose) : static_cast<int>(RpgClose);
 +            if (back || (accept && m.tab != TabTree && m.row == closeRow))
 +                m.open = false;
 +
@@ -8947,6 +8964,15 @@ index 45cb9d2..f6ee827 100644
 +                {
 +                    if (m.confirmReset)
 +                        rpgRespec(m.rpgPlayer);
++                    m.confirmReset = !m.confirmReset;
++                }
++            }
++            else if (m.tab == TabOnline)
++            {
++                if (accept && (m.row == OnlineHost || m.row == OnlineJoin)) // X duas vezes: o jogo reinicia já no modo online
++                {
++                    if (m.confirmReset)
++                        mksm_online::reiniciar(m.row == OnlineHost ? "hospedar" : "entrar"), m.onlineFailed = true; // voltou: não reiniciou
 +                    m.confirmReset = !m.confirmReset;
 +                }
 +            }
@@ -9105,12 +9131,13 @@ index 45cb9d2..f6ee827 100644
 +            return;
 +        }
 +        // The Controles tab has more rows: a smaller font keeps the panel inside the picture.
-+        const int rowCount = m.tab == TabGfx ? static_cast<int>(RowCount) : m.tab == TabCtl ? static_cast<int>(CtlRowCount) : static_cast<int>(RpgRowCount);
++        const int rowCount = m.tab == TabGfx ? static_cast<int>(RowCount) : m.tab == TabCtl ? static_cast<int>(CtlRowCount)
++                           : m.tab == TabOnline ? static_cast<int>(OnlineRowCount) : static_cast<int>(RpgRowCount);
 +        // Controles: 26 linhas; letra e espaço menores para caber com as 3 linhas de ajuda
 +        const int rowFont = m.tab != TabCtl ? font : static_cast<int>(std::max(10.0f, area.height / 52.0f));
 +        const float line = rowFont * (m.tab == TabCtl ? 1.38f : 1.55f);
 +        const std::vector<std::string> summary = m.tab == TabRpg && rpg.active ? mksm_rpg::effectSummary(m.rpgPlayer) : std::vector<std::string>{};
-+        float width = std::min(area.width * 0.92f, font * 32.0f), height = line * (rowCount + (m.tab == TabRpg ? 4.0f : 0.0f)) + font * (m.tab == TabCtl ? 7.5f : 6.5f);
++        float width = std::min(area.width * 0.92f, font * 32.0f), height = line * (rowCount + (m.tab == TabRpg ? 4.0f : m.tab == TabOnline ? 2.5f : 0.0f)) + font * (m.tab == TabCtl ? 7.5f : 6.5f);
 +        if (m.tab == TabRpg) // o resumo da árvore tem tamanho variável
 +            height += static_cast<float>(summary.size() + 2) * line * 0.8f;
 +        if (m.tab == TabTree) // a árvore ocupa quase toda a imagem
@@ -9122,7 +9149,7 @@ index 45cb9d2..f6ee827 100644
 +        const int left = static_cast<int>(panel.x + font), right = static_cast<int>(panel.x + panel.width - font);
 +        const int small = std::max(10, font * 3 / 4);
 +        int y = static_cast<int>(panel.y + font * 0.8f);
-+        const char *tabs[TabCount] = {tr("Gráfico"), tr("Controles"), "RPG", tr("Árvore")};
++        const char *tabs[TabCount] = {tr("Gráfico"), tr("Controles"), "Online", "RPG", tr("Árvore")};
 +        for (int t = 0, x = left; t < (rpg.active ? static_cast<int>(TabCount) : static_cast<int>(TabRpg)); ++t)
 +        {
 +            DrawText(tabs[t], x, y, font + font / 4, t == m.tab ? gold : dim);
@@ -9209,6 +9236,30 @@ index 45cb9d2..f6ee827 100644
 +                drawRow(RpgClose, "Fechar", "");
 +            }
 +        }
++        else if (m.tab == TabOnline) // Ko-op pela internet (PLANO_ONLINE.md O6): a sessão começa do boot, então o jogo reinicia
++        {
++            if (mksm_online::ativo())
++            {
++                DrawText(mksm_online::status().c_str(), left, y, rowFont, gold);
++                y += static_cast<int>(line);
++                DrawText(tr("Para sair do online, feche o jogo e abra de novo."), left, y, small, dim);
++                y += static_cast<int>(line * 1.5f);
++                drawRow(OnlineClose, "Fechar", "");
++            }
++            else
++            {
++                DrawText(tr("Ko-op pela internet: os dois PCs rodam o jogo e trocam só os botões."), left, y, small, text);
++                y += static_cast<int>(line * 0.8f);
++                DrawText(tr("O jogo reinicia no modo online (o que não foi salvo no cartão se perde)."), left, y, small, dim);
++                y += static_cast<int>(line * 1.2f);
++                const bool again = m.confirmReset;
++                drawRow(OnlineHost, again && m.row == OnlineHost ? "Hospedar: X de novo para reiniciar" : "Hospedar (você é o jogador 1)", "");
++                drawRow(OnlineJoin, again && m.row == OnlineJoin ? "Entrar: X de novo para reiniciar" : "Entrar com o código do amigo (jogador 2)", "");
++                drawRow(OnlineClose, "Fechar", "");
++                if (m.onlineFailed)
++                    DrawText(tr("Não deu para reiniciar: use o jogar-online (Linux) ou o Jogar-online.bat (Windows)."), left, y, small, gold), y += static_cast<int>(line);
++            }
++        }
 +        else if (m.tab == TabGfx)
 +        {
 +            const auto onOff = [](bool on) { return on ? "Ligada" : "Desligada"; };
@@ -9263,6 +9314,11 @@ index 45cb9d2..f6ee827 100644
 +            y += static_cast<int>(small * 1.5f);
 +            DrawText(tr(rpg.coop ? "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar   (o outro jogador: R3 no controle dele)"
 +                                 : "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar"), left, y, small, dim);
++            return;
++        }
++        if (m.tab == TabOnline)
++        {
++            DrawText(tr("Cima/Baixo: escolher   X: confirmar   O ou R3: fechar"), left, y, small, dim);
 +            return;
 +        }
 +        if (m.tab == TabGfx)
@@ -9597,7 +9653,7 @@ index 45cb9d2..f6ee827 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +2069,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +2114,10 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -9622,7 +9678,7 @@ index 45cb9d2..f6ee827 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +2085,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +2130,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -9650,7 +9706,7 @@ index 45cb9d2..f6ee827 100644
          return;
      }
  
-@@ -450,13 +2126,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +2171,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -9687,7 +9743,7 @@ index 45cb9d2..f6ee827 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +2164,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +2209,34 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -9723,7 +9779,7 @@ index 45cb9d2..f6ee827 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +2203,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +2248,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -9732,7 +9788,7 @@ index 45cb9d2..f6ee827 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +2225,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +2270,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -9743,7 +9799,7 @@ index 45cb9d2..f6ee827 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +2251,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +2296,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -9753,7 +9809,7 @@ index 45cb9d2..f6ee827 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -666,44 +2391,64 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -666,44 +2436,64 @@ bool PS2Runtime::syncCoreSubsystems()
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
      m_gifArbiter.setProcessPacketFn([this](const uint8_t *data, uint32_t size)
@@ -9849,7 +9905,7 @@ index 45cb9d2..f6ee827 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2476,76 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2521,77 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -9867,6 +9923,7 @@ index 45cb9d2..f6ee827 100644
 +        }
 +#endif
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title);
++        SetExitKey(KEY_NULL); // Esc fecha a janela R3/F1, não o jogo (o padrão do raylib saía e perdia o que não foi salvo)
 +        // Twice the PS2 picture when the monitor has room for it.
 +        if (GetMonitorHeight(GetCurrentMonitor()) >= 1080)
 +            SetWindowSize(FB_WIDTH * 2, DEFAULT_DISPLAY_HEIGHT * 2);
@@ -9895,8 +9952,7 @@ index 45cb9d2..f6ee827 100644
 +                std::fprintf(stderr, "[pgo] perfil gravado aos %d s\n", at);
 +                std::_Exit(0);
 +            }).detach();
- #endif
--        SetTargetFPS(60);
++#endif
 +        mksm_det::registra(m_memory.getRDRAM(), m_memory.getScratchpad(), m_memory.getIOPRAM()); // PLANO_ONLINE.md, O1
 +        // Test harness: PS2X_DUMP_RAM_AT="70,74" writes ram_<s>.bin (32 MB) and vu1_<s>.bin at those seconds.
 +        if (const char *dumpAt = std::getenv("PS2X_DUMP_RAM_AT"))
@@ -9923,12 +9979,13 @@ index 45cb9d2..f6ee827 100644
 +                }
 +            }).detach();
 +        }
-+#endif
+ #endif
+-        SetTargetFPS(60);
 +        SetTargetFPS(gfx().vsync ? 240 : 60); // com vsync quem segura o ritmo é a troca do buffer (applyVsync)
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -972,8 +2781,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2827,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -9939,7 +9996,7 @@ index 45cb9d2..f6ee827 100644
      }
  
      LoadedModule module;
-@@ -2214,6 +4023,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +4069,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -9951,7 +10008,7 @@ index 45cb9d2..f6ee827 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2341,6 +4155,22 @@ void PS2Runtime::HandleIntegerOverflow(R5900Context *ctx)
+@@ -2341,6 +4201,24 @@ void PS2Runtime::HandleIntegerOverflow(R5900Context *ctx)
  
  void PS2Runtime::run()
  {
@@ -9962,6 +10019,8 @@ index 45cb9d2..f6ee827 100644
 +                             static std::string copiado; // o código vai para a área de transferência uma vez (o usuário pode copiar outra coisa depois)
 +                             if (copiar && copiado != copiar)
 +                                 SetClipboardText(copiar), copiado = copiar;
++                             if (WindowShouldClose()) // fechou a janela esperando o outro PC: sai do jogo
++                                 std::fflush(nullptr), std::_Exit(0);
 +                             BeginDrawing();
 +                             ClearBackground(BLACK);
 +                             DrawText(msg, 24, 24, 20, RAYWHITE);
@@ -9974,7 +10033,7 @@ index 45cb9d2..f6ee827 100644
      m_stopRequested.store(false, std::memory_order_relaxed);
      ps2_stubs::resetSifState();
      resetIop();
-@@ -2360,13 +4190,16 @@ void PS2Runtime::run()
+@@ -2360,13 +4238,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9991,7 +10050,7 @@ index 45cb9d2..f6ee827 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4221,50 @@ void PS2Runtime::run()
+@@ -2388,9 +4269,50 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -10043,7 +10102,7 @@ index 45cb9d2..f6ee827 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4275,239 @@ void PS2Runtime::run()
+@@ -2401,25 +4323,239 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -10297,7 +10356,7 @@ index 45cb9d2..f6ee827 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4518,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4566,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -10506,7 +10565,7 @@ index 45cb9d2..f6ee827 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4736,35 @@ void PS2Runtime::run()
+@@ -2470,3 +4784,35 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

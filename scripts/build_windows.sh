@@ -85,20 +85,19 @@ crlf > "$OUT/Jogar-online.bat" <<'EOF'
 rem Ko-op online: os dois PCs com esta mesma versao e o proprio jogo. Quem hospeda e o jogador 1; quem entra, o 2, e joga
 rem com o cartao de memoria de quem hospeda (numa copia: o dele nao muda). Pela internet, sem mexer no roteador: quem
 rem hospeda manda o codigo de convite da janela (ja copiado); quem entra usa o codigo e manda de volta o de resposta, que
-rem quem hospeda cola na janela (Ctrl+V). Deixe o Windows liberar o MKSM.exe na rede quando ele perguntar.
+rem quem hospeda cola na janela (Ctrl+V). Deixe o Windows liberar o MKSM.exe na rede quando ele perguntar. Dentro do
+rem jogo da para fazer o mesmo: F1, aba Online.
 setlocal
 set "D=%~dp0"
 echo Ko-op online
 echo   H = hospedar: voce e o jogador 1; a janela mostra o codigo de convite para mandar ao amigo
-echo   E = entrar: o amigo hospeda e te manda o codigo de convite; voce e o jogador 2
+echo   E = entrar: o amigo hospeda e te manda o codigo de convite; voce cola na janela do jogo (Ctrl+V) e e o jogador 2
 choice /c HE /m "Hospedar ou entrar"
 if errorlevel 2 goto entrar
 set "MKSM_ONLINE=hospedar"
 goto jogar
 :entrar
-set /p "ENDERECO=Codigo de convite (ou o endereco de quem hospeda, ex.: 192.168.0.10): "
-if "%ENDERECO%"=="" exit /b 1
-set "MKSM_ONLINE=entrar:%ENDERECO%"
+set "MKSM_ONLINE=entrar"
 :jogar
 call "%D%Jogar.bat"
 EOF

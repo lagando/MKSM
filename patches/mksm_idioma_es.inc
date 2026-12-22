@@ -1337,4 +1337,15 @@ Ko-op online: descobrindo os endereços deste PC... = Ko-op en línea: buscando 
 Ko-op online: esperando o convidado (porta UDP %s)\n\nPela internet: mande este código de convite ao amigo (já copiado):\n%s\ne cole aqui (Ctrl+V) o código de resposta que ele mandar.%s\n\nNa mesma rede, ele também pode entrar pelo endereço: %s = Ko-op en línea: esperando al invitado (puerto UDP %s)\n\nPor internet: envía este código de invitación a tu amigo (ya copiado):\n%s\ny pega aquí (Ctrl+V) el código de respuesta que te mande.%s\n\nEn la misma red, también puede entrar por la dirección: %s
 \nCódigo de resposta recebido: conectando... = \nCódigo de respuesta recibido: conectando...
 Ko-op online: mande este código de resposta ao anfitrião (já copiado):\n%s\n\nConectando... = Ko-op en línea: envía este código de respuesta al anfitrión (ya copiado):\n%s\n\nConectando...
+Ko-op online: cole aqui (Ctrl+V) o código de convite que o anfitrião mandou\n(ou o endereço dele, se for na mesma rede). = Ko-op en línea: pega aquí (Ctrl+V) el código de invitación que te mandó el anfitrión\n(o su dirección, si están en la misma red).
+Não reconheci o que foi colado: confira o código e cole de novo. = No reconocí lo que se pegó: revisa el código y pégalo de nuevo.
+Ko-op pela internet: os dois PCs rodam o jogo e trocam só os botões. = Ko-op por internet: los dos PC ejecutan el juego y solo intercambian los botones.
+O jogo reinicia no modo online (o que não foi salvo no cartão se perde). = El juego se reinicia en modo en línea (lo que no se guardó en la tarjeta se pierde).
+Hospedar (você é o jogador 1) = Hospedar (eres el jugador 1)
+Hospedar: X de novo para reiniciar = Hospedar: X otra vez para reiniciar
+Entrar com o código do amigo (jogador 2) = Entrar con el código del amigo (jugador 2)
+Entrar: X de novo para reiniciar = Entrar: X otra vez para reiniciar
+Não deu para reiniciar: use o jogar-online (Linux) ou o Jogar-online.bat (Windows). = No se pudo reiniciar: usa jogar-online (Linux) o Jogar-online.bat (Windows).
+Para sair do online, feche o jogo e abra de novo. = Para salir del modo en línea, cierra el juego y ábrelo de nuevo.
+Cima/Baixo: escolher   X: confirmar   O ou R3: fechar = Arriba/Abajo: elegir   X: confirmar   O o R3: cerrar
 )IDI";
