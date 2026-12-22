@@ -127,8 +127,8 @@ EOF
 crlf > "$OUT/Medir-automatico.bat" <<'EOF'
 @echo off
 rem Medida automatica: abre o jogo sozinho e mede (PLANO_WINDOWS.md W7). Nao mexa no teclado nem no controle.
-rem Cada versao: primeira luta pela rotina de botoes (~2 min) e, se existir savestate_luta_subzero.bin nesta pasta, a
-rem luta do Sub-Zero (~1,5 min). Versoes (~11 min): atual; prioridade (threads pesadas acima do normal, PS2X_PRIO=1);
+rem Cada versao: primeira luta pela rotina de botoes (~2 min) e, se existir savestate_luta_pesada.bin nesta pasta, a
+rem luta pesada (Kitana, Mileena e Jade, ~1,5 min). Versoes (~11 min): atual; prioridade (threads pesadas acima do normal, PS2X_PRIO=1);
 rem fixar (threads presas em nucleos, PS2X_PIN=1); e bin\MKSM_comparar.exe, se existir. Tudo vai para medidas\
 rem (DLLs do Windows em medidas\dlls, plano de energia, CPU e placa em medidas\sistema.txt); o seu mksm.ini e o seu
 rem savestate.bin nao sao tocados.
@@ -140,7 +140,7 @@ for %%f in (ntdll.dll ucrtbase.dll kernelbase.dll kernel32.dll win32u.dll) do co
 powershell -NoProfile -Command "powercfg /getactivescheme; Get-CimInstance Win32_Processor | Format-List Name,NumberOfCores,NumberOfLogicalProcessors,MaxClockSpeed; Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion; Get-CimInstance Win32_Battery | Format-List BatteryStatus,EstimatedChargeRemaining; Get-CimInstance Win32_OperatingSystem | Format-List Caption,Version" > "%M%\sistema.txt" 2>&1
 if exist "%D%mksm.ini" copy /y "%D%mksm.ini" "%M%\mksm.ini" >nul
 if exist "%M%\savestate.bin" del "%M%\savestate.bin"
-if exist "%D%savestate_luta_subzero.bin" copy /y "%D%savestate_luta_subzero.bin" "%M%\savestate.bin" >nul
+if exist "%D%savestate_luta_pesada.bin" copy /y "%D%savestate_luta_pesada.bin" "%M%\savestate.bin" >nul
 if exist "%M%\mksm.ini" for /f "usebackq eol=# tokens=1,* delims==" %%a in ("%M%\mksm.ini") do set "%%a=%%b"
 set "MKSM_INI=%M%\mksm.ini"
 set "PS2X_PERF=1"
@@ -169,7 +169,7 @@ taskkill /im %1 /f >nul 2>&1
 ping -n 4 127.0.0.1 >nul
 if exist "%D%jogo\amostras_windows.txt" move /y "%D%jogo\amostras_windows.txt" "%M%\amostras_%2_r5.txt" >nul
 if not exist "%M%\savestate.bin" goto :fim
-echo [%2] luta do Sub-Zero automatica (~1,5 min). Nao mexa em nada.
+echo [%2] luta pesada automatica (~1,5 min). Nao mexa em nada.
 set "MKSM_AUTO_PAD="
 set "MKSM_AUTO_PAD_UNTIL="
 set "MKSM_AUTO_HOLD="
@@ -183,8 +183,10 @@ if exist "%D%jogo\amostras_windows.txt" move /y "%D%jogo\amostras_windows.txt" "
 endlocal
 exit /b 0
 EOF
-# O save da luta do Sub-Zero (dados do jogo: fica fora do git) vai junto quando existe aqui.
-[ -f "$RAIZ/capturas/savestates/luta_subzero.bin" ] && cp "$RAIZ/capturas/savestates/luta_subzero.bin" "$OUT/savestate_luta_subzero.bin"
+# O save da luta pesada (Kitana, Mileena e Jade, sala 0xC3; dados do jogo: fica fora do git) vai junto quando existe aqui.
+# (O da luta do Sub-Zero era do formato antigo de save state, que o jogo não carrega mais.)
+rm -f "$OUT/savestate_luta_subzero.bin"
+[ -f "$RAIZ/capturas/savestates/luta_kitana_mileena_jade.bin" ] && cp "$RAIZ/capturas/savestates/luta_kitana_mileena_jade.bin" "$OUT/savestate_luta_pesada.bin"
 
 if [[ ! -f "$OUT/mksm.ini" ]]; then  # o jogo regrava as chaves gráficas e mantém o resto
   { echo "# Configuração do jogo: tire o # da frente de uma linha VAR=valor para usar."

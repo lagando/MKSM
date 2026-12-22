@@ -173,6 +173,10 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 - **Custo:** o laço que chama os blocos (`VU1Interpreter::run`) está declarado no `ps2_vu1.h`, que o `ps2_runtime.h` inclui: recompila o código gerado nos dois sistemas (horas). Fazer junto com outra mudança que também recompile. No Linux o atributo é vazio (nada muda); o laço não pode ter limpeza de exceção (o MinGW recusa `sysv_abi` com `.seh_handlerdata`).
 - **Verificar:** `objdump` sem `movaps %xmm6..15` no caminho do bloco; luta pesada no Wine, 3 pares.
 
+### Medida de 22/12 (luta pesada nova)
+- O save da luta do Sub-Zero (`luta_subzero.bin`) era do formato antigo de save state e o jogo não carrega mais. Novo: `capturas/savestates/luta_kitana_mileena_jade.bin` (sala `0xC3`, Liu Kang contra Kitana, Mileena e Jade; `MKSM_SALA=0xC3 MKSM_LUTADOR=0`, gravado no Linux; carrega no `.exe` com `MKSM_SAVESTATE_IGNORE_EXE=1`). O `Medir-automatico.bat` usa ele como `savestate_luta_pesada.bin`.
+- **Vazão sem limite de velocidade** (`PS2X_UNCAPPED=1`, média dos últimos 30 s depois da carga, 3 rodadas): **Linux 71,7, Wine 56,4** vsyncs/s (21% atrás). `perf` no Wine (15 s): GameThread 40% das amostras, GSHwWorker 27%, VU1Thread 23%, janela e frontend 10%; na GameThread, `ntdll` (esperas e travas) ~18% do tempo dela e `ucrtbase` ~6%; `ucrtbase` também em ~15% da VU1 e da GSHwWorker (o `memcpy` do Wine). Como as DLLs do Wine são outras, a W7 continua sendo o próximo passo.
+
 ## 5. Ordem de agora
 
 - **Sem o usuário:** nada que valha a pena sem antes ver o perfil do Windows de verdade (W7). A W13 precisa do PowerShell dentro do Wine (o `powershell.exe` do Wine é só um esqueleto): baixar o PowerShell 7 pede o OK do usuário.
