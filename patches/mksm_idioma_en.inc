@@ -387,7 +387,10 @@ Convidado = Guest
 %s · ping %.0f ms · atraso %u = %s · ping %.0f ms · delay %u
 DESSINCRONIA = DESYNC
 desconectado = disconnected
-Ko-op online: esperando o convidado na porta UDP %s\nEndereço deste PC: %s = Online Ko-op: waiting for the guest on UDP port %s\nThis PC's address: %s
 Ko-op online: conectando em %s = Online Ko-op: connecting to %s
 Ko-op online: recebendo o cartão do anfitrião (%u%%) = Online Ko-op: receiving the host's memory card (%u%%)
+Ko-op online: descobrindo os endereços deste PC... = Online Ko-op: finding this PC's addresses...
+Ko-op online: esperando o convidado (porta UDP %s)\n\nPela internet: mande este código de convite ao amigo (já copiado):\n%s\ne cole aqui (Ctrl+V) o código de resposta que ele mandar.%s\n\nNa mesma rede, ele também pode entrar pelo endereço: %s = Online Ko-op: waiting for the guest (UDP port %s)\n\nOver the internet: send this invite code to your friend (already copied):\n%s\nand paste here (Ctrl+V) the reply code they send back.%s\n\nOn the same network, they can also join by address: %s
+\nCódigo de resposta recebido: conectando... = \nReply code received: connecting...
+Ko-op online: mande este código de resposta ao anfitrião (já copiado):\n%s\n\nConectando... = Online Ko-op: send this reply code to the host (already copied):\n%s\n\nConnecting...
 )IDI";

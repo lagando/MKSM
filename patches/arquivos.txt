@@ -54,3 +54,4 @@ mksm_mods.cpp                ps2xRuntime/src/lib
 mksm_lutadores.inc           ps2xRuntime/src/lib
 mksm_online.h                ps2xRuntime/src/lib/online
 mksm_online.cpp              ps2xRuntime/src/lib/online
+mksm_trig.h                  ps2xRuntime/src/lib

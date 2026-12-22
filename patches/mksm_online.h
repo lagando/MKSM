@@ -11,8 +11,10 @@ namespace mksm_online
     // Lê MKSM_ONLINE (hospedar[:porta] ou entrar:<endereço>[:porta]); ligado, conecta antes de o jogo começar (bloqueia até
     // conectar ou desistir), liga o modo determinístico (MKSM_DETERMINISTICO) e combina a hora fixa com o outro PC.
     // elf e cartao: o arquivo do jogo (o hash vai no aperto de mão) e a pasta do cartão de memória (o do anfitrião vai para o
-    // convidado). espera: desenha um aviso na janela enquanto espera o outro PC (chamado a cada ~100 ms).
-    void iniciar(uint8_t *ee, const std::string &elf, const std::string &cartao, const std::function<void(const char *)> &espera);
+    // convidado). espera: desenha o aviso na janela enquanto espera o outro PC (~30 vezes por segundo), põe `copiar` na área
+    // de transferência (o código de convite ou de resposta) e devolve o texto colado com Ctrl+V ("" se nada).
+    using Espera = std::function<std::string(const char *aviso, const char *copiar)>;
+    void iniciar(uint8_t *ee, const std::string &elf, const std::string &cartao, const Espera &espera);
     bool ativo();
     // Modo determinístico (MKSM_DETERMINISTICO=1; o online liga sozinho): o que grava na RAM do jogo por fora tem de cair
     // num ponto fixo. Os textos traduzidos (mksm_idioma::aplicaJogo) saem da thread da janela e vêm para cá, chamado na

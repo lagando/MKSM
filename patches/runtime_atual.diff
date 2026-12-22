@@ -681,7 +681,7 @@ index 11b53b6..35bfea4 100644
          void reset() noexcept;
  
 diff --git a/ps2xIOP/src/emulator/iop_emulator.cpp b/ps2xIOP/src/emulator/iop_emulator.cpp
-index e5f63a9..d796c6e 100644
+index e5f63a9..6db76a2 100644
 --- a/ps2xIOP/src/emulator/iop_emulator.cpp
 +++ b/ps2xIOP/src/emulator/iop_emulator.cpp
 @@ -1,6 +1,9 @@
@@ -873,10 +873,11 @@ index e5f63a9..d796c6e 100644
                  if (!step(cpu))
                      break;
                  if (!servicingDmaInterrupts && !pendingDmaInterrupts.empty())
-@@ -480,10 +549,29 @@ namespace ps2x::iop::detail
+@@ -480,12 +549,37 @@ namespace ps2x::iop::detail
              return callFunction(address, a0, a1, a2, a3, gp, instructionBudget);
          }
  
+-        // Not that good to use exception handling for control flow but will do for now
 +        // An RPC server runs inline (callFunction, no IOP thread), so its WaitSema/WaitEventFlag cannot
 +        // block. The wait there is libsd's for its SPU2 DMA (sceSdVoiceTrans, called by SNDFI when it
 +        // loads a sound bank), whose interrupt sets the flag. Without this the wait failed at once
@@ -895,16 +896,24 @@ index e5f63a9..d796c6e 100644
 +            }
 +        }
 +
-         // Not that good to use exception handling for control flow but will do for now
++        // Runs after every interpreted instruction: the check stays inline (hot path), the map walk is not inlined.
          void servicePendingDmaInterrupts()
          {
 -            if (servicingDmaInterrupts || pendingDmaInterrupts.empty())
-+            // Runs after every interpreted instruction: skip the map walk until one is due.
 +            if (servicingDmaInterrupts || totalCycles < nextDmaDue)
                  return;
++            serviceDueDmaInterrupts();
++        }
  
++        // Not that good to use exception handling for control flow but will do for now
++        // noinline: runCpu is System V on Windows and MinGW rejects exception cleanups in it (iop_jit.h); inlined there
++        // (a stale PGO profile, 22/12), this broke the Windows build.
++        [[gnu::noinline]] void serviceDueDmaInterrupts()
++        {
              servicingDmaInterrupts = true;
-@@ -499,10 +587,16 @@ namespace ps2x::iop::detail
+ 
+             std::vector<int> completed;
+@@ -499,10 +593,16 @@ namespace ps2x::iop::detail
                  completed.push_back(it->first);
                  it = pendingDmaInterrupts.erase(it);
              }
@@ -921,7 +930,25 @@ index e5f63a9..d796c6e 100644
              }
              catch (...)
              {
-@@ -553,10 +647,22 @@ namespace ps2x::iop::detail
+@@ -512,11 +612,15 @@ namespace ps2x::iop::detail
+             servicingDmaInterrupts = false;
+         }
+ 
+-        void servicePendingGuestCallbacks()
++        void servicePendingGuestCallbacks() // the check inline, the work not (as servicePendingDmaInterrupts)
+         {
+-            if (servicingGuestCallbacks || pendingGuestCallbacks.empty())
++            if (servicingGuestCallbacks || pendingGuestCallbacks.empty() || pendingGuestCallbacks.begin()->first > totalCycles)
+                 return;
++            serviceDueGuestCallbacks();
++        }
+ 
++        [[gnu::noinline]] void serviceDueGuestCallbacks()
++        {
+             std::vector<ScheduledGuestCallback> callbacks;
+             for (auto it = pendingGuestCallbacks.begin(); it != pendingGuestCallbacks.end();)
+             {
+@@ -553,10 +657,22 @@ namespace ps2x::iop::detail
              servicingGuestCallbacks = false;
          }
  
@@ -945,7 +972,7 @@ index e5f63a9..d796c6e 100644
                  const uint64_t target = totalCycles + cycles;
                  while (totalCycles < target)
                  {
-@@ -577,10 +683,24 @@ namespace ps2x::iop::detail
+@@ -577,10 +693,24 @@ namespace ps2x::iop::detail
                      }
                      const uint64_t before = totalCycles;
                      runCpu(next->cpu, static_cast<uint32_t>(std::min<uint64_t>(kDefaultSlice, target - totalCycles)));
@@ -970,7 +997,7 @@ index e5f63a9..d796c6e 100644
              }
              catch (...)
              {
-@@ -692,10 +812,12 @@ namespace ps2x::iop::detail
+@@ -692,10 +822,12 @@ namespace ps2x::iop::detail
          IopTimrman timrman;
          IopIoman ioman;
          IopCpuCore cpuCore;
@@ -983,7 +1010,7 @@ index e5f63a9..d796c6e 100644
          std::multimap<uint64_t, ScheduledGuestCallback> pendingGuestCallbacks;
          uint32_t nextModuleId = 1;
          uint32_t moduleCursor = kModuleLoadBase;
-@@ -712,6 +834,121 @@ namespace ps2x::iop::detail
+@@ -712,6 +844,121 @@ namespace ps2x::iop::detail
          GuestCallback checkKelfPathCallback;
      };
  
@@ -1105,7 +1132,7 @@ index e5f63a9..d796c6e 100644
      IopEmulator::IopEmulator(IopHost &host)
          : m_impl(std::make_unique<Impl>(host))
      {
-@@ -741,11 +978,17 @@ namespace ps2x::iop::detail
+@@ -741,11 +988,17 @@ namespace ps2x::iop::detail
  
      void IopEmulator::runEeCycles(uint64_t eeCycles) noexcept
      {
@@ -3470,6 +3497,122 @@ index b1bb6d8..499ab51 100644
          for (size_t i = 0; i < pairCount; ++i)
          {
              runtime->gs().writeRegister(static_cast<uint8_t>(pairs[i].reg & 0xFFu), pairs[i].value);
+diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/LibC.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/LibC.cpp
+index d467c4b..61ba46a 100644
+--- a/ps2xRuntime/src/lib/Kernel/Stubs/LibC.cpp
++++ b/ps2xRuntime/src/lib/Kernel/Stubs/LibC.cpp
+@@ -1,3 +1,4 @@
++#include "../../mksm_trig.h"
+ #include "Common.h"
+ #include "LibC.h"
+ #include "ps2_log.h"
+@@ -925,7 +926,7 @@ namespace ps2_stubs
+     void sin(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+     {
+         float arg = ctx->f[12];
+-        ctx->f[0] = ::sinf(arg);
++        ctx->f[0] = mksm_trig::senoJogo(arg); // no online, determinístico entre Linux e Windows (mksm_trig.h)
+     }
+ 
+     void __kernel_sinf(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+@@ -933,20 +934,20 @@ namespace ps2_stubs
+         const float x = ctx->f[12];
+         const float y = ctx->f[13];
+         const int32_t iy = static_cast<int32_t>(getRegU32(ctx, 4));
+-        ctx->f[0] = ::sinf(x + (iy != 0 ? y : 0.0f));
++        ctx->f[0] = mksm_trig::senoJogo(x + (iy != 0 ? y : 0.0f)); // no online, o mesmo no Linux e no Windows (mksm_trig.h)
+     }
+ 
+     void cos(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+     {
+         float arg = ctx->f[12];
+-        ctx->f[0] = ::cosf(arg);
++        ctx->f[0] = mksm_trig::cossenoJogo(arg);
+     }
+ 
+     void __kernel_cosf(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+     {
+         const float x = ctx->f[12];
+         const float y = ctx->f[13];
+-        ctx->f[0] = ::cosf(x + y);
++        ctx->f[0] = mksm_trig::cossenoJogo(x + y); // no online, o mesmo no Linux e no Windows (mksm_trig.h)
+     }
+ 
+     void __ieee754_rem_pio2f(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+@@ -982,7 +983,7 @@ namespace ps2_stubs
+     {
+         float y = ctx->f[12];
+         float x = ctx->f[14];
+-        ctx->f[0] = ::atan2f(y, x);
++        ctx->f[0] = mksm_trig::atan2Jogo(y, x);
+     }
+ 
+     void pow(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+@@ -1046,7 +1047,7 @@ namespace ps2_stubs
+             uint32_t raw = getRegU32(ctx, 4);
+             std::memcpy(&in, &raw, sizeof(in));
+         }
+-        const float out = std::atan(in);
++        const float out = mksm_trig::atanJogo(in);
+         if (ctx)
+         {
+             ctx->f[0] = out;
+@@ -1080,14 +1081,53 @@ namespace ps2_stubs
+         setReturnU32(ctx, 0u);
+     }
+ 
++    // rand/srand do jogo com o algoritmo da glibc (random() TYPE_3: 31 palavras, separação 3, 310 descartes), aqui dentro:
++    // o std::rand do Windows (msvcrt) dá outra sequência, e no Ko-op online o Linux e o Windows dessincronizavam já no boot
++    // (uma tabela de 256 sorteios em 0x756E90, PLANO_ONLINE.md O2). No Linux sai a mesma sequência de antes, e nenhum
++    // rand() do PC (de uma biblioteca) mexe na do jogo.
++    namespace
++    {
++        struct RandGlibc
++        {
++            int32_t r[31];
++            int f = 3, b = 0;
++            RandGlibc() { semeia(1u); }
++            void semeia(uint32_t seed)
++            {
++                int32_t word = seed == 0u ? 1 : static_cast<int32_t>(seed);
++                r[0] = word;
++                for (int i = 1; i < 31; ++i)
++                {
++                    const int32_t hi = word / 127773, lo = word % 127773;
++                    word = 16807 * lo - 2836 * hi;
++                    if (word < 0)
++                        word += 2147483647;
++                    r[i] = word;
++                }
++                f = 3, b = 0;
++                for (int i = 0; i < 310; ++i)
++                    proximo();
++            }
++            uint32_t proximo()
++            {
++                const uint32_t v = static_cast<uint32_t>(r[f]) + static_cast<uint32_t>(r[b]);
++                r[f] = static_cast<int32_t>(v);
++                f = f + 1 == 31 ? 0 : f + 1;
++                b = b + 1 == 31 ? 0 : b + 1;
++                return v >> 1;
++            }
++        };
++        RandGlibc g_randJogo;
++    }
++
+     void rand(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+     {
+-        setReturnS32(ctx, std::rand() & 0x7FFF);
++        setReturnS32(ctx, static_cast<int32_t>(g_randJogo.proximo() & 0x7FFF));
+     }
+ 
+     void srand(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+     {
+-        std::srand(getRegU32(ctx, 4));
++        g_randJogo.semeia(getRegU32(ctx, 4));
+         setReturnS32(ctx, 0);
+     }
+ 
 diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/MPEG.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/MPEG.cpp
 index 44eaef4..22b24e9 100644
 --- a/ps2xRuntime/src/lib/Kernel/Stubs/MPEG.cpp
@@ -4235,6 +4378,68 @@ index dc975ed..835c24f 100644
 +        r.pod(g_sifCmdBuffer), r.pod(g_sifSysCmdBuffer), r.pod(g_sifCmdInitialized);
 +    }
 +}
+diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/VU.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/VU.cpp
+index b7840d4..5f4fb8c 100644
+--- a/ps2xRuntime/src/lib/Kernel/Stubs/VU.cpp
++++ b/ps2xRuntime/src/lib/Kernel/Stubs/VU.cpp
+@@ -1,3 +1,4 @@
++#include "../../mksm_trig.h" // no online, seno e cosseno determinísticos (Linux e Windows iguais)
+ #include "Common.h"
+ #include "VU.h"
+ 
+@@ -120,8 +121,8 @@ namespace ps2_stubs
+         {
+             float rot[16]{};
+             makeIdentityMatrix(rot);
+-            const float cs = std::cos(angle);
+-            const float sn = std::sin(angle);
++            const float cs = mksm_trig::cossenoJogo(angle);
++            const float sn = mksm_trig::senoJogo(angle);
+             if (axis == 2)
+             {
+                 rot[0] = cs;
+@@ -506,7 +507,7 @@ namespace ps2_stubs
+     {
+         const uint32_t dstAddr = getRegU32(ctx, 4);
+         const float angle = ctx ? ctx->f[12] : 0.0f;
+-        float out[4] = {std::cos(angle), std::sin(angle), 0.0f, 0.0f};
++        float out[4] = {mksm_trig::cossenoJogo(angle), mksm_trig::senoJogo(angle), 0.0f, 0.0f};
+         (void)writeVuVec4f(rdram, dstAddr, out);
+         setReturnS32(ctx, 0);
+     }
+@@ -829,8 +830,8 @@ namespace ps2_stubs
+         if (readVuMatrix4f(rdram, srcAddr, src))
+         {
+             makeIdentityMatrix(rot);
+-            const float cs = std::cos(angle);
+-            const float sn = std::sin(angle);
++            const float cs = mksm_trig::cossenoJogo(angle);
++            const float sn = mksm_trig::senoJogo(angle);
+             rot[5] = cs;
+             rot[6] = sn;
+             rot[9] = -sn;
+@@ -850,8 +851,8 @@ namespace ps2_stubs
+         if (readVuMatrix4f(rdram, srcAddr, src))
+         {
+             makeIdentityMatrix(rot);
+-            const float cs = std::cos(angle);
+-            const float sn = std::sin(angle);
++            const float cs = mksm_trig::cossenoJogo(angle);
++            const float sn = mksm_trig::senoJogo(angle);
+             rot[0] = cs;
+             rot[2] = -sn;
+             rot[8] = sn;
+@@ -871,8 +872,8 @@ namespace ps2_stubs
+         if (readVuMatrix4f(rdram, srcAddr, src))
+         {
+             makeIdentityMatrix(rot);
+-            const float cs = std::cos(angle);
+-            const float sn = std::sin(angle);
++            const float cs = mksm_trig::cossenoJogo(angle);
++            const float sn = mksm_trig::senoJogo(angle);
+             rot[0] = cs;
+             rot[1] = sn;
+             rot[4] = -sn;
 diff --git a/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/State.h b/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/State.h
 index d6b7549..f1bfda0 100644
 --- a/ps2xRuntime/src/lib/Kernel/Syscalls/Helpers/State.h
@@ -7630,7 +7835,7 @@ index 8590f14..20460f6 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..9f254ab 100644
+index 45cb9d2..ca6e413 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -9746,22 +9951,29 @@ index 45cb9d2..9f254ab 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2341,6 +4155,14 @@ void PS2Runtime::HandleIntegerOverflow(R5900Context *ctx)
+@@ -2341,6 +4155,21 @@ void PS2Runtime::HandleIntegerOverflow(R5900Context *ctx)
  
  void PS2Runtime::run()
  {
 +    // MKSM_ONLINE: conecta no outro PC antes de o jogo começar (PLANO_ONLINE.md O3), com o aviso na janela enquanto espera
-+    mksm_online::iniciar(m_memory.getRDRAM(), getIoPaths().elfPath.string(), getIoPaths().mcRoot.string(), [](const char *msg)
++    mksm_online::iniciar(m_memory.getRDRAM(), getIoPaths().elfPath.string(), getIoPaths().mcRoot.string(), [](const char *msg, const char *copiar) -> std::string
 +                         {
++                             static std::string copiado; // o código vai para a área de transferência uma vez (o usuário pode copiar outra coisa depois)
++                             if (copiar && copiado != copiar)
++                                 SetClipboardText(copiar), copiado = copiar;
 +                             BeginDrawing();
 +                             ClearBackground(BLACK);
 +                             DrawText(msg, 24, 24, 20, RAYWHITE);
 +                             EndDrawing();
++                             if ((IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) && IsKeyPressed(KEY_V))
++                                 if (const char *c = GetClipboardText())
++                                     return c;
++                             return {};
 +                         });
      m_stopRequested.store(false, std::memory_order_relaxed);
      ps2_stubs::resetSifState();
      resetIop();
-@@ -2360,13 +4182,16 @@ void PS2Runtime::run()
+@@ -2360,13 +4189,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -9778,7 +9990,7 @@ index 45cb9d2..9f254ab 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4213,50 @@ void PS2Runtime::run()
+@@ -2388,9 +4220,50 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -9830,7 +10042,7 @@ index 45cb9d2..9f254ab 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4267,239 @@ void PS2Runtime::run()
+@@ -2401,25 +4274,239 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -10084,7 +10296,7 @@ index 45cb9d2..9f254ab 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4510,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4517,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -10293,7 +10505,7 @@ index 45cb9d2..9f254ab 100644
  
          if (WindowShouldClose())
          {
-@@ -2470,3 +4728,35 @@ void PS2Runtime::run()
+@@ -2470,3 +4735,35 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

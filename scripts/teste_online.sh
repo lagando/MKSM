@@ -9,6 +9,8 @@
 # roteiro) e depois os dois andam e batem até o fim, cada um com a sua sequência (tempos em leituras: 50 por "segundo").
 # WINE=<pasta com o MKSM.exe ou ps2EntryRunner.exe do Windows e as DLLs do FFmpeg>: o convidado roda o .exe pelo Wine
 # (Linux contra Windows, PLANO_ONLINE.md O2/O3).
+# CODIGO=1: o convidado entra pelo código de convite (tirado do log do anfitrião) e o anfitrião lê o código de resposta de
+# um arquivo (MKSM_ONLINE_RESPOSTA_ARQ), como se alguém tivesse colado (O4; usa STUN público para o endereço da internet).
 # uso: [SEG=180] [PORTA=47800] [COOP=1] [WINE=...] [RAIZ=...] scripts/teste_online.sh SAIDA [VAR=valor...]   (VAR=valor vale para os dois)
 set -uo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
@@ -18,7 +20,7 @@ ELF=$RAIZ/extraido_full/SLUS_210.87
 SEG=${SEG:-180}
 PORTA=${PORTA:-47800}
 ATRASO=${ATRASO:-2}
-[[ $# -ge 1 ]] || { sed -n '2,12p' "$0" >&2; exit 2; }
+[[ $# -ge 1 ]] || { sed -n '2,14p' "$0" >&2; exit 2; }
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
 shift
 rm -rf "$OUT/anfitriao" "$OUT/convidado"
@@ -50,9 +52,18 @@ else
     hostPad=(MKSM_AUTO_PAD=xs MKSM_AUTO_PAD_UNTIL=30 MKSM_AUTO_HOLD="$(golpes 1 32 "$fim")")
     guestPad=(MKSM_AUTO_HOLD="$(golpes 2 20 "$fim")")
 fi
-(cd "$OUT/anfitriao" && env "${comum[@]}" "${hostPad[@]}" MKSM_INI="$OUT/anfitriao/mksm.ini" MKSM_ONLINE="hospedar:$PORTA" MKSM_CARTAO="$OUT/anfitriao/mc0" \
+(cd "$OUT/anfitriao" && env "${comum[@]}" "${hostPad[@]}" MKSM_INI="$OUT/anfitriao/mksm.ini" MKSM_ONLINE="hospedar:$PORTA" MKSM_CARTAO="$OUT/anfitriao/mc0" MKSM_ONLINE_RESPOSTA_ARQ="$OUT/resposta.txt" \
     MKSM_DET_LOG="$OUT/anfitriao/det.log" "$@" timeout "$SEG" "$EXE" "$ELF" > log.txt 2>&1) &
 host=$!
+entrada="127.0.0.1:$PORTA"
+if [[ ${CODIGO:-0} == 1 ]]; then # espera o código de convite no log do anfitrião
+    for _ in $(seq 1 100); do
+        entrada=$(grep -ao "código de convite: [0-9A-Z-]*" "$OUT/anfitriao/log.txt" 2>/dev/null | head -1 | cut -d' ' -f4)
+        [[ -n "$entrada" ]] && break
+        sleep 0.2
+    done
+    echo "código de convite: $entrada"
+fi
 sleep 2
 guestExe=("$EXE")
 if [[ -n "${WINE:-}" ]]; then
@@ -61,9 +72,18 @@ if [[ -n "${WINE:-}" ]]; then
     guestExe=(wine "$exe")
     export WINEDEBUG=-all
 fi
-(cd "$OUT/convidado" && env "${comum[@]}" "${guestPad[@]}" MKSM_INI="$OUT/convidado/mksm.ini" MKSM_ONLINE="entrar:127.0.0.1:$PORTA" \
+(cd "$OUT/convidado" && env "${comum[@]}" "${guestPad[@]}" MKSM_INI="$OUT/convidado/mksm.ini" MKSM_ONLINE="entrar:$entrada" \
     MKSM_DET_LOG="$OUT/convidado/det.log" "$@" timeout "$SEG" "${guestExe[@]}" "$ELF" > log.txt 2>&1) &
 guest=$!
+if [[ ${CODIGO:-0} == 1 ]]; then # o código de resposta do convidado vai para o arquivo que o anfitrião lê
+    for _ in $(seq 1 100); do
+        resposta=$(grep -ao "código de resposta: [0-9A-Z-]*" "$OUT/convidado/log.txt" 2>/dev/null | head -1 | cut -d' ' -f4)
+        [[ -n "$resposta" ]] && break
+        sleep 0.2
+    done
+    echo "código de resposta: $resposta"
+    echo "$resposta" > "$OUT/resposta.txt"
+fi
 wait "$host" "$guest"
 for q in anfitriao convidado; do
     echo "== $q: $(wc -l < "$OUT/$q/det.log") leituras"

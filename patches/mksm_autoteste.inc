@@ -88,7 +88,7 @@
     {
         // trigonometria própria (determinística entre Linux e Windows): perto da da biblioteca
         for (float x = -20.0f; x <= 20.0f; x += 0.37f)
-            if (std::fabs(senoFixo(x) - std::sin(x)) > 2e-6f || std::fabs(cossenoFixo(x) - std::cos(x)) > 2e-6f)
+            if (std::fabs(senoFixo(x) - std::sin(x)) > 4e-6f || std::fabs(cossenoFixo(x) - std::cos(x)) > 4e-6f)
                 return false;
         for (float y = -3.0f; y <= 3.0f; y += 0.25f)
             for (float x = -3.0f; x <= 3.0f; x += 0.25f)

@@ -9,6 +9,7 @@
 #include "mksm_rpg.h"
 #include "mksm_idioma.h"
 #include "mksm_mods.h"
+#include "mksm_trig.h"
 #include "ps2x/iop/savestate_io.h"
 #include "ps2_runtime.h"
 #include "ps2_runtime_macros.h"
@@ -1022,31 +1023,11 @@ namespace mksm_rpg
         PS2Runtime::RecompiledFunction g_origMatch;
         GrabWait g_grabWait[2] = {}; // agarrão que espera, por jogador (grabWaitStep)
         uint32_t g_moved[2][kMaxCopies] = {}; // originais do R2, R1 e L1 sozinhos que ganharam cópia em R1/R2 + botão (negados ao jogador)
-        // Seno, cosseno e arco-tangente próprios (só soma, multiplicação e divisão de float, exatas no IEEE-754): os da
-        // biblioteca do Linux e os do Windows podem diferir na última casa, e o resultado vai para a RAM do jogo (direção do
-        // jogador, voo do item). No Ko-op online os dois PCs têm de calcular igual (PLANO_ONLINE.md §3, item 5).
-        constexpr float kPi = 3.14159265358979f, kMeioPi = 1.57079632679490f, kDoisPi = 6.28318530717959f;
-        float senoFixo(float x)
-        {
-            x -= std::floor(x * (1.0f / kDoisPi) + 0.5f) * kDoisPi; // [-pi, pi]
-            if (x > kMeioPi) x = kPi - x;
-            else if (x < -kMeioPi) x = -kPi - x; // [-pi/2, pi/2]
-            const float x2 = x * x;
-            return x * (1.0f + x2 * (-1.0f / 6.0f + x2 * (1.0f / 120.0f + x2 * (-1.0f / 5040.0f + x2 * (1.0f / 362880.0f + x2 * (-1.0f / 39916800.0f))))));
-        }
-        float cossenoFixo(float x) { return senoFixo(x + kMeioPi); }
-        float atan2Fixo(float y, float x)
-        {
-            if (x == 0.0f && y == 0.0f) return 0.0f;
-            const float ax = std::fabs(x), ay = std::fabs(y);
-            const auto atanPoly = [](float z) { // |z| <= 1, erro < 1e-5 rad
-                const float z2 = z * z;
-                return z * (0.99997726f + z2 * (-0.33262347f + z2 * (0.19354346f + z2 * (-0.11643287f + z2 * (0.05265332f + z2 * -0.01172120f)))));
-            };
-            float a = ax >= ay ? atanPoly(ay / ax) : kMeioPi - atanPoly(ax / ay);
-            if (x < 0.0f) a = kPi - a;
-            return y < 0.0f ? -a : a;
-        }
+        // Seno, cosseno e arco-tangente determinísticos (mksm_trig.h): o resultado vai para a RAM do jogo (direção do jogador,
+        // voo do item), e no Ko-op online o Linux e o Windows têm de calcular igual.
+        inline float senoFixo(float x) { return mksm_trig::seno(x); }
+        inline float cossenoFixo(float x) { return mksm_trig::cosseno(x); }
+        inline float atan2Fixo(float y, float x) { return mksm_trig::atan2(y, x); }
         float rdf(uint8_t *rdram, uint32_t a) { const uint32_t u = rd32(rdram, a); float f; std::memcpy(&f, &u, 4); return f; }
         void wrf(uint8_t *rdram, uint32_t a, float f) { uint32_t u; std::memcpy(&u, &f, 4); wr32(rdram, a, u); }
         // Jogar o item enxertado: o Liu Kang vira sozinho para o inimigo; a Mileena & cia. jogavam para onde estavam virados.

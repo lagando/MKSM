@@ -1331,7 +1331,10 @@ Convidado = Invitado
 %s · ping %.0f ms · atraso %u = %s · ping %.0f ms · retardo %u
 DESSINCRONIA = DESINCRONIZACIÓN
 desconectado = desconectado
-Ko-op online: esperando o convidado na porta UDP %s\nEndereço deste PC: %s = Ko-op en línea: esperando al invitado en el puerto UDP %s\nDirección de este PC: %s
 Ko-op online: conectando em %s = Ko-op en línea: conectando a %s
 Ko-op online: recebendo o cartão do anfitrião (%u%%) = Ko-op en línea: recibiendo la tarjeta del anfitrión (%u%%)
+Ko-op online: descobrindo os endereços deste PC... = Ko-op en línea: buscando las direcciones de este PC...
+Ko-op online: esperando o convidado (porta UDP %s)\n\nPela internet: mande este código de convite ao amigo (já copiado):\n%s\ne cole aqui (Ctrl+V) o código de resposta que ele mandar.%s\n\nNa mesma rede, ele também pode entrar pelo endereço: %s = Ko-op en línea: esperando al invitado (puerto UDP %s)\n\nPor internet: envía este código de invitación a tu amigo (ya copiado):\n%s\ny pega aquí (Ctrl+V) el código de respuesta que te mande.%s\n\nEn la misma red, también puede entrar por la dirección: %s
+\nCódigo de resposta recebido: conectando... = \nCódigo de respuesta recibido: conectando...
+Ko-op online: mande este código de resposta ao anfitrião (já copiado):\n%s\n\nConectando... = Ko-op en línea: envía este código de respuesta al anfitrión (ya copiado):\n%s\n\nConectando...
 )IDI";

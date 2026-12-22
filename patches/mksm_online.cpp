@@ -16,6 +16,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
@@ -59,9 +60,9 @@ namespace mksm_online
     namespace
     {
         using Relogio = std::chrono::steady_clock;
-        constexpr uint32_t kProto = 2u; // 2: ações do RPG em cada quadro (10 bytes)
+        constexpr uint32_t kProto = 4u; // 2: ações do RPG; 3: sessão no hello e perfuração (convite); 4: ping e atraso escolhido pelo convidado
         constexpr char kMagic[4] = {'M', 'K', 'O', 'N'};
-        constexpr uint8_t kHello = 1u, kWelcome = 2u, kQuadros = 3u, kTchau = 4u, kMsgPede = 5u, kMsgParte = 6u, kMsgPronto = 7u;
+        constexpr uint8_t kHello = 1u, kWelcome = 2u, kQuadros = 3u, kTchau = 4u, kMsgPede = 5u, kMsgParte = 6u, kMsgPronto = 7u, kFuro = 8u, kPing = 9u, kPong = 10u;
         constexpr size_t kTamParte = 1100u; // pedaço do pacote da sessão (cabe num pacote UDP sem fragmentar)
         constexpr uint32_t kAnel = 1024u;     // quadros guardados de cada lado
         constexpr uint32_t kPorPacote = 32u;  // botões não confirmados por pacote (pacote perdido não trava)
@@ -114,6 +115,7 @@ namespace mksm_online
             uint16_t l3r3Antes[2] = {0xFFFFu, 0xFFFFu};
             std::deque<std::array<uint8_t, 3>> acoes; // ações locais do RPG à espera de um quadro
             uint64_t quadroFixo = 0u; // leituras do controle 1 no modo determinístico (relógio da tela de dificuldade)
+            uint32_t sessao = 0u;     // número da sessão (código de convite)
         };
         Estado g;
         // MKSM_ONLINE liga o modo determinístico já na carga do programa: os getenv dele ficam guardados em estáticos na
@@ -206,6 +208,7 @@ namespace mksm_online
         Escreve pacoteQuadros()
         {
             Escreve w = cabecalho(kQuadros);
+            w.v(static_cast<uint8_t>(g.atraso)); // o anfitrião usa o do convidado se o pronto se perder (O5)
             const uint32_t ultimo = g.ultimoLocal;
             uint32_t primeiro = std::max(g.ackRemoto + 1u, ultimo >= kPorPacote ? ultimo - kPorPacote + 1u : 1u);
             if (primeiro > ultimo) primeiro = ultimo + 1u;
@@ -222,6 +225,7 @@ namespace mksm_online
         // Um pacote de quadros do outro (sob g.m).
         void recebeQuadros(Le &r)
         {
+            (void)r.v<uint8_t>(); // o atraso (já combinado no aperto de mão)
             const uint32_t primeiro = r.v<uint32_t>();
             const uint8_t n = r.v<uint8_t>();
             Entrada e[256];
@@ -596,6 +600,209 @@ namespace mksm_online
         }
 
         // Parte "hospedar[:porta]" / "entrar:<endereço>[:porta]" (IPv6 entre colchetes).
+        // O5: atraso de entrada pela ida e volta medida (o pior de algumas medidas): o botão de um PC tem de chegar ao outro antes
+        // de ser usado, então o atraso cobre a ida (metade da volta) mais uma folga, em quadros de 16,7 ms; nunca menos que o
+        // pedido pelo anfitrião (MKSM_ONLINE_ATRASO), entre 1 e 8.
+        uint32_t atrasoPara(double piorVoltaMs, uint32_t minimo)
+        {
+            const uint32_t pelaRede = static_cast<uint32_t>(std::ceil((piorVoltaMs / 2.0 + 8.0) / (1000.0 / 60.0)));
+            return std::clamp<uint32_t>(std::max(pelaRede, minimo), 1u, 8u);
+        }
+
+        // ---- O4: internet sem mexer no roteador (PLANO_ONLINE.md §4) ----
+        // Candidato: um endereço em que este PC pode ser alcançado (IPv4 da rede de casa, IPv4 público visto por um servidor
+        // STUN, IPv6). O código de convite (do anfitrião) e o de resposta (do convidado) levam os candidatos e a sessão; com
+        // os dois códigos trocados (WhatsApp...), os dois PCs mandam pacotes um para o outro ao mesmo tempo, em todos os
+        // candidatos, e cada roteador deixa entrar a resposta do que este PC mandou (perfuração de NAT). Sem servidor nosso.
+        struct Candidato { uint8_t familia = 0; uint8_t addr[16] = {}; uint16_t porta = 0; }; // familia 4 ou 6
+
+        bool candidatoDe(const std::string &ip, uint16_t porta, Candidato &c)
+        {
+            c = Candidato{};
+            c.porta = porta;
+            if (inet_pton(AF_INET, ip.c_str(), c.addr) == 1) return c.familia = 4, true;
+            if (inet_pton(AF_INET6, ip.c_str(), c.addr) == 1) return c.familia = 6, true;
+            return false;
+        }
+
+        // Endereço de socket para mandar ao candidato por um socket da família dada (IPv4 num socket IPv6 vai mapeado).
+        bool paraSocket(const Candidato &c, int familia, sockaddr_storage &out, socklen_t &len)
+        {
+            out = sockaddr_storage{};
+            if (familia == AF_INET)
+            {
+                if (c.familia != 4) return false;
+                auto *a = reinterpret_cast<sockaddr_in *>(&out);
+                a->sin_family = AF_INET, a->sin_port = htons(c.porta), std::memcpy(&a->sin_addr, c.addr, 4), len = sizeof(sockaddr_in);
+                return true;
+            }
+            auto *a = reinterpret_cast<sockaddr_in6 *>(&out);
+            a->sin6_family = AF_INET6, a->sin6_port = htons(c.porta), len = sizeof(sockaddr_in6);
+            uint8_t *d = reinterpret_cast<uint8_t *>(&a->sin6_addr);
+            if (c.familia == 6)
+                std::memcpy(d, c.addr, 16);
+            else // ::ffff:a.b.c.d
+                d[10] = d[11] = 0xFF, std::memcpy(d + 12, c.addr, 4);
+            return true;
+        }
+
+        uint16_t portaLocal()
+        {
+            sockaddr_storage eu{};
+            socklen_t len = sizeof(eu);
+            if (getsockname(g.sock, reinterpret_cast<sockaddr *>(&eu), &len) != 0) return 0;
+            return ntohs(eu.ss_family == AF_INET6 ? reinterpret_cast<sockaddr_in6 *>(&eu)->sin6_port : reinterpret_cast<sockaddr_in *>(&eu)->sin_port);
+        }
+
+        // STUN (RFC 5389): o servidor responde de que endereço e porta públicos o pacote veio, ou seja, como o roteador deste PC
+        // o mostra na internet. Pelo próprio socket do jogo (é esse mapeamento que o outro PC vai usar). Até 600 ms.
+        bool stun(int familiaSocket, Candidato &publico)
+        {
+            static const char *servidores[][2] = {{"stun.l.google.com", "19302"}, {"stun.cloudflare.com", "3478"}};
+            for (const auto &sv : servidores)
+            {
+                addrinfo dica{}, *res = nullptr;
+                dica.ai_family = AF_INET, dica.ai_socktype = SOCK_DGRAM;
+                if (getaddrinfo(sv[0], sv[1], &dica, &res) != 0 || !res)
+                    continue;
+                Candidato servidor;
+                servidor.familia = 4, servidor.porta = ntohs(reinterpret_cast<sockaddr_in *>(res->ai_addr)->sin_port);
+                std::memcpy(servidor.addr, &reinterpret_cast<sockaddr_in *>(res->ai_addr)->sin_addr, 4);
+                freeaddrinfo(res);
+                sockaddr_storage alvo{};
+                socklen_t len = 0;
+                if (!paraSocket(servidor, familiaSocket, alvo, len))
+                    continue;
+                uint8_t pedido[20] = {0x00, 0x01, 0x00, 0x00, 0x21, 0x12, 0xA4, 0x42};
+                for (int i = 8; i < 20; ++i)
+                    pedido[i] = static_cast<uint8_t>(std::rand() ^ (agoraMs() >> (i % 8)));
+                const auto fim = Relogio::now() + std::chrono::milliseconds(600);
+                auto ultimo = Relogio::now() - std::chrono::seconds(1);
+                while (Relogio::now() < fim)
+                {
+                    if (Relogio::now() - ultimo > std::chrono::milliseconds(150))
+                    {
+                        sendto(g.sock, reinterpret_cast<const char *>(pedido), 20, 0, reinterpret_cast<const sockaddr *>(&alvo), len);
+                        ultimo = Relogio::now();
+                    }
+#if defined(_WIN32)
+                    WSAPOLLFD p{g.sock, POLLRDNORM, 0};
+                    if (WSAPoll(&p, 1, 50) <= 0) continue;
+#else
+                    pollfd p{g.sock, POLLIN, 0};
+                    if (poll(&p, 1, 50) <= 0) continue;
+#endif
+                    uint8_t r[512];
+                    sockaddr_storage de{};
+                    socklen_t deLen = sizeof(de);
+                    const auto n = recvfrom(g.sock, reinterpret_cast<char *>(r), sizeof(r), 0, reinterpret_cast<sockaddr *>(&de), &deLen);
+                    if (n < 20 || r[0] != 0x01 || r[1] != 0x01 || std::memcmp(r + 8, pedido + 8, 12) != 0)
+                        continue;
+                    for (size_t at = 20; at + 4 <= static_cast<size_t>(n);)
+                    {
+                        const uint16_t tipo = static_cast<uint16_t>(r[at] << 8 | r[at + 1]), tam = static_cast<uint16_t>(r[at + 2] << 8 | r[at + 3]);
+                        const uint8_t *v = r + at + 4;
+                        if (at + 4 + tam > static_cast<size_t>(n)) break;
+                        if ((tipo == 0x0020 || tipo == 0x0001) && tam >= 8 && v[1] == 0x01)
+                        {
+                            const bool x = tipo == 0x0020; // XOR-MAPPED-ADDRESS: porta e endereço com o "magic cookie"
+                            publico = Candidato{};
+                            publico.familia = 4;
+                            publico.porta = static_cast<uint16_t>((v[2] << 8 | v[3]) ^ (x ? 0x2112 : 0));
+                            for (int i = 0; i < 4; ++i)
+                                publico.addr[i] = static_cast<uint8_t>(v[4 + i] ^ (x ? pedido[4 + i] : 0));
+                            return true;
+                        }
+                        at += 4 + ((tam + 3u) & ~3u);
+                    }
+                }
+            }
+            return false;
+        }
+
+        std::vector<Candidato> meusCandidatos(int familiaSocket)
+        {
+            std::vector<Candidato> v;
+            const uint16_t porta = portaLocal();
+            Candidato c;
+            if (candidatoDe(meuEndereco(AF_INET), porta, c)) v.push_back(c);
+            if (familiaSocket == AF_INET6)
+                if (const std::string v6 = meuEndereco(AF_INET6); v6.rfind("fe80", 0) != 0 && candidatoDe(v6, porta, c)) v.push_back(c);
+            if (stun(familiaSocket, c) && std::none_of(v.begin(), v.end(), [&c](const Candidato &o) { return o.familia == 4 && std::memcmp(o.addr, c.addr, 4) == 0 && o.porta == c.porta; }))
+                v.push_back(c);
+            return v;
+        }
+
+        // Código: base32 (sem I, L, O, U; maiúsculas ou minúsculas, traços e espaços ignorados) de: versão, sessão, os
+        // candidatos e um byte de conferência (erro de digitação = código recusado).
+        constexpr char kBase32[] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+        std::string codifica(uint32_t sessao, const std::vector<Candidato> &cs)
+        {
+            std::vector<uint8_t> b = {1u};
+            for (int i = 0; i < 4; ++i) b.push_back(static_cast<uint8_t>(sessao >> (8 * i)));
+            b.push_back(static_cast<uint8_t>(std::min<size_t>(cs.size(), 8)));
+            for (size_t k = 0; k < cs.size() && k < 8; ++k)
+            {
+                b.push_back(cs[k].familia);
+                b.insert(b.end(), cs[k].addr, cs[k].addr + (cs[k].familia == 4 ? 4 : 16));
+                b.push_back(static_cast<uint8_t>(cs[k].porta >> 8)), b.push_back(static_cast<uint8_t>(cs[k].porta));
+            }
+            uint8_t soma = 0x5A;
+            for (uint8_t x : b) soma = static_cast<uint8_t>(soma * 31u + x);
+            b.push_back(soma);
+            std::string out;
+            uint32_t acc = 0;
+            int bits = 0;
+            for (uint8_t x : b)
+            {
+                acc = (acc << 8) | x, bits += 8;
+                while (bits >= 5) out.push_back(kBase32[(acc >> (bits - 5)) & 31u]), bits -= 5;
+            }
+            if (bits > 0) out.push_back(kBase32[(acc << (5 - bits)) & 31u]);
+            std::string agrupado;
+            for (size_t i = 0; i < out.size(); ++i)
+                agrupado += (i && i % 5 == 0 ? "-" : "") + std::string(1, out[i]);
+            return agrupado;
+        }
+        bool decodifica(const std::string &txt, uint32_t &sessao, std::vector<Candidato> &cs)
+        {
+            std::vector<uint8_t> b;
+            uint32_t acc = 0;
+            int bits = 0;
+            for (char ch : txt)
+            {
+                if (ch == '-' || ch == ' ' || ch == '\n' || ch == '\r' || ch == '\t') continue;
+                char u = static_cast<char>(ch >= 'a' && ch <= 'z' ? ch - 32 : ch);
+                if (u == 'O') u = '0';
+                if (u == 'I' || u == 'L') u = '1';
+                const char *p = std::strchr(kBase32, u);
+                if (!p || !*p) return false;
+                acc = (acc << 5) | static_cast<uint32_t>(p - kBase32), bits += 5;
+                if (bits >= 8) b.push_back(static_cast<uint8_t>(acc >> (bits - 8))), bits -= 8;
+            }
+            if (b.size() < 7 || b[0] != 1u) return false;
+            uint8_t soma = 0x5A; // os 5 bits de sobra no fim não formam byte: o último byte é a conferência
+            for (size_t i = 0; i + 1 < b.size(); ++i) soma = static_cast<uint8_t>(soma * 31u + b[i]);
+            if (soma != b.back()) return false;
+            const size_t fim = b.size();
+            sessao = static_cast<uint32_t>(b[1] | b[2] << 8 | b[3] << 16 | static_cast<uint32_t>(b[4]) << 24);
+            const size_t n = b[5];
+            size_t at = 6;
+            cs.clear();
+            for (size_t k = 0; k < n; ++k)
+            {
+                if (at >= fim - 1) return false;
+                Candidato c;
+                c.familia = b[at++];
+                const size_t tam = c.familia == 4 ? 4 : c.familia == 6 ? 16 : 0;
+                if (!tam || at + tam + 2 > fim - 1) return false;
+                std::memcpy(c.addr, b.data() + at, tam), at += tam;
+                c.porta = static_cast<uint16_t>(b[at] << 8 | b[at + 1]), at += 2;
+                cs.push_back(c);
+            }
+            return at == fim - 1 && !cs.empty();
+        }
+
         bool parse(const std::string &v, bool &host, std::string &endereco, std::string &porta)
         {
             porta = "47800";
@@ -690,7 +897,7 @@ namespace mksm_online
         mksmQuadroDeterministico(g.ee, b1, b2, ++g.quadroFixo);
     }
 
-    void iniciar(uint8_t *ee, const std::string &elf, const std::string &cartao, const std::function<void(const char *)> &espera)
+    void iniciar(uint8_t *ee, const std::string &elf, const std::string &cartao, const Espera &espera)
     {
         g.ee = ee;
         const char *v = std::getenv("MKSM_ONLINE");
@@ -717,20 +924,46 @@ namespace mksm_online
             g.atraso = static_cast<uint32_t>(std::clamp(std::atoi(a), 1, 8));
         sockaddr_storage alvo{};
         socklen_t alvoLen = 0;
-        if (!host && !resolve(endereco, porta, alvo, alvoLen))
+        // Convidado com código de convite (O4) em vez de endereço: os candidatos do anfitrião vêm do código.
+        uint32_t sessaoConvite = 0;
+        std::vector<Candidato> candidatosDele;
+        const bool modoCodigo = !host && decodifica(endereco, sessaoConvite, candidatosDele);
+        if (!host && !modoCodigo && !resolve(endereco, porta, alvo, alvoLen))
         {
-            std::fprintf(stderr, "[online] não achei o endereço %s\n", endereco.c_str());
+            std::fprintf(stderr, "[online] não achei o endereço %s (nem é um código de convite)\n", endereco.c_str());
             return;
         }
-        const int familia = host ? AF_INET6 : alvo.ss_family;
+        int familia = host || modoCodigo ? AF_INET6 : alvo.ss_family;
         g.sock = abre(familia, host ? static_cast<uint16_t>(std::atoi(porta.c_str())) : 0u);
-        if (g.sock == kSemSock && host) // sem IPv6 no sistema
-            g.sock = abre(AF_INET, static_cast<uint16_t>(std::atoi(porta.c_str())));
+        if (g.sock == kSemSock && (host || modoCodigo)) // sem IPv6 no sistema
+            familia = AF_INET, g.sock = abre(AF_INET, host ? static_cast<uint16_t>(std::atoi(porta.c_str())) : 0u);
         if (g.sock == kSemSock)
         {
             std::fprintf(stderr, "[online] não consegui abrir a porta UDP %s\n", porta.c_str());
             return;
         }
+        // Códigos (O4): o anfitrião mostra o de convite; o convidado que entrou por código mostra o de resposta.
+        std::string meuCodigo;
+        if (host || modoCodigo)
+        {
+            g.sessao = host ? static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count() ^ (std::rand() * 2654435761u)) : sessaoConvite;
+            if (g.sessao == 0) g.sessao = 1;
+            if (espera) espera(mksm_idioma::tr("Ko-op online: descobrindo os endereços deste PC..."), nullptr);
+            meuCodigo = codifica(g.sessao, meusCandidatos(familia));
+            std::fprintf(stderr, "[online] código %s: %s\n", host ? "de convite" : "de resposta", meuCodigo.c_str());
+        }
+        std::vector<std::pair<sockaddr_storage, socklen_t>> furos; // para onde mandar (candidatos do outro)
+        const auto paraFuros = [&](const std::vector<Candidato> &cs) {
+            furos.clear();
+            for (const Candidato &c : cs)
+            {
+                sockaddr_storage a{};
+                socklen_t l = 0;
+                if (paraSocket(c, familia, a, l)) furos.push_back({a, l});
+            }
+        };
+        if (modoCodigo)
+            paraFuros(candidatosDele);
         if (host && !std::getenv("MKSM_RELOGIO"))
             defineEnv("MKSM_RELOGIO", std::to_string(static_cast<long long>(std::time(nullptr))));
 
@@ -743,12 +976,31 @@ namespace mksm_online
         const uint32_t partes = static_cast<uint32_t>((sessao.size() + kTamParte - 1u) / kTamParte);
         std::string recebida;
         std::vector<bool> tem;
+        // Anfitrião: endereços de onde já veio um hello válido. Por código, o convidado manda o hello por vários caminhos
+        // (rede de casa, IPv6, público) e segue pelo do primeiro welcome que receber: o pedido que vier de qualquer um deles
+        // vale, e esse passa a ser o caminho.
+        std::vector<std::pair<sockaddr_storage, socklen_t>> validos;
+        const auto veioDeValido = [&validos](const sockaddr_storage &de, socklen_t deLen) {
+            const sockaddr_storage antes = g.outro;
+            const socklen_t antesLen = g.outroLen;
+            for (const auto &v : validos)
+            {
+                g.outro = v.first, g.outroLen = v.second;
+                if (doOutro(de))
+                {
+                    g.outro = de, g.outroLen = deLen;
+                    return true;
+                }
+            }
+            g.outro = antes, g.outroLen = antesLen;
+            return false;
+        };
         uint32_t faltam = 0u;
         uint64_t esperado = 0u;
         bool temWelcome = false, conectou = false;
         uint8_t buf[2048];
         const auto limite = Relogio::now() + std::chrono::seconds(120);
-        auto ultimoPedido = Relogio::now() - std::chrono::seconds(1), ultimaTela = ultimoPedido;
+        auto ultimoPedido = Relogio::now() - std::chrono::seconds(1), ultimaTela = ultimoPedido, ultimoFuro = ultimoPedido;
         const auto welcome = [&] {
             Escreve w = cabecalho(kWelcome);
             w.v(kProto), w.v(g.atraso), w.v(static_cast<uint64_t>(std::strtoull(std::getenv("MKSM_RELOGIO"), nullptr, 10)));
@@ -767,37 +1019,74 @@ namespace mksm_online
             if (!v6.empty() && v6.rfind("fe80", 0) != 0)
                 enderecos += (enderecos.empty() ? "" : "   IPv6: ") + v6;
         }
-        std::fprintf(stderr, host ? "[online] esperando o convidado na porta UDP %s (este PC: %s)\n" : "[online] conectando em %s:%s\n",
-                     host ? porta.c_str() : endereco.c_str(), host ? (enderecos.empty() ? "?" : enderecos.c_str()) : porta.c_str());
+        if (host)
+            std::fprintf(stderr, "[online] esperando o convidado na porta UDP %s (este PC: %s)\n", porta.c_str(), enderecos.empty() ? "?" : enderecos.c_str());
+        else if (modoCodigo)
+            std::fprintf(stderr, "[online] conectando pelo código de convite (%zu candidatos do anfitrião)\n", candidatosDele.size());
+        else
+            std::fprintf(stderr, "[online] conectando em %s:%s\n", endereco.c_str(), porta.c_str());
         while (!conectou && Relogio::now() < limite)
         {
             const auto agora = Relogio::now();
-            if (espera && agora - ultimaTela >= std::chrono::milliseconds(100))
+            if (espera && agora - ultimaTela >= std::chrono::milliseconds(33))
             {
-                char msg[200];
+                char msg[600];
                 if (host)
-                    std::snprintf(msg, sizeof(msg), mksm_idioma::tr("Ko-op online: esperando o convidado na porta UDP %s\nEndereço deste PC: %s"),
-                                  porta.c_str(), enderecos.empty() ? "?" : enderecos.c_str());
+                    std::snprintf(msg, sizeof(msg),
+                                  mksm_idioma::tr("Ko-op online: esperando o convidado (porta UDP %s)\n\nPela internet: mande este código de convite ao amigo (já copiado):\n%s\ne cole aqui (Ctrl+V) o código de resposta que ele mandar.%s\n\nNa mesma rede, ele também pode entrar pelo endereço: %s"),
+                                  porta.c_str(), meuCodigo.c_str(), furos.empty() ? "" : mksm_idioma::tr("\nCódigo de resposta recebido: conectando..."),
+                                  enderecos.empty() ? "?" : enderecos.c_str());
+                else if (!temWelcome && modoCodigo)
+                    std::snprintf(msg, sizeof(msg), mksm_idioma::tr("Ko-op online: mande este código de resposta ao anfitrião (já copiado):\n%s\n\nConectando..."),
+                                  meuCodigo.c_str());
                 else if (!temWelcome)
                     std::snprintf(msg, sizeof(msg), mksm_idioma::tr("Ko-op online: conectando em %s"), endereco.c_str());
                 else
                     std::snprintf(msg, sizeof(msg), mksm_idioma::tr("Ko-op online: recebendo o cartão do anfitrião (%u%%)"),
                                   tem.empty() ? 100u : static_cast<unsigned>(100u * (tem.size() - faltam) / tem.size()));
-                espera(msg);
+                std::string colado = espera(msg, meuCodigo.empty() ? nullptr : meuCodigo.c_str());
+                // Teste sem ninguém colar (scripts/teste_online.sh, CODIGO=1): o código de resposta num arquivo.
+                if (static const char *arq = std::getenv("MKSM_ONLINE_RESPOSTA_ARQ"); colado.empty() && arq && *arq && host && furos.empty())
+                    colado = leArquivo(arq);
+                uint32_t sessaoDele = 0;
+                std::vector<Candidato> cs;
+                if (host && !colado.empty() && decodifica(colado, sessaoDele, cs) && sessaoDele == g.sessao)
+                {
+                    paraFuros(cs);
+                    std::fprintf(stderr, "[online] código de resposta colado: %zu candidatos do convidado\n", cs.size());
+                }
                 ultimaTela = agora;
+            }
+            // Perfuração: o anfitrião manda furos aos candidatos do convidado (abre o roteador dele para a resposta); o
+            // convidado por código manda o hello a todos os do anfitrião.
+            if (host && !furos.empty() && agora - ultimoFuro >= std::chrono::milliseconds(100))
+            {
+                Escreve w = cabecalho(kFuro);
+                w.v(g.sessao);
+                for (const auto &[a, l] : furos)
+                    sendto(g.sock, reinterpret_cast<const char *>(w.b), static_cast<int>(w.n), 0, reinterpret_cast<const sockaddr *>(&a), l);
+                ultimoFuro = agora;
             }
             if (!host && agora - ultimoPedido >= std::chrono::milliseconds(temWelcome ? 40 : 200))
             {
                 ultimoPedido = agora;
-                g.outro = alvo, g.outroLen = alvoLen;
                 if (!temWelcome)
                 {
                     Escreve w = cabecalho(kHello);
-                    w.v(kProto);
-                    manda(w);
+                    w.v(kProto), w.v(modoCodigo ? g.sessao : 0u);
+                    if (modoCodigo)
+                        for (const auto &[a, l] : furos)
+                            sendto(g.sock, reinterpret_cast<const char *>(w.b), static_cast<int>(w.n), 0, reinterpret_cast<const sockaddr *>(&a), l);
+                    else
+                    {
+                        g.outro = alvo, g.outroLen = alvoLen;
+                        manda(w);
+                    }
                 }
-                else // pede até 64 pedaços que faltam
-                {
+                else
+                    g.outro = alvo, g.outroLen = alvoLen;
+                if (temWelcome)
+                { // pede até 64 pedaços que faltam
                     Escreve w = cabecalho(kMsgPede);
                     uint8_t n = 0;
                     const size_t ondeN = w.n;
@@ -818,12 +1107,20 @@ namespace mksm_online
             const uint8_t tipo = buf[4];
             if (host)
             {
-                if (tipo == kHello && r.v<uint32_t>() == kProto && r.ok)
+                if (tipo == kHello)
                 {
-                    g.outro = de, g.outroLen = deLen;
-                    welcome();
+                    const uint32_t proto = r.v<uint32_t>(), sessaoDele = r.v<uint32_t>();
+                    if (r.ok && proto == kProto && (sessaoDele == 0u || sessaoDele == g.sessao)) // 0: entrou pelo endereço
+                    {
+                        g.outro = de, g.outroLen = deLen;
+                        if (std::none_of(validos.begin(), validos.end(), [](const auto &v) { return doOutro(v.first); }))
+                            validos.push_back({de, deLen});
+                        welcome();
+                    }
+                    else if (r.ok && proto != kProto)
+                        std::fprintf(stderr, "[online] o convidado tem outra versão do online (protocolo %u, aqui %u)\n", proto, kProto);
                 }
-                else if (g.outroLen && doOutro(de) && tipo == kMsgPede)
+                else if (tipo == kMsgPede && veioDeValido(de, deLen))
                 {
                     const uint8_t k = r.v<uint8_t>();
                     for (uint8_t i = 0; i < k && r.ok; ++i)
@@ -837,11 +1134,23 @@ namespace mksm_online
                         manda(w);
                     }
                 }
-                else if (g.outroLen && doOutro(de) && (tipo == kMsgPronto || tipo == kQuadros))
+                else if (tipo == kPing && veioDeValido(de, deLen))
+                {
+                    Escreve w = cabecalho(kPong);
+                    w.raw(buf + 5, std::min<size_t>(n - 5, 8));
+                    manda(w);
+                }
+                else if ((tipo == kMsgPronto || tipo == kQuadros) && veioDeValido(de, deLen))
+                {
+                    const uint8_t atraso = r.v<uint8_t>(); // o escolhido pelo convidado (O5); nos quadros, o 1º byte
+                    if (r.ok && atraso >= 1u && atraso <= 8u)
+                        g.atraso = atraso;
                     conectou = true; // (quadros: o pronto se perdeu e o convidado já começou)
+                }
             }
             else if (tipo == kWelcome && !temWelcome)
             {
+                alvo = de, alvoLen = deLen; // por código: o caminho que respondeu (rede de casa, público ou IPv6)
                 const uint32_t proto = r.v<uint32_t>(), atraso = r.v<uint32_t>();
                 const uint64_t relogio = r.v<uint64_t>();
                 char idioma[8]{};
@@ -895,8 +1204,40 @@ namespace mksm_online
                     tem.assign(tem.size(), false), faltam = static_cast<uint32_t>(tem.size());
                     continue;
                 }
+                // O5: mede a ida e volta (6 pings, até 1,5 s) e escolhe o atraso; o anfitrião usa o mesmo (vai no pronto)
+                double pior = 0.0;
+                int voltas = 0;
+                const auto fimPing = Relogio::now() + std::chrono::milliseconds(1500);
+                auto proximoPing = Relogio::now();
+                for (uint32_t seq = 0; Relogio::now() < fimPing && voltas < 6;)
+                {
+                    if (Relogio::now() >= proximoPing && seq < 12u)
+                    {
+                        Escreve w = cabecalho(kPing);
+                        w.v(seq++), w.v(agoraMs());
+                        manda(w);
+                        proximoPing = Relogio::now() + std::chrono::milliseconds(40);
+                    }
+                    size_t n2 = 0;
+                    sockaddr_storage de2{};
+                    socklen_t de2Len = 0;
+                    if (recebe(buf, sizeof(buf), n2, de2, de2Len, 10) && buf[4] == kPong && doOutro(de2))
+                    {
+                        Le rp{buf, n2, 5};
+                        (void)rp.v<uint32_t>();
+                        const uint32_t t = rp.v<uint32_t>();
+                        if (rp.ok)
+                            pior = std::max(pior, static_cast<double>(agoraMs() - t)), ++voltas;
+                    }
+                }
+                g.atraso = atrasoPara(voltas ? pior : 100.0, g.atraso);
+                std::fprintf(stderr, "[online] ida e volta: pior %.1f ms em %d medidas; atraso de %u quadros\n", pior, voltas, g.atraso);
                 for (int i = 0; i < 3; ++i)
-                    manda(cabecalho(kMsgPronto));
+                {
+                    Escreve w = cabecalho(kMsgPronto);
+                    w.v(static_cast<uint8_t>(g.atraso));
+                    manda(w);
+                }
                 conectou = true;
             }
         }
@@ -1004,6 +1345,24 @@ namespace mksm_online
         if (!parse("entrar:[2001:db8::1]:99", host, e, p) || e != "2001:db8::1" || p != "99") return false;
         if (!parse("entrar:2001:db8::1", host, e, p) || e != "2001:db8::1" || p != "47800") return false;
         if (parse("entrar:", host, e, p) || parse("xyz", host, e, p)) return false;
+        if (atrasoPara(0.0, 2u) != 2u || atrasoPara(30.0, 1u) != 2u || atrasoPara(80.0, 2u) != 3u || atrasoPara(120.0, 2u) != 5u ||
+            atrasoPara(1000.0, 2u) != 8u || atrasoPara(10.0, 1u) != 1u)
+            return false;
+        { // código de convite: ida e volta, e um erro de digitação é recusado
+            std::vector<Candidato> cs(3), volta;
+            candidatoDe("192.168.0.107", 47800, cs[0]), candidatoDe("2804:14c:5b:8e9e::1a2b", 47800, cs[1]), candidatoDe("177.10.200.3", 61234, cs[2]);
+            const std::string cod = codifica(0xDEADBEEFu, cs);
+            uint32_t sessao = 0;
+            if (!decodifica(cod, sessao, volta) || sessao != 0xDEADBEEFu || volta.size() != 3 || volta[2].porta != 61234 || volta[1].familia != 6 ||
+                std::memcmp(volta[1].addr, cs[1].addr, 16) != 0)
+                return false;
+            std::string minusculo = cod;
+            for (char &ch : minusculo) ch = static_cast<char>(ch >= 'A' && ch <= 'Z' ? ch + 32 : ch);
+            if (!decodifica(minusculo, sessao, volta)) return false;
+            std::string errado = cod;
+            errado[3] = errado[3] == 'A' ? 'B' : 'A';
+            if (decodifica(errado, sessao, volta) || decodifica("192.168.0.10", sessao, volta)) return false;
+        }
         // caminhos que chegam pela rede (pacote da sessão)
         if (!caminhoSeguro("BASLUS-21087/icon.sys") || !caminhoSeguro("rpg_mc0_slot1.ini") || caminhoSeguro("../x") ||
             caminhoSeguro("a/../b") || caminhoSeguro("/etc/passwd") || caminhoSeguro("") || !chaveDoJogo("RPG_XP") || chaveDoJogo("MKSM_ONLINE") ||
