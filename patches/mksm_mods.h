@@ -35,6 +35,7 @@ namespace mksm_mods
         std::string golpeL2[3]; // L2 + quadrado, triângulo e bola (golpe_l2q/t/o), no mesmo formato. Cada botão pode ter o seu
                                 // doador; o Kung Lao (1) vem da partida ou da reserva, e os outros dividem uma vaga de doador
                                 // escondido por sala (ARQUITETURA.md, "Golpe no L3")
+        std::string regiao;   // região da árvore do RPG onde ele começa (sangue, pedra, espirito ou furia); vazia = a da vaga
     };
     const Lutador *lutador(int numero);           // nullptr se não for um lutador registrado
     int lutadorNoIndice(int i);                   // i-ésimo registrado (número), -1 depois do último

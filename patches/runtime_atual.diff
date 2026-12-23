@@ -2582,7 +2582,7 @@ index 67c8184..b074c3f 100644
      void recordViWriteForBranch(uint8_t reg, int32_t oldValue);
      void reportReservedInstruction(bool upper, uint32_t instruction);
 diff --git a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
-index c5e31c4..1d0b466 100644
+index c5e31c4..80b0b24 100644
 --- a/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
 +++ b/ps2xRuntime/src/lib/Kernel/EeScheduler.cpp
 @@ -1,4 +1,8 @@
@@ -2594,17 +2594,19 @@ index c5e31c4..1d0b466 100644
  
  #include "ps2_log.h"
  #include "ps2_runtime_macros.h"
-@@ -9,6 +13,9 @@
+@@ -9,6 +13,11 @@
  #include <limits>
  #include <stdexcept>
  
 +void mksmVblankDeterministico(uint8_t *rdram); // ps2_runtime.cpp: o HACK do callback de CD da CRI, no modo determinístico
-+int64_t mksmRitmoOnline(bool &esperou);         // online/mksm_online.cpp: o ritmo do lockstep (PLANO_ONLINE.md O5)
++int64_t mksmRitmoOnline(bool &esperou, int64_t atrasoNs); // online/mksm_online.cpp: o ritmo do lockstep (PLANO_ONLINE.md O5)
++bool mksmPuloOnline(bool gasta);                // online/mksm_online.cpp: ainda há vblanks a passar no pulo combinado (gasta: passou um)
++namespace { bool g_pulandoOnline = false; }     // pulo combinado em curso: pula de evento em evento até passar os vblanks pedidos
 +
  namespace
  {
      constexpr int KE_OK = 0;
-@@ -51,6 +58,7 @@ namespace
+@@ -51,6 +60,7 @@ namespace
      }
  
      constexpr uint64_t kVBlankPeriodCycles = microsecondsToEeCycles(16667u);
@@ -2612,7 +2614,7 @@ index c5e31c4..1d0b466 100644
      constexpr uint64_t kVBlankDurationCycles = microsecondsToEeCycles(500u);
      constexpr uint64_t kAlarmTickCycles = microsecondsToEeCycles(kAlarmTickMicroseconds);
  
-@@ -111,6 +119,8 @@ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
+@@ -111,6 +121,8 @@ void EeScheduler::reset(uint8_t *rdram, const R5900Context &mainContext)
      m_timeSliceExpired = false;
      m_insideInterrupt = false;
      m_pendingEeTimerInterrupts = 0u;
@@ -2621,7 +2623,7 @@ index c5e31c4..1d0b466 100644
      m_eeCycle = 0u;
      m_sliceEndCycle = kDefaultTimeSliceCycles;
      m_stopRequested.store(false, std::memory_order_release);
-@@ -164,6 +174,11 @@ void EeScheduler::run()
+@@ -164,6 +176,11 @@ void EeScheduler::run()
          {
              break;
          }
@@ -2633,7 +2635,7 @@ index c5e31c4..1d0b466 100644
  
          if (m_currentThreadId == 0)
          {
-@@ -274,6 +289,47 @@ void EeScheduler::run()
+@@ -274,6 +291,47 @@ void EeScheduler::run()
              }
              else
              {
@@ -2681,7 +2683,7 @@ index c5e31c4..1d0b466 100644
                  m_runtime.reportMissingFunction(m_rdram,
                                                  &context,
                                                  context.pc,
-@@ -384,22 +440,80 @@ bool EeScheduler::checkpointDue(uint32_t cycles) noexcept
+@@ -384,22 +442,99 @@ bool EeScheduler::checkpointDue(uint32_t cycles) noexcept
          return true;
      }
  
@@ -2702,6 +2704,25 @@ index c5e31c4..1d0b466 100644
 +        // Stop at the next EE timer interrupt (a late timer interrupt hung a load). Not at the
 +        // timer batch limit (<= 1024 cycles): that capped every skip to ~1000 cycles, so heavy
 +        // scenes went into slow motion (cutscene and combat at 30-47 vsync/s).
++        const uint64_t untilTimer = m_runtime.memory().cyclesUntilNextEeTimerInterrupt();
++        if (untilTimer != std::numeric_limits<uint64_t>::max())
++            jump = std::min<uint64_t>(jump, untilTimer > m_eeTimerPendingCycles ? untilTimer - m_eeTimerPendingCycles : 0u);
++        if (jump != 0u)
++            accountCycles(static_cast<uint32_t>(std::min<uint64_t>(jump, kVBlankPeriodCycles)));
++    }
++    // Online (MKSM_DETERMINISTICO, PLANO_ONLINE.md O5): the same skip, agreed through the lockstep. A PC behind real
++    // time asks with its buttons for 1 + its whole vblanks of delay, and from the first slice end after that pad read both
++    // jump event by event until that many VBlankStarts have passed, all at the same cycles in both PCs. The game takes the
++    // first as its end-of-frame vblank and the rest as dropped frames: a slower PC drops frames like offline instead of
++    // putting both in slow motion.
++    static const bool onlineSkip = [] {
++        const char *v = std::getenv("PS2X_UNCAPPED"), *d = std::getenv("MKSM_DETERMINISTICO");
++        return d && *d == '1' && !(v && *v == '1'); }();
++    if (onlineSkip && !g_pulandoOnline)
++        g_pulandoOnline = mksmPuloOnline(false);
++    if (onlineSkip && g_pulandoOnline && nextEventCycle > m_eeCycle)
++    {
++        uint64_t jump = nextEventCycle - m_eeCycle;
 +        const uint64_t untilTimer = m_runtime.memory().cyclesUntilNextEeTimerInterrupt();
 +        if (untilTimer != std::numeric_limits<uint64_t>::max())
 +            jump = std::min<uint64_t>(jump, untilTimer > m_eeTimerPendingCycles ? untilTimer - m_eeTimerPendingCycles : 0u);
@@ -2764,7 +2785,7 @@ index c5e31c4..1d0b466 100644
  bool EeScheduler::isExecutingGuest() const noexcept
  {
      return m_guestExecuting.load(std::memory_order_acquire);
-@@ -423,7 +537,7 @@ void EeScheduler::setupCurrentThread(uint32_t stack, uint32_t stackSize, uint32_
+@@ -423,7 +558,7 @@ void EeScheduler::setupCurrentThread(uint32_t stack, uint32_t stackSize, uint32_
  int EeScheduler::createThread(const EeThreadCreateParams &params)
  {
      assertExecutor();
@@ -2773,7 +2794,7 @@ index c5e31c4..1d0b466 100644
      {
          return KE_ILLEGAL_PRIORITY;
      }
-@@ -490,6 +604,8 @@ int EeScheduler::startThread(int id, uint32_t arg, const R5900Context &caller, b
+@@ -490,6 +625,8 @@ int EeScheduler::startThread(int id, uint32_t arg, const R5900Context &caller, b
      }
  
      target->context = R5900Context{};
@@ -2782,7 +2803,7 @@ index c5e31c4..1d0b466 100644
      target->context.pc = target->entry;
      target->arg = arg;
      target->suspendCount = 0;
-@@ -1549,7 +1665,8 @@ void EeScheduler::publishSnapshot()
+@@ -1549,7 +1686,8 @@ void EeScheduler::publishSnapshot()
  
  void EeScheduler::assertExecutor() const
  {
@@ -2792,7 +2813,7 @@ index c5e31c4..1d0b466 100644
  }
  
  int EeScheduler::allocateThreadId()
-@@ -1753,7 +1870,8 @@ void EeScheduler::processPendingEvents()
+@@ -1753,7 +1891,8 @@ void EeScheduler::processPendingEvents()
              dispatchIrq(false, 9u + timer);
          }
      }
@@ -2802,7 +2823,7 @@ index c5e31c4..1d0b466 100644
      {
          std::lock_guard lock(m_eventMutex);
          pending.swap(m_events);
-@@ -1775,6 +1893,12 @@ void EeScheduler::processPendingEvents()
+@@ -1775,6 +1914,12 @@ void EeScheduler::processPendingEvents()
  
  void EeScheduler::processDueDeadlines()
  {
@@ -2815,7 +2836,7 @@ index c5e31c4..1d0b466 100644
      for (;;)
      {
          std::vector<ScheduledEvent> due;
-@@ -1786,7 +1910,7 @@ void EeScheduler::processDueDeadlines()
+@@ -1786,7 +1931,7 @@ void EeScheduler::processDueDeadlines()
              {
                  if (item.deadlineCycle <= m_eeCycle &&
                      (pacingDeadline == std::chrono::steady_clock::time_point{} ||
@@ -2824,7 +2845,7 @@ index c5e31c4..1d0b466 100644
                  {
                      pacingDeadline = item.hostDeadline;
                  }
-@@ -1798,7 +1922,7 @@ void EeScheduler::processDueDeadlines()
+@@ -1798,7 +1943,7 @@ void EeScheduler::processDueDeadlines()
                  return;
              }
  
@@ -2833,7 +2854,7 @@ index c5e31c4..1d0b466 100644
              {
                  m_eventCv.wait_until(lock, pacingDeadline, [this]()
                                       { return !m_events.empty() ||
-@@ -1814,7 +1938,7 @@ void EeScheduler::processDueDeadlines()
+@@ -1814,7 +1959,7 @@ void EeScheduler::processDueDeadlines()
              auto firstFuture = std::partition(m_deadlines.begin(), m_deadlines.end(),
                                                [this, pacedNow](const ScheduledEvent &item)
                                                { return item.deadlineCycle <= m_eeCycle &&
@@ -2842,10 +2863,12 @@ index c5e31c4..1d0b466 100644
              due.insert(due.end(),
                         std::make_move_iterator(m_deadlines.begin()),
                         std::make_move_iterator(firstFuture));
-@@ -1847,11 +1971,30 @@ void EeScheduler::processDueDeadlines()
+@@ -1847,11 +1992,36 @@ void EeScheduler::processDueDeadlines()
          {
              if (scheduled.event.type == EeEventType::VBlankStart)
              {
++                if (g_pulandoOnline) // o pulo combinado (checkpointDue) conta os vblanks que passou
++                    g_pulandoOnline = mksmPuloOnline(true);
 +                // More than half a second behind real time (a load): restart the clock from now
 +                // instead of running fast until the debt is paid. Catching up made the guest, and
 +                // the IOP audio it paces, run 3-7% fast for minutes after a load. Shorter delays
@@ -2859,8 +2882,12 @@ index c5e31c4..1d0b466 100644
 +                // para recuperar levaria este PC à frente e a esperar de novo, aos trancos), e o PC à frente estica o vblank.
 +                if (cyclesOnly)
 +                {
++                    // O atraso deste vblank (fora numa carga e sem limite de velocidade): atrasado sem ter esperado o outro
++                    // PC, este não deu conta do quadro, e os dois pulam um juntos (checkpointDue).
++                    const auto atraso = hostNow - scheduled.hostDeadline;
 +                    bool esperou = false;
-+                    const int64_t estica = mksmRitmoOnline(esperou);
++                    const int64_t estica = mksmRitmoOnline(esperou, uncapped || atraso > 30 * kVBlankPeriod ? 0 :
++                        std::chrono::duration_cast<std::chrono::nanoseconds>(atraso).count());
 +                    if (esperou && hostNow > hostBase)
 +                        hostBase = hostNow;
 +                    hostBase += std::chrono::nanoseconds(estica);
@@ -2875,7 +2902,7 @@ index c5e31c4..1d0b466 100644
                                EeEvent{EeEventType::VBlankStart, 0, 0});
              }
              processEvent(scheduled.event);
-@@ -1867,7 +2010,15 @@ void EeScheduler::processEvent(const EeEvent &event)
+@@ -1867,7 +2037,15 @@ void EeScheduler::processEvent(const EeEvent &event)
          requestStop();
          break;
      case EeEventType::VBlankStart:
@@ -2891,7 +2918,7 @@ index c5e31c4..1d0b466 100644
          m_runtime.memory().gs().vsyncTick.store(m_vsyncTick, std::memory_order_release);
          if ((m_vsyncTick & 1u) != 0u)
          {
-@@ -1996,6 +2147,7 @@ void EeScheduler::writeGuestU32(uint32_t address, uint32_t value)
+@@ -1996,6 +2174,7 @@ void EeScheduler::writeGuestU32(uint32_t address, uint32_t value)
  
  void EeScheduler::waitForEvent()
  {
@@ -2899,7 +2926,7 @@ index c5e31c4..1d0b466 100644
      std::unique_lock lock(m_eventMutex);
      if (!m_events.empty() || m_stopRequested.load(std::memory_order_acquire))
      {
-@@ -2029,10 +2181,15 @@ void EeScheduler::waitForEvent()
+@@ -2029,10 +2208,15 @@ void EeScheduler::waitForEvent()
      if (hasTimerDeadline)
      {
          const auto timerHostDeadline = std::chrono::steady_clock::now() + eeCyclesToHostDuration(timerCycles);
@@ -2917,7 +2944,7 @@ index c5e31c4..1d0b466 100644
          }
      }
  
-@@ -2071,6 +2228,7 @@ void EeScheduler::updateNextDeadline()
+@@ -2071,6 +2255,7 @@ void EeScheduler::updateNextDeadline()
      if (m_deadlines.empty())
      {
          m_nextDeadlineCycle.store(0u, std::memory_order_release);
@@ -2925,7 +2952,7 @@ index c5e31c4..1d0b466 100644
          return;
      }
      const auto it = std::min_element(m_deadlines.begin(), m_deadlines.end(),
-@@ -2082,6 +2240,8 @@ void EeScheduler::updateNextDeadline()
+@@ -2082,6 +2267,8 @@ void EeScheduler::updateNextDeadline()
                                           }
                                           return left.sequence < right.sequence;
                                       });

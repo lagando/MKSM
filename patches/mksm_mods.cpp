@@ -113,6 +113,7 @@ namespace mksm_mods
                     else if (k == "corpo") r.info.corpo = std::atoi(v.c_str());
                     else if (k == "arquivos") r.info.arquivos = std::atoi(v.c_str());
                     else if (k == "nome") r.info.nome = v;
+                    else if (k == "regiao") r.info.regiao = v;
                     else if (k == "golpe_l3") r.info.golpeL3 = v;
                     else if (k == "golpe_l2q") r.info.golpeL2[0] = v;
                     else if (k == "golpe_l2t") r.info.golpeL2[1] = v;

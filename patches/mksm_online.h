@@ -41,7 +41,10 @@ namespace mksm_online
     // conseguir reiniciar (ou se já estiver numa sessão).
     void reiniciar(const char *valor);
     // Ritmo do lockstep (O5), no VBlankStart do modo determinístico: quanto o próximo vblank espera a mais (este PC à frente
-    // do outro) e se o jogo esperou os botões do outro desde o último (aí o relógio recomeça de agora, sem correr).
-    int64_t ritmo(bool &esperou);
+    // do outro) e se o jogo esperou os botões do outro desde o último (aí o relógio recomeça de agora, sem correr). atrasoNs:
+    // quanto este vblank chegou atrasado (0 numa carga); atrasado sem ter esperado o outro, os dois pulam um quadro.
+    int64_t ritmo(bool &esperou, int64_t atrasoNs);
+    // Pulo de quadro combinado (O5): ainda há vblanks a passar de uma vez neste quadro? Com gasta, conta um que passou.
+    bool pulo(bool gasta);
     bool autoteste();
 }

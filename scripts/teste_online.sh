@@ -14,6 +14,8 @@
 # CODIGO=2: igual, mas o convidado abre com MKSM_ONLINE=entrar (sem código, como pela aba Online do F1) e "cola" o convite
 # na tela de espera (MKSM_ONLINE_CODIGO_ARQ, com espaço e quebra de linha em volta, como quem copia do WhatsApp).
 # CPUS_ANF=<lista> / CPUS_CONV=<lista>: prende cada jogo nessas CPUs (taskset), para um ficar mais lento que o outro (ritmo, O5).
+# WINE_ANF=1 (com WINE=): o anfitrião também roda o .exe pelo Wine (treino do PGO do Windows, scripts/pgo_windows.sh).
+# ENV_ANF="VAR=valor ..." / ENV_CONV="...": variáveis só de um dos lados (ex.: a pasta do perfil do PGO de cada um).
 # uso: [SEG=180] [PORTA=47800] [COOP=1] [WINE=...] [RAIZ=...] scripts/teste_online.sh SAIDA [VAR=valor...]   (VAR=valor vale para os dois)
 set -uo pipefail
 AQUI=$(cd "$(dirname "$0")" && pwd)
@@ -55,8 +57,19 @@ else
     hostPad=(MKSM_AUTO_PAD=xs MKSM_AUTO_PAD_UNTIL=30 MKSM_AUTO_HOLD="$(golpes 1 32 "$fim")")
     guestPad=(MKSM_AUTO_HOLD="$(golpes 2 20 "$fim")")
 fi
+guestExe=("$EXE")
+if [[ -n "${WINE:-}" ]]; then
+    exe=$(ls "$WINE"/MKSM.exe "$WINE"/ps2EntryRunner.exe 2>/dev/null | head -1)
+    [[ -n "$exe" ]] || { echo "WINE=$WINE não tem MKSM.exe nem ps2EntryRunner.exe" >&2; exit 2; }
+    guestExe=(wine "$exe")
+    export WINEDEBUG=-all
+fi
+hostExe=("$EXE")
+[[ ${WINE_ANF:-0} == 1 && -n "${WINE:-}" ]] && hostExe=("${guestExe[@]}")
+read -ra envAnf <<< "${ENV_ANF:-}"
+read -ra envConv <<< "${ENV_CONV:-}"
 (cd "$OUT/anfitriao" && env "${comum[@]}" "${hostPad[@]}" MKSM_INI="$OUT/anfitriao/mksm.ini" MKSM_ONLINE="hospedar:$PORTA" MKSM_CARTAO="$OUT/anfitriao/mc0" MKSM_ONLINE_RESPOSTA_ARQ="$OUT/resposta.txt" \
-    MKSM_DET_LOG="$OUT/anfitriao/det.log" "$@" ${CPUS_ANF:+taskset -c "$CPUS_ANF"} timeout "$SEG" "$EXE" "$ELF" > log.txt 2>&1) &
+    MKSM_DET_LOG="$OUT/anfitriao/det.log" "$@" "${envAnf[@]}" ${CPUS_ANF:+taskset -c "$CPUS_ANF"} timeout "$SEG" "${hostExe[@]}" "$ELF" > log.txt 2>&1) &
 host=$!
 entrada="127.0.0.1:$PORTA"
 if [[ ${CODIGO:-0} != 0 ]]; then # espera o código de convite no log do anfitrião
@@ -69,15 +82,8 @@ if [[ ${CODIGO:-0} != 0 ]]; then # espera o código de convite no log do anfitri
     [[ ${CODIGO:-0} == 2 ]] && printf '  %s \r\n' "$entrada" > "$OUT/convite.txt"
 fi
 sleep 2
-guestExe=("$EXE")
-if [[ -n "${WINE:-}" ]]; then
-    exe=$(ls "$WINE"/MKSM.exe "$WINE"/ps2EntryRunner.exe 2>/dev/null | head -1)
-    [[ -n "$exe" ]] || { echo "WINE=$WINE não tem MKSM.exe nem ps2EntryRunner.exe" >&2; exit 2; }
-    guestExe=(wine "$exe")
-    export WINEDEBUG=-all
-fi
 (cd "$OUT/convidado" && env "${comum[@]}" "${guestPad[@]}" MKSM_INI="$OUT/convidado/mksm.ini" MKSM_ONLINE="entrar$([[ ${CODIGO:-0} == 2 ]] || echo ":$entrada")" \
-    MKSM_ONLINE_CODIGO_ARQ="$OUT/convite.txt" MKSM_DET_LOG="$OUT/convidado/det.log" "$@" ${CPUS_CONV:+taskset -c "$CPUS_CONV"} timeout "$SEG" "${guestExe[@]}" "$ELF" > log.txt 2>&1) &
+    MKSM_ONLINE_CODIGO_ARQ="$OUT/convite.txt" MKSM_DET_LOG="$OUT/convidado/det.log" "$@" "${envConv[@]}" ${CPUS_CONV:+taskset -c "$CPUS_CONV"} timeout "$SEG" "${guestExe[@]}" "$ELF" > log.txt 2>&1) &
 guest=$!
 if [[ ${CODIGO:-0} != 0 ]]; then # o código de resposta do convidado vai para o arquivo que o anfitrião lê
     for _ in $(seq 1 100); do

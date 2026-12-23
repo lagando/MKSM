@@ -308,12 +308,21 @@ namespace ps2x::iop::detail
         void setLow(uint32_t &address, uint16_t value) { address = (address & 0xF0000u) | value; }
     }
 
+    namespace
+    {
+        // Deterministic mode: samples owed by spu2AdvanceCycles, rendered in one go (see spu2AdvanceCycles).
+        uint64_t g_pendingFrames = 0u;
+        void flushPendingLocked(); // below; caller holds g_mutex
+    }
+
     void spu2Write16(uint32_t phys, uint16_t value)
     {
         uint32_t coreIndex = 0u, reg = 0u;
         if (!decode(phys, coreIndex, reg))
             return;
         std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_pendingFrames != 0u)
+            flushPendingLocked();
         Core &core = g_cores[coreIndex];
         if (reg < kVoices * 0x10u)
         {
@@ -396,6 +405,8 @@ namespace ps2x::iop::detail
         if (!decode(phys, coreIndex, reg))
             return false;
         std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_pendingFrames != 0u)
+            flushPendingLocked();
         const Core &core = g_cores[coreIndex];
         if (reg < kVoices * 0x10u && (reg & 0xFu) == 0xAu)
         {
@@ -419,6 +430,8 @@ namespace ps2x::iop::detail
     void spu2DmaWrite(int coreIndex, const uint8_t *data, size_t bytes)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_pendingFrames != 0u)
+            flushPendingLocked();
         Core &core = g_cores[coreIndex & 1];
         for (size_t offset = 0u; offset + 1u < bytes; offset += 2u)
         {
@@ -509,6 +522,30 @@ namespace ps2x::iop::detail
         bool g_cycleBaseSet = false;
     }
 
+    namespace
+    {
+        // Renders the owed samples and queues them for the audio thread (caller holds g_mutex).
+        void flushPendingLocked()
+        {
+            const uint64_t frames = g_pendingFrames;
+            g_pendingFrames = 0u;
+            g_chunk.assign(static_cast<size_t>(frames) * 2u, 0);
+            renderLocked(g_chunk.data(), static_cast<unsigned>(frames));
+            std::lock_guard<std::mutex> lock(g_queueMutex);
+            for (uint64_t f = 0u; f < frames; ++f)
+            {
+                if (g_queueSize == kQueueFrames)
+                    ++g_queueStart, --g_queueSize;
+                const uint64_t at = (g_queueStart + g_queueSize++) % kQueueFrames;
+                g_queue[at * 2u] = g_chunk[f * 2u], g_queue[at * 2u + 1u] = g_chunk[f * 2u + 1u];
+            }
+        }
+    }
+
+    // Called after every IOP timeslice: usually 0 or 1 sample, so rendering here cost the GameThread ~3% of a heavy
+    // fight in setup per call. The samples are owed instead and rendered in one go when the IOP touches the SPU2 (a
+    // register read or write, a DMA) or 256 have piled up. Voices only change through those accesses, so the state the
+    // IOP sees is the same as rendering every timeslice (and the audio too).
     void spu2AdvanceCycles(uint64_t iopCycle)
     {
         if (!deterministic())
@@ -522,18 +559,10 @@ namespace ps2x::iop::detail
         if (frames == 0u)
             return;
         g_cycleBase += frames * kIopCyclesPerFrame;
-        g_chunk.assign(static_cast<size_t>(frames) * 2u, 0);
+        if ((g_pendingFrames += frames) >= 256u)
         {
             std::lock_guard<std::mutex> lock(g_mutex);
-            renderLocked(g_chunk.data(), static_cast<unsigned>(frames));
-        }
-        std::lock_guard<std::mutex> lock(g_queueMutex);
-        for (uint64_t f = 0u; f < frames; ++f)
-        {
-            if (g_queueSize == kQueueFrames)
-                ++g_queueStart, --g_queueSize;
-            const uint64_t at = (g_queueStart + g_queueSize++) % kQueueFrames;
-            g_queue[at * 2u] = g_chunk[f * 2u], g_queue[at * 2u + 1u] = g_chunk[f * 2u + 1u];
+            flushPendingLocked();
         }
     }
 
@@ -574,6 +603,8 @@ namespace ps2x::iop::detail
     void spu2SaveState(ps2x::savestate::Writer &w)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_pendingFrames != 0u)
+            flushPendingLocked();
         w.vec(g_ram), w.pod(g_cores);
     }
 
@@ -585,7 +616,7 @@ namespace ps2x::iop::detail
         if (ram.size() == g_ram.size())
             g_ram = std::move(ram);
         r.pod(g_cores);
-        g_cycleBaseSet = false;
+        g_cycleBaseSet = false, g_pendingFrames = 0u;
         std::lock_guard<std::mutex> queueLock(g_queueMutex);
         g_queueStart = g_queueSize = 0u;
     }

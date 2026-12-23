@@ -1,11 +1,12 @@
 // Ko-op online por lockstep (PLANO_ONLINE.md, O3). Os dois PCs rodam o jogo do boot no modo determinístico
-// (MKSM_DETERMINISTICO: vozes do SPU2 pelos ciclos do IOP, sem pulo de quadro, hora fixa) e trocam só os botões: o
+// (MKSM_DETERMINISTICO: vozes do SPU2 pelos ciclos do IOP, pulo de quadro só combinado, hora fixa) e trocam só os botões: o
 // apertado no quadro k vale no quadro k + atraso nos dois PCs. Quadro = leitura do controle 1 (a mesma em qualquer
-// velocidade). A cada 60 quadros os dois comparam um hash dos 32 MB do PS2: diferente = dessincronia (só avisa, por ora).
+// velocidade). A cada 60 quadros os dois comparam um hash dos 32 MB do PS2 (uma fatia por quadro): diferente = dessincronia.
 //
 // MKSM_ONLINE=hospedar[:porta]          espera o convidado (UDP, porta padrão 47800)
 // MKSM_ONLINE=entrar:<endereço>[:porta]  conecta no anfitrião (IPv4, IPv6 entre colchetes ou nome)
-// MKSM_ONLINE_ATRASO=<quadros>           atraso de entrada (1 a 8; padrão 2), quem manda é o anfitrião
+// MKSM_ONLINE_ATRASO=<quadros>           atraso de entrada mínimo (1 a 8; padrão 2), quem manda é o anfitrião; cada PC
+//                                        sobe o seu sozinho com a ida e volta (O5)
 //
 // Rede numa thread própria (manda de novo o que o outro não confirmou e responde mesmo durante uma carga, quando o jogo
 // não lê o controle); o jogo espera na leitura do controle 1 até ter os botões do outro para aquele quadro.
@@ -66,7 +67,7 @@ namespace mksm_online
     namespace
     {
         using Relogio = std::chrono::steady_clock;
-        constexpr uint32_t kProto = 5u; // 2: ações do RPG; 3: sessão e perfuração (convite); 4: ping e atraso; 5: correção de dessincronia
+        constexpr uint32_t kProto = 6u; // 2: ações do RPG; 3: sessão e perfuração (convite); 4: ping e atraso; 5: correção de dessincronia; 6: pulo de quadro
         constexpr char kMagic[4] = {'M', 'K', 'O', 'N'};
         constexpr uint8_t kHello = 1u, kWelcome = 2u, kQuadros = 3u, kTchau = 4u, kMsgPede = 5u, kMsgParte = 6u, kMsgPronto = 7u, kFuro = 8u, kPing = 9u, kPong = 10u,
                           kPedeHashes = 11u, kHashesPag = 12u, kPagina = 13u, kPaginaOk = 14u, kResyncFim = 15u, kResyncPronto = 16u;
@@ -76,10 +77,44 @@ namespace mksm_online
         constexpr uint32_t kHashCada = 60u;
         constexpr size_t kRamJogo = 32u * 1024u * 1024u;
 
-        // Botões (2), analógicos dir. e esq. (4), ação do RPG (tipo, a, b; 0 = nenhuma) e uma folga.
+        // Botões (2), analógicos dir. e esq. (4), ação do RPG (tipo, a, b; 0 = nenhuma) e marcas (bits 0-1: quantos vblanks
+        // este PC quer passar de uma vez, porque está atrasado; os dois passam o maior dos dois pedidos: O5).
         constexpr size_t kEntrada = 10u;
         struct Entrada { uint8_t b[kEntrada] = {0xFF, 0xFF, 0x80, 0x80, 0x80, 0x80, 0, 0, 0, 0}; };
 
+        // Palavras fora do hash: 0x771684 (contador que, no boot, uma rodada incrementa umas leituras antes da outra e que
+        // depois volta a bater; nada mais muda com ele: medido em 22/12, PLANO_ONLINE.md O2).
+        constexpr uint32_t kForaDoHash[] = {0x771684u};
+
+        // Mesmo hash do medidor (mksm_determinismo.cpp): quatro faixas, ~1,5 ms nos 32 MB. No jogo, ele anda uma fatia por
+        // quadro (1/60 da RAM, ~25 µs): os dois PCs passam pela mesma fatia no mesmo quadro, então o valor do fim confere do
+        // mesmo jeito, sem um tranco de 1,5 ms a cada segundo na thread do jogo.
+        struct HashRam
+        {
+            uint64_t h[4] = {0x9E3779B97F4A7C15ull, 0xC2B2AE3D27D4EB4Full, 0x165667B19E3779F9ull, 0x27D4EB2F165667C5ull};
+            void fatia(const uint8_t *p, size_t de, size_t ate) // de e ate múltiplos de 32
+            {
+                uint8_t bloco[32];
+                for (size_t i = de; i + 32 <= ate; i += 32)
+                {
+                    const uint8_t *b = p + i;
+                    for (uint32_t fora : kForaDoHash)
+                        if (fora >= i && fora < i + 32)
+                        {
+                            std::memcpy(bloco, p + i, 32), std::memset(bloco + (fora - i), 0, 4);
+                            b = bloco;
+                        }
+                    for (int k = 0; k < 4; ++k)
+                    {
+                        uint64_t w;
+                        std::memcpy(&w, b + k * 8, 8);
+                        h[k] = (h[k] ^ w) * 0x100000001B3ull;
+                        h[k] ^= h[k] >> 31;
+                    }
+                }
+            }
+            uint64_t fim() const { return h[0] ^ (h[1] * 3) ^ (h[2] * 5) ^ (h[3] * 7); }
+        };
         // Anel de entradas por quadro: tem(k) só se o quadro k chegou (o número guardado confere).
         struct Anel
         {
@@ -96,7 +131,11 @@ namespace mksm_online
             Sock sock = kSemSock;
             sockaddr_storage outro{};
             socklen_t outroLen = 0;
-            uint32_t atraso = 2u;
+            uint32_t atraso = 2u;      // o nosso (O5: muda sozinho com a ida e volta; cada PC cuida do seu)
+            uint32_t atrasoMin = 2u;   // o do anfitrião (MKSM_ONLINE_ATRASO): nenhum dos dois desce dele
+            uint32_t atrasoDele = 2u;  // o do outro (1º byte dos pacotes de quadros)
+            double voltaPior[2] = {0.0, 0.0}; // as duas piores idas e voltas desde o último ajuste do atraso
+            uint32_t janelasCalmas = 0u;  // ajustes seguidos em que daria para baixar o atraso
             uint8_t *ee = nullptr;
 
             std::mutex m;
@@ -107,6 +146,7 @@ namespace mksm_online
             uint32_t ackRemoto = 0u;   // o outro já tem todos os nossos até este
             uint32_t contiguoRemoto = 0u; // temos todos os do outro até este
             Entrada p1, p2;            // deste quadro
+            HashRam hashAndando;       // o hash da janela de kHashCada quadros em curso (uma fatia por quadro)
             uint32_t hashQuadro = 0u;  // o nosso último hash e o do outro (quadro, valor)
             uint64_t hashValor = 0u;
             std::array<uint64_t, 64> meusHashes{};
@@ -126,6 +166,10 @@ namespace mksm_online
             std::atomic<bool> esperouVblank{false};
             std::atomic<uint32_t> esticados{0}; // vblanks esticados e o total, na janela do relato de 10 s
             std::atomic<int64_t> esticadoNs{0};
+            // Pulo de quadro combinado (O5): o atraso deste PC no último vblank (0 se esperou o outro ou numa carga; vai no
+            // próximo botão nosso), os vblanks que os dois ainda passam de uma vez neste quadro e quantos houve no relato.
+            std::atomic<int64_t> atrasoNs{0};
+            uint32_t pulos = 0u, pulados = 0u;
             bool caiu = false;
             std::atomic<bool> sair{false};
             std::thread rede;
@@ -167,34 +211,13 @@ namespace mksm_online
 
         uint32_t agoraMs() { return static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Relogio::now() - g.inicio).count()); }
 
-        // Palavras fora do hash: 0x771684 (contador que, no boot, uma rodada incrementa umas leituras antes da outra e que
-        // depois volta a bater; nada mais muda com ele: medido em 22/12, PLANO_ONLINE.md O2).
-        constexpr uint32_t kForaDoHash[] = {0x771684u};
-
-        // Mesmo hash do medidor (mksm_determinismo.cpp): quatro faixas, ~1,5 ms nos 32 MB.
         uint64_t hashRam(const uint8_t *p, size_t n)
         {
-            uint64_t h[4] = {0x9E3779B97F4A7C15ull, 0xC2B2AE3D27D4EB4Full, 0x165667B19E3779F9ull, 0x27D4EB2F165667C5ull};
-            uint8_t bloco[32];
-            for (size_t i = 0; i + 32 <= n; i += 32)
-            {
-                const uint8_t *b = p + i;
-                for (uint32_t fora : kForaDoHash)
-                    if (fora >= i && fora < i + 32)
-                    {
-                        std::memcpy(bloco, p + i, 32), std::memset(bloco + (fora - i), 0, 4);
-                        b = bloco;
-                    }
-                for (int k = 0; k < 4; ++k)
-                {
-                    uint64_t w;
-                    std::memcpy(&w, b + k * 8, 8);
-                    h[k] = (h[k] ^ w) * 0x100000001B3ull;
-                    h[k] ^= h[k] >> 31;
-                }
-            }
-            return h[0] ^ (h[1] * 3) ^ (h[2] * 5) ^ (h[3] * 7);
+            HashRam h;
+            h.fatia(p, 0, n);
+            return h.fim();
         }
+        size_t inicioFatia(uint32_t i) { return kRamJogo / 32u * i / kHashCada * 32u; } // fatia i de kHashCada (i = kHashCada: o fim)
 
         // Pacotes: "MKON", tipo, campos em little-endian (o x86 e o ARM de hoje; o PS2 também).
         struct Escreve
@@ -240,7 +263,7 @@ namespace mksm_online
         Escreve pacoteQuadros()
         {
             Escreve w = cabecalho(kQuadros);
-            w.v(static_cast<uint8_t>(g.atraso)); // o anfitrião usa o do convidado se o pronto se perder (O5)
+            w.v(static_cast<uint8_t>(g.atraso)); // o nosso atraso (O5; no aperto de mão, o anfitrião usa o do convidado se o pronto se perder)
             w.v(g.resyncEm);                      // quadro marcado para corrigir dessincronia (O6; 0 = nenhum)
             const uint32_t ultimo = g.ultimoLocal;
             uint32_t primeiro = std::max(g.ackRemoto + 1u, ultimo >= kPorPacote ? ultimo - kPorPacote + 1u : 1u);
@@ -258,7 +281,9 @@ namespace mksm_online
         // Um pacote de quadros do outro (sob g.m).
         void recebeQuadros(Le &r)
         {
-            (void)r.v<uint8_t>(); // o atraso (já combinado no aperto de mão)
+            const uint8_t atrasoDele = r.v<uint8_t>(); // o atraso dele (O5: cada PC muda o seu)
+            if (atrasoDele >= 1u && atrasoDele <= 8u)
+                g.atrasoDele = atrasoDele;
             const uint32_t resync = r.v<uint32_t>();
             if (!g.anfitriao && resync != 0u && resync > g.quadro && resync != g.ultimoResync)
                 g.resyncEm = resync; // o anfitrião marcou uma correção
@@ -279,14 +304,14 @@ namespace mksm_online
                 ++g.contiguoRemoto;
             g.ackRemoto = std::max(g.ackRemoto, ack);
             // O último botão dele é o do quadro dele mais o atraso (o controle manda o pacote logo depois de cada leitura).
-            g.folgaDele = static_cast<int>(static_cast<int64_t>(ack) - (static_cast<int64_t>(primeiro) + n - 1 - g.atraso));
+            g.folgaDele = static_cast<int>(static_cast<int64_t>(ack) - (static_cast<int64_t>(primeiro) + n - 1 - g.atrasoDele));
             if (hq != 0u)
             {
                 const uint32_t slot = (hq / kHashCada) % 64u;
                 if (g.meusHashesQuadro[slot] == hq)
                 {
                     ++g.hashesConferidos;
-                    if (g.meusHashes[slot] != hv && hq > g.ultimoResync)
+                    if (g.meusHashes[slot] != hv && hq + 1u >= g.ultimoResync + kHashCada) // janela inteira depois da última correção
                     {
                         if (g.dessinc++ == 0u)
                             g.primeiraDessinc = hq;
@@ -296,7 +321,7 @@ namespace mksm_online
                         g.dessincAberta = true;
                         // o anfitrião marca a correção um segundo à frente (o convidado nunca está mais que o atraso adiante)
                         if (g.anfitriao && g.resyncEm == 0u && !std::getenv("MKSM_ONLINE_SEM_CORRECAO"))
-                            g.resyncEm = g.quadro + g.atraso + 60u;
+                            g.resyncEm = g.quadro + std::max(g.atraso, g.atrasoDele) + 60u;
                     }
                     g.meusHashesQuadro[slot] = 0u; // conferido
                 }
@@ -306,7 +331,13 @@ namespace mksm_online
             {
                 const double rtt = static_cast<double>(agoraMs()) - eco - idade;
                 if (rtt >= 0.0 && rtt < 5000.0)
+                {
                     g.pingMs = g.pingMs == 0.0 ? rtt : g.pingMs * 0.9 + rtt * 0.1;
+                    if (rtt > g.voltaPior[0])
+                        g.voltaPior[1] = g.voltaPior[0], g.voltaPior[0] = rtt;
+                    else if (rtt > g.voltaPior[1])
+                        g.voltaPior[1] = rtt;
+                }
             }
         }
 
@@ -331,18 +362,36 @@ namespace mksm_online
 
         // Teste da rede sem sudo (O5): MKSM_ONLINE_TESTE_REDE=<ida e volta ms>[,<variação ms>[,<perda %>]] nos dois jogos
         // segura cada pacote recebido por metade da ida e volta, mais um sorteio de até a variação, e descarta a perda pedida.
-        struct RedeTeste { double meia = 0.0, variacao = 0.0, perda = 0.0; bool ligado = false; };
+        // Com ";<ida e volta>[,<variação>[,<perda>]]@<s>", a rede muda para os valores de depois do ";" aos <s> segundos (a
+        // internet que piora ou melhora no meio da partida: o atraso automático).
+        struct FaseRede { double meia = 0.0, variacao = 0.0, perda = 0.0; };
+        struct RedeTeste
+        {
+            FaseRede a, b;
+            double trocaS = -1.0;
+            bool ligado = false;
+            Relogio::time_point inicio = Relogio::now();
+            const FaseRede &agora() const { return trocaS >= 0.0 && Relogio::now() - inicio >= std::chrono::duration<double>(trocaS) ? b : a; }
+        };
+        bool leFaseRede(const char *v, FaseRede &f)
+        {
+            double volta = 0.0, var = 0.0, perda = 0.0;
+            if (std::sscanf(v, "%lf,%lf,%lf", &volta, &var, &perda) < 1)
+                return false;
+            f.meia = std::max(0.0, volta / 2.0), f.variacao = std::max(0.0, var), f.perda = std::clamp(perda, 0.0, 100.0) / 100.0;
+            std::fprintf(stderr, "[online] teste de rede: ida e volta %.0f ms, variação %.0f ms, perda %.0f%%\n", volta, var, perda);
+            return true;
+        }
         const RedeTeste &redeTeste()
         {
             static const RedeTeste t = []
             {
                 RedeTeste r;
-                double volta = 0.0, var = 0.0, perda = 0.0;
-                if (const char *v = std::getenv("MKSM_ONLINE_TESTE_REDE"); v && *v && std::sscanf(v, "%lf,%lf,%lf", &volta, &var, &perda) >= 1)
+                if (const char *v = std::getenv("MKSM_ONLINE_TESTE_REDE"); v && *v && leFaseRede(v, r.a))
                 {
-                    r.meia = std::max(0.0, volta / 2.0), r.variacao = std::max(0.0, var), r.perda = std::clamp(perda, 0.0, 100.0) / 100.0;
                     r.ligado = true;
-                    std::fprintf(stderr, "[online] teste de rede: ida e volta %.0f ms, variação %.0f ms, perda %.0f%%\n", volta, var, perda);
+                    if (const char *depois = std::strchr(v, ';'), *em = depois ? std::strchr(depois, '@') : nullptr; em && leFaseRede(depois + 1, r.b))
+                        r.trocaS = std::atof(em + 1), std::fprintf(stderr, "[online] teste de rede: a segunda a partir de %.0f s\n", r.trocaS);
                 }
                 return r;
             }();
@@ -382,10 +431,11 @@ namespace mksm_online
                 size_t k = 0;
                 if (!recebeSoquete(r.b.data(), r.b.size(), k, r.de, r.deLen, static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(ate - agora).count()) + 1))
                     continue;
-                if (sorteio() < t.perda)
+                const FaseRede &f = t.agora();
+                if (sorteio() < f.perda)
                     continue; // perdido
                 r.b.resize(k);
-                r.solta = Relogio::now() + std::chrono::microseconds(static_cast<int64_t>((t.meia + sorteio() * t.variacao) * 1000.0));
+                r.solta = Relogio::now() + std::chrono::microseconds(static_cast<int64_t>((f.meia + sorteio() * f.variacao) * 1000.0));
                 g_retidos.push_back(std::move(r));
             }
         }
@@ -658,10 +708,10 @@ namespace mksm_online
                     if (agora - ultimoRelato >= std::chrono::seconds(10))
                     {
                         ultimoRelato = agora;
-                        std::fprintf(stderr, "[online] quadro %u, ping %.1f ms, hashes conferidos %u, dessincronias %u, correções %u, esperas %u (%.0f ms, pior %.1f ms), ritmo %u vblanks (+%.0f ms)\n",
+                        std::fprintf(stderr, "[online] quadro %u, ping %.1f ms, hashes conferidos %u, dessincronias %u, correções %u, esperas %u (%.0f ms, pior %.1f ms), ritmo %u vblanks (+%.0f ms), pulos %u, atraso %u (dele %u)\n",
                                      g.quadro, g.pingMs, g.hashesConferidos, g.dessinc, g.correcoes, g.esperas, g.esperaMs, g.esperaPiorMs,
-                                     g.esticados.exchange(0u), static_cast<double>(g.esticadoNs.exchange(0)) / 1e6);
-                        g.esperas = 0u, g.esperaMs = g.esperaPiorMs = 0.0;
+                                     g.esticados.exchange(0u), static_cast<double>(g.esticadoNs.exchange(0)) / 1e6, g.pulados, g.atraso, g.atrasoDele);
+                        g.esperas = 0u, g.esperaMs = g.esperaPiorMs = 0.0, g.pulados = 0u;
                     }
                     if (!g.caiu && agora - g.ultimoPacote > std::chrono::seconds(30))
                     {
@@ -1266,7 +1316,7 @@ namespace mksm_online
 #endif
         g.anfitriao = host, g.inicio = Relogio::now();
         if (const char *a = std::getenv("MKSM_ONLINE_ATRASO"))
-            g.atraso = static_cast<uint32_t>(std::clamp(std::atoi(a), 1, 8));
+            g.atraso = g.atrasoMin = static_cast<uint32_t>(std::clamp(std::atoi(a), 1, 8));
         sockaddr_storage alvo{};
         socklen_t alvoLen = 0;
         // "entrar" sem endereço (aba Online da janela, ou o atalho com o código em branco): pede na tela de espera até colarem
@@ -1537,7 +1587,7 @@ namespace mksm_online
                     std::fprintf(stderr, "[online] AVISO: o jogo (ELF) do anfitrião é diferente deste: vai dessincronizar\n");
                 if (tamanho > 64u * 1024u * 1024u || nPartes != (tamanho + kTamParte - 1u) / kTamParte)
                     continue;
-                g.atraso = std::clamp<uint32_t>(atraso, 1u, 8u);
+                g.atraso = g.atrasoMin = std::clamp<uint32_t>(atraso, 1u, 8u);
                 defineEnv("MKSM_RELOGIO", std::to_string(relogio));
                 mksmSetWidescreen(wide != 0u); // o fator de aspecto fica na RAM do jogo: o do anfitrião nos dois
                 // Textos do jogo no idioma do anfitrião (ficam na RAM: idiomas diferentes = memórias diferentes)
@@ -1619,6 +1669,7 @@ namespace mksm_online
         for (uint32_t k = 1; k <= g.atraso; ++k) // os primeiros quadros, antes de qualquer botão chegar: ninguém aperta nada
             g.local.poe(k, Entrada{}), g.remoto.poe(k, Entrada{});
         g.ultimoLocal = g.contiguoRemoto = g.atraso;
+        g.atrasoDele = g.atraso;
         g.ultimoPacote = Relogio::now();
         g.ativo = true;
         g.rede = std::thread(lacoRede);
@@ -1631,6 +1682,31 @@ namespace mksm_online
                     });
         std::fprintf(stderr, "[online] conectado (%s), atraso de %u quadros, hora fixa %s, sessão de %zu bytes\n", host ? "anfitrião" : "convidado",
                      g.atraso, std::getenv("MKSM_RELOGIO"), host ? sessao.size() : recebida.size());
+    }
+
+    namespace
+    {
+        // O5: a cada 2 s (120 quadros), o atraso que a segunda pior ida e volta desde o último ajuste pede (um pico sozinho não
+        // conta). Sobe de uma vez e desce um quadro depois de 10 s pedindo menos. Cada PC muda só o seu: os botões levam o
+        // número do quadro, e quem recebe não precisa saber. Sob g.m.
+        void ajustaAtraso(uint32_t k, bool relata = true)
+        {
+            if (k % 120u != 0u)
+                return;
+            const double pior = g.voltaPior[1] > 0.0 ? g.voltaPior[1] : g.voltaPior[0];
+            g.voltaPior[0] = g.voltaPior[1] = 0.0;
+            if (pior <= 0.0)
+                return; // sem medida
+            const uint32_t alvo = atrasoPara(pior, g.atrasoMin), antes = g.atraso;
+            if (alvo > g.atraso)
+                g.atraso = alvo, g.janelasCalmas = 0u;
+            else if (alvo < g.atraso && ++g.janelasCalmas >= 5u)
+                --g.atraso, g.janelasCalmas = 0u;
+            else if (alvo >= g.atraso)
+                g.janelasCalmas = 0u;
+            if (g.atraso != antes && relata)
+                std::fprintf(stderr, "[online] atraso %u -> %u quadros (pior ida e volta %.0f ms, quadro %u)\n", antes, g.atraso, pior, k);
+        }
     }
 
     void controle(int port, uint8_t *data)
@@ -1654,14 +1730,32 @@ namespace mksm_online
             std::memcpy(eu.b, data + 2, 6);
             if (!g.acoes.empty()) // uma ação do RPG por quadro (a janela raramente manda mais)
                 std::memcpy(eu.b + 6, g.acoes.front().data(), 3), g.acoes.pop_front();
+            // Atrasado: pede para passar 1 + os vblanks inteiros de atraso (o 1º o jogo usa como o do fim do quadro; os outros
+            // são os que ele pula, como o pulo de quadro do offline).
+            static const bool semPulo = std::getenv("MKSM_ONLINE_SEM_PULO") != nullptr; // teste: nos dois PCs
+            if (const int64_t atraso = g.atrasoNs.exchange(0, std::memory_order_relaxed); !semPulo && atraso > 4'000'000)
+                eu.b[9] = static_cast<uint8_t>(std::min<int64_t>(3, 1 + atraso / 16'683'333));
             if (g.caiu) // sessão encerrada: o outro jogador fica parado, o local segue no controle dele
             {
                 (g.anfitriao ? g.p1 : g.p2) = eu, (g.anfitriao ? g.p2 : g.p1) = Entrada{};
+                if (const uint32_t n = eu.b[9] & 3u)
+                    g.pulos = n, g.pulados += n;
             }
             else
             {
-                g.local.poe(k + g.atraso, eu);
-                g.ultimoLocal = k + g.atraso;
+                ajustaAtraso(k);
+                if (const uint32_t alvo = k + g.atraso; alvo > g.ultimoLocal)
+                {
+                    // o atraso subiu: os quadros do meio repetem os botões do último (sem a ação do RPG nem o pedido de pulo)
+                    Entrada repete = g.local.de(g.ultimoLocal);
+                    std::memset(repete.b + 6, 0, kEntrada - 6);
+                    for (uint32_t f = g.ultimoLocal + 1u; f < alvo; ++f)
+                        g.local.poe(f, repete);
+                    g.local.poe(alvo, eu);
+                    g.ultimoLocal = alvo;
+                }
+                else if (eu.b[6] != 0u) // o atraso desceu: este quadro já tem botão; a ação do RPG vai no próximo
+                    g.acoes.push_front({eu.b[6], eu.b[7], eu.b[8]});
                 manda(pacoteQuadros());
                 if (!g.caiu && !g.remoto.tem(k))
                 {
@@ -1681,18 +1775,29 @@ namespace mksm_online
                     g.esperouVblank.store(true, std::memory_order_relaxed);
                 }
                 // O5, ritmo: a minha folga (botões do outro além deste quadro) contra a dele. A diferença é o dobro dos quadros
-                // que este PC está à frente; à frente um quadro ou mais, cada vblank espera 1 ms a mais por meio quadro (até 4).
+                // que este PC está à frente, mais a diferença dos atrasos (cada PC tem o seu); à frente um quadro ou mais, cada
+                // vblank espera 1 ms a mais por meio quadro (até 4).
                 static const bool semRitmo = std::getenv("MKSM_ONLINE_SEM_RITMO") != nullptr;
-                const int frente = g.folgaDele - static_cast<int>(static_cast<int64_t>(g.contiguoRemoto) - k);
+                const int frente = g.folgaDele - static_cast<int>(static_cast<int64_t>(g.contiguoRemoto) - k) -
+                                   (static_cast<int>(g.atraso) - static_cast<int>(g.atrasoDele));
                 g.esticaNs.store(!semRitmo && frente >= 2 ? std::min(frente - 1, 4) * 1'000'000 : 0, std::memory_order_relaxed);
                 const Entrada meu = g.local.de(k), dele = g.caiu && !g.remoto.tem(k) ? Entrada{} : g.remoto.de(k);
                 g.p1 = g.anfitriao ? meu : dele, g.p2 = g.anfitriao ? dele : meu;
-                if (k % kHashCada == 0u && g.ee)
+                if (const uint32_t n = std::max(meu.b[9] & 3u, dele.b[9] & 3u)) // um dos dois atrasou: os dois passam n vblanks (O5)
+                    g.pulos = n, g.pulados += n;
+                if (g.ee) // uma fatia por quadro; no último da janela (k % kHashCada == kHashCada - 1), o hash dela
                 {
-                    const uint64_t h = hashRam(g.ee, kRamJogo);
-                    const uint32_t slot = (k / kHashCada) % 64u;
-                    g.meusHashes[slot] = h, g.meusHashesQuadro[slot] = k;
-                    g.hashQuadro = k, g.hashValor = h;
+                    const uint32_t i = k % kHashCada;
+                    if (i == 0u)
+                        g.hashAndando = HashRam{};
+                    g.hashAndando.fatia(g.ee, inicioFatia(i), inicioFatia(i + 1u));
+                    if (i == kHashCada - 1u)
+                    {
+                        const uint64_t h = g.hashAndando.fim();
+                        const uint32_t slot = (k / kHashCada) % 64u;
+                        g.meusHashes[slot] = h, g.meusHashesQuadro[slot] = k;
+                        g.hashQuadro = k, g.hashValor = h;
+                    }
                 }
             }
             std::memcpy(data + 2, g.p1.b, 6);
@@ -1707,14 +1812,24 @@ namespace mksm_online
             std::memcpy(data + 2, g.p2.b, 6);
     }
 
-    int64_t ritmo(bool &esperou)
+    int64_t ritmo(bool &esperou, int64_t atrasoNs)
     {
         static const bool semRitmo = std::getenv("MKSM_ONLINE_SEM_RITMO") != nullptr;
-        esperou = g.ativo && !semRitmo && g.esperouVblank.exchange(false, std::memory_order_relaxed);
+        const bool esperouOutro = g.ativo && g.esperouVblank.exchange(false, std::memory_order_relaxed);
+        esperou = esperouOutro && !semRitmo;
+        if (g.ativo) // atrasado por conta própria (sem ter esperado o outro): pulo combinado (O5)
+            g.atrasoNs.store(esperouOutro ? 0 : atrasoNs, std::memory_order_relaxed);
         const int64_t ns = g.ativo ? g.esticaNs.load(std::memory_order_relaxed) : 0;
         if (ns > 0)
             g.esticados.fetch_add(1u, std::memory_order_relaxed), g.esticadoNs.fetch_add(ns, std::memory_order_relaxed);
         return ns;
+    }
+
+    bool pulo(bool gasta)
+    {
+        if (gasta && g.pulos)
+            --g.pulos;
+        return g.pulos != 0u;
     }
 
     void reiniciar(const char *valor)
@@ -1821,6 +1936,24 @@ namespace mksm_online
             if (hashRam(ram.data(), ram.size()) != h0) return false;
             ram[0x771688u] = 1u;
             if (hashRam(ram.data(), ram.size()) == h0) return false;
+            // a RAM inteira em kHashCada fatias (como no jogo) dá o mesmo hash que de uma vez
+            std::vector<uint8_t> grande(kRamJogo);
+            for (size_t i = 0; i < grande.size(); ++i) grande[i] = static_cast<uint8_t>(i * 2654435761u >> 13);
+            HashRam f;
+            for (uint32_t i = 0; i < kHashCada; ++i) f.fatia(grande.data(), inicioFatia(i), inicioFatia(i + 1u));
+            if (inicioFatia(kHashCada) != kRamJogo || f.fim() != hashRam(grande.data(), grande.size())) return false;
+        }
+        { // O5: o atraso automático sobe de uma vez, ignora um pico sozinho e só desce depois de 5 ajustes pedindo menos
+            const uint32_t a0 = g.atraso, m0 = g.atrasoMin;
+            g.atraso = g.atrasoMin = 2u, g.janelasCalmas = 0u;
+            const auto passo = [](double pior, double segunda, uint32_t k)
+            { g.voltaPior[0] = pior, g.voltaPior[1] = segunda; ajustaAtraso(k, false); return g.atraso; };
+            bool ok = passo(400.0, 30.0, 120u) == 2u && passo(160.0, 160.0, 240u) == 6u && passo(10.0, 10.0, 250u) == 6u; // 250: fora da hora
+            for (uint32_t i = 0; i < 4u && ok; ++i)
+                ok = passo(10.0, 10.0, 360u + 120u * i) == 6u;
+            ok = ok && passo(10.0, 10.0, 840u) == 5u && passo(0.0, 0.0, 960u) == 5u && passo(10.0, 0.0, 1080u) == 5u;
+            g.atraso = a0, g.atrasoMin = m0, g.janelasCalmas = 0u, g.voltaPior[0] = g.voltaPior[1] = 0.0;
+            if (!ok) return false;
         }
         Anel a;
         Entrada x;
@@ -1851,4 +1984,5 @@ namespace mksm_online
     }
 }
 
-int64_t mksmRitmoOnline(bool &esperou) { return mksm_online::ritmo(esperou); } // EeScheduler.cpp, VBlankStart (O5)
+int64_t mksmRitmoOnline(bool &esperou, int64_t atrasoNs) { return mksm_online::ritmo(esperou, atrasoNs); } // EeScheduler.cpp, VBlankStart (O5)
+bool mksmPuloOnline(bool gasta) { return mksm_online::pulo(gasta); } // EeScheduler.cpp, checkpointDue (O5)

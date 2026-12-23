@@ -196,6 +196,7 @@ vaga=0                  # número do lutador do jogo que ele usa por dentro (pas
 arquivos=6              # entradas onde os arquivos dele ficam (outra vaga, para jogar junto com o Liu Kang)
 modelo=kleber/modelo.bin
 texturas=kleber/texturas.bin
+regiao=furia            # opcional: onde ele começa a árvore do RPG (sangue, pedra, espirito ou furia); sem ela, a da vaga
 EOF
 scripts/jogar.sh                             # usa mods/ na raiz do projeto (MKSM_MODS muda); na tela de dificuldade, L2/R2 escolhe o lutador (os novos vêm depois dos do jogo)
 ```

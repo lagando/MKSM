@@ -64,6 +64,7 @@ def main():
         cmd += ["--braco-do-modelo"] if i.get("braco_do_modelo") else []
         cmd += ["--tronco-coluna"] if i.get("tronco_coluna") else []
         cmd += ["--golpe-l3", i["golpe_l3"]] if i.get("golpe_l3") else []
+        cmd += ["--regiao", i["regiao"]] if i.get("regiao") else []
         for b in "qto":
             cmd += [f"--golpe-l2{b}", i[f"golpe_l2{b}"]] if i.get(f"golpe_l2{b}") else []
         subprocess.run(cmd, check=True)

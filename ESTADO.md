@@ -7,6 +7,14 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 23/12 (madrugada): online no máximo de desempenho
+
+- **Pedido do usuário:** "online tem que funcionar inclusive com máximo de desempenho possível".
+- **Custo do modo online [medido]:** luta pesada (sala `0xC3`, sem limite de velocidade, 3 pares alternados): modo determinístico 70,8 vsyncs/s contra 71,9 do offline, dentro do ruído; no `perf`, quem limita são as threads do GS e da VU1 (a GameThread é ~17% das amostras, as vozes do SPU2 ~0,2%). Ajustes pequenos, só no modo online (`PLANO_ONLINE.md` O5): vozes do SPU2 de uma vez no próximo acesso do IOP ao SPU2; hash dos 32 MB uma fatia por quadro (sem o tranco de 1,5 ms por segundo); treino do PGO com uma sessão online. Executável de 22/12 contra o novo no modo determinístico: 70,2 contra 68,7 de média, ruído (o novo perdeu só quando foi o segundo do par).
+- **Pulo de quadro combinado [medido]:** o modo determinístico não pulava quadro, e um PC que não dava conta dos 60 punha os dois em câmera lenta. O PC atrasado pede, junto com os botões, para passar 1 + os vblanks inteiros de atraso, e os dois passam o maior pedido no mesmo quadro (`ARQUITETURA.md` §2). Com dois jogos neste PC (~26 quadros/s cada): de 28 para ~60 vblanks/s, como o offline; memórias iguais leitura a leitura. A primeira versão (um vblank só) não mudava nada: o jogo usa o vblank passado como o do fim do quadro.
+- **Atraso automático no meio da partida [medido]:** cada PC cuida do seu (a cada 2 s, pela segunda pior ida e volta; sobe de uma vez, desce depois de 10 s). Com a rede simulada piorando de 30 para 160 ms aos 90 s: 2 → 7 quadros no primeiro ajuste, ~4 s de esperas na troca, memórias iguais.
+- **Desempenho offline sem mudança [medido]:** roteiro R5 (relógio de leituras, sem limite de velocidade), tempo até 12.000 vblanks, 3 pares alternados, Linux com o perfil do PGO refeito: executável de 22/12 106,3 / 105,4 / 106,2 s (média 106,0), o de agora 106,5 / 102,7 / 108,9 s (média 106,0).
+
 ## 22/12 (noite): online pela aba do F1, rede simulada e ritmo
 
 - **Aba Online na janela do F1 (`PLANO_ONLINE.md` O6):** Hospedar e Entrar reiniciam o jogo já no modo online (`mksm_online::reiniciar`: `execv` no Linux, `CreateProcessW` no Windows); Entrar pede o código de convite na tela de espera (Ctrl+V). Os atalhos `jogar-online.sh` e `Jogar-online.bat` também deixam o jogo pedir. **[medido]** pelo roteiro da janela, o jogo reinicia hospedando; `CODIGO=2 scripts/teste_online.sh`: conecta e joga 3 min com as memórias iguais.

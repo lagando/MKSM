@@ -3,7 +3,8 @@
 # perfil. Só o runtime e o IOP mudam; os 13 mil arquivos do código gerado não recompilam.
 # Uso: scripts/pgo_runtime.sh [raiz do projeto]   (precisa da sessão gráfica destravada: o treino abre a janela)
 set -euo pipefail
-RAIZ="${1:-$(cd "$(dirname "$0")/.." && pwd)}"
+AQUI=$(cd "$(dirname "$0")" && pwd)
+RAIZ="${1:-$(cd "$AQUI/.." && pwd)}"
 B="$RAIZ/PS2Recomp/out/build"
 ELF="$RAIZ/extraido_full/SLUS_210.87"
 BIN="$B/ps2xRuntime/ps2EntryRunner"
@@ -16,7 +17,7 @@ find "$PERFIL" -name '*.gcda' -delete
 cmake -S "$RAIZ/PS2Recomp" -B "$B" -DPS2X_PGO=gerar -DPS2X_PGO_DIR="$PERFIL" > /dev/null
 cmake --build "$B" --target ps2EntryRunner
 
-echo "== 2/3: treinando (dois roteiros, ~7 min; não mexa no controle)"
+echo "== 2/3: treinando (três roteiros, ~9 min; não mexa no controle)"
 treino=$(mktemp -d)
 # Cópia do jogo feita de links, com o memory card copiado: o treino nunca grava no mc0 de verdade.
 mkdir "$treino/jogo"
@@ -41,6 +42,11 @@ print(','.join(ev))")
 PS2X_PGO_DUMP_AT=170 MKSM_PAD_CLOCK=reads MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD=xs MKSM_AUTO_PAD_UNTIL=24.5 \
     MKSM_AUTO_HOLD="$golpes" timeout 230 "$BIN" "$ELF" > treino2.txt 2>&1 || true
 grep -h "\[pgo\]" treino1.txt treino2.txt || { echo "o treino não gravou o perfil (veja $treino)" >&2; exit 1; }
+# Ko-op online com os dois jogos neste PC (PLANO_ONLINE.md): o modo determinístico, o lockstep e o hash da RAM também
+# entram no perfil (fora dele o compilador os trata como frios e otimiza para tamanho). Os dois processos somam no mesmo
+# perfil (o gcov trava cada arquivo ao juntar).
+EXE="$BIN" RAIZ="$RAIZ" SEG=110 COOP=1 PORTA=47870 bash "$AQUI/teste_online.sh" "$treino/online" PS2X_PGO_DUMP_AT=100 > treino3.txt 2>&1 || true
+grep -h "\[pgo\]" "$treino/online"/*/log.txt || echo "aviso: o treino do online não gravou o perfil (veja $treino/online); segue sem ele" >&2
 cd - > /dev/null
 
 echo "== 3/3: recompilando com o perfil"

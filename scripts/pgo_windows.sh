@@ -23,7 +23,7 @@ find "$PERFIL" \( -name '*.gcda' -o -name '*.profdata' \) -delete
 cmake -S "$RAIZ/PS2Recomp" -B "$B" -DPS2X_PGO=gerar -DPS2X_PGO_DIR="$PERFIL" > /dev/null
 ninja -C "$B" -j "${JOBS:-$(nproc)}" ps2EntryRunner
 
-echo "== 2/3: treinando no Wine (dois roteiros; não mexa no controle)"
+echo "== 2/3: treinando no Wine (três roteiros; não mexa no controle)"
 treino=$(mktemp -d)
 mkdir -p "$treino/bin" "$treino/jogo"
 cp "$B/ps2xRuntime/ps2EntryRunner.exe" "$treino/bin/MKSM.exe"
@@ -49,9 +49,23 @@ PS2X_PGO_OUT="$treino/r2" PS2X_PGO_DUMP_AT=200 MKSM_PAD_CLOCK=reads MKSM_SKIP_IN
     MKSM_AUTO_HOLD="$golpes" timeout 270 wine "$treino/bin/MKSM.exe" "$treino/jogo/SLUS_210.87" > ../treino2.txt 2>&1 || true
 cd - > /dev/null
 grep -h "\[pgo\]" "$treino/treino1.txt" "$treino/treino2.txt" || { echo "o treino não gravou o perfil (veja $treino)" >&2; exit 1; }
+# Ko-op online com os dois .exe no Wine (PLANO_ONLINE.md): o modo determinístico, o lockstep e o hash da RAM também entram
+# no perfil (fora dele o compilador os trata como frios e otimiza para tamanho); cada processo grava na sua pasta.
+mkdir -p "$treino/r3a" "$treino/r3b"
+WINE="$treino/bin" WINE_ANF=1 RAIZ="$RAIZ" SEG=170 COOP=1 PORTA=47880 ENV_ANF="PS2X_PGO_OUT=$treino/r3a" ENV_CONV="PS2X_PGO_OUT=$treino/r3b" \
+    bash "$AQUI/scripts/teste_online.sh" "$treino/online" PS2X_PGO_DUMP_AT=160 > "$treino/treino3.txt" 2>&1 || true
+online=0
+if [[ -n "$(ls "$treino/r3a" 2>/dev/null)" && -n "$(ls "$treino/r3b" 2>/dev/null)" ]]; then online=1; else
+    echo "aviso: o treino do online não gravou o perfil (veja $treino/online); segue sem ele" >&2; fi
 if [[ -n "${LLVM_MINGW:-}" ]]; then
-    "$LLVM_MINGW/bin/llvm-profdata" merge -o "$PERFIL/default.profdata" "$treino"/r1/*.profraw "$treino"/r2/*.profraw
+    extra=(); (( online )) && extra=("$treino"/r3a/*.profraw "$treino"/r3b/*.profraw)
+    "$LLVM_MINGW/bin/llvm-profdata" merge -o "$PERFIL/default.profdata" "$treino"/r1/*.profraw "$treino"/r2/*.profraw "${extra[@]}"
     n=$(find "$PERFIL" -name default.profdata | wc -l)
+elif (( online )); then
+    gcov-tool merge "$treino/r1" "$treino/r2" -o "$treino/r12"
+    gcov-tool merge "$treino/r3a" "$treino/r3b" -o "$treino/r3"
+    gcov-tool merge "$treino/r12" "$treino/r3" -o "$PERFIL"
+    n=$(find "$PERFIL" -name '*.gcda' | wc -l)
 else
     gcov-tool merge "$treino/r1" "$treino/r2" -o "$PERFIL"
     n=$(find "$PERFIL" -name '*.gcda' | wc -l)

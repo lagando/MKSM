@@ -276,6 +276,17 @@ namespace mksm_rpg
 
 #include "mksm_arvore.inc"
 
+        // Região da árvore do jogador j: a do registro do lutador novo (regiao=, PLANO_LUTADORES_NOVOS.md L5), senão a do bloco
+        // (o do jogo, ou a vaga que o lutador novo ocupa).
+        int regiaoDoJogador(int j, int bloco)
+        {
+            if (const mksm_mods::Lutador *l = j >= 0 && j < 2 && g_logico[j] >= 0 ? mksm_mods::lutador(g_logico[j]) : nullptr; l && !l->regiao.empty())
+                for (int r = 0; r < RegCount; ++r)
+                    if (l->regiao == kRegioes[r])
+                        return r;
+            return regiaoDoLutador(bloco);
+        }
+
         // Nó de habilidade recém-pego: ela vai para o primeiro botão livre (a aba RPG troca depois).
         // golpe: o lutador tem golpe no L3 (o L3 vazio é o golpe, useAbility), então a nova vai para o R3.
         void atalhoNovo(Player &p, int node, bool golpe = false)
@@ -2039,7 +2050,7 @@ namespace mksm_rpg
                             p.refazerFinal = true, ++p.refazer;
                 if (g_state.active && save && mode <= 1u) // região da árvore pelo lutador; nós soltos (outra árvore) voltam
                     for (int j = 0; j < 2; ++j)
-                        if (const int reg = objs[j] ? regiaoDoLutador(fighterId(rdram, save, j)) : -1; reg != g_state.regiao[j])
+                        if (const int reg = objs[j] ? regiaoDoJogador(j, fighterId(rdram, save, j)) : -1; reg != g_state.regiao[j])
                         {
                             g_state.regiao[j] = reg;
                             Player &p = g_state.players[j];
