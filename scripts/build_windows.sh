@@ -257,7 +257,8 @@ MODO RPG (opcional, só em jogo novo)
   Shang Tsung, Inferno Scorpion, Ermac chefe, Kintaro); só golpes normais (Mileena, Jade, Jax, as versões
   de história do Versus como "Scorpion Boss", Shadow Priest, Orochi, inimigos...);
   golpes com animação bugada; e os sem golpes próprios (Noob Saibot, Smoke, Raiden, Kabal, Sonya...), que usam os golpes do
-  Kung Lao e os especiais dele (R1 + quadrado, triângulo ou bola). Embaixo do nome aparece a situação.
+  Kung Lao e os especiais dele (R1 + quadrado, triângulo ou bola; a Sonya, os do Jax no R1 + quadrado e triângulo).
+  Embaixo do nome aparece a situação.
   Fora dos monges e do Versus: R2 pega item do chão e agarra (o Kung Lao fica carregado por trás, sem entrar no jogo),
   L1 com a barra de fatality cheia abre as fatalities do Kung Lao (no Ko-op os dois, um de cada vez; sem o Kung Lao na partida)
   e L2 defende (conta nos trechos que pedem defesa).

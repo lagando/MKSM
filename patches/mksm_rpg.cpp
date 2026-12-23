@@ -581,14 +581,16 @@ namespace mksm_rpg
             return b.bt && s[1] == '\0';
         }
         constexpr const char *kBotoes[9] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O"};
-        // Trocas de fábrica, valem sem a chave no mksm.ini: nos 11 sem golpes (que usam os do Kung Lao; a Shiva tem os dela, golpesShiva), R1 + bola é a bola de fogo do
-        // Liu Kang (golpe à distância) no lugar do giro do Kung Lao, que fica ruim em alguns corpos (pedido do usuário, 03/12; antes,
-        // 02/12, a Sonya tinha golpes do Jax, mas golpe de inimigo emprestado de quem foi carregado escondido não acerta: o do Versus
-        // acerta. PLANO_AJUSTES.md A4 e A5). R1 + quadrado e R1 + triângulo ficam os do Kung Lao.
+        // Trocas de fábrica, valem sem a chave no mksm.ini: nos 10 sem golpes (que usam os do Kung Lao; a Shiva tem os dela, golpesShiva), R1 + bola é a bola de fogo do
+        // Liu Kang (golpe à distância) no lugar do giro do Kung Lao, que fica ruim em alguns corpos (pedido do usuário, 03/12;
+        // PLANO_AJUSTES.md A5). R1 + quadrado e R1 + triângulo ficam os do Kung Lao. A Sonya tem a divisão que o usuário pediu (A4):
+        // R1 + quadrado e R1 + triângulo do Jax, e o R1 + bola volta a ser o especial do Kung Lao (o Jax ocupa a única vaga de doador
+        // escondido da sala, então a bola de fogo não cabe junto). Em 03/12 o golpe do Jax emprestado "não acertava"; medido de novo
+        // em 23/12 no modo determinístico (o Oni chega igual em todas as rodadas), o triângulo dele tira 100 de vida do Oni.
         struct TrocaPadrao { int32_t recebe; const char *botao, *valor; };
         constexpr TrocaPadrao kTrocasPadrao[] = {{53, "R1O", "0_R1Q"}, {70, "R1O", "0_R1Q"}, {72, "R1O", "0_R1Q"}, {73, "R1O", "0_R1Q"},
-                                                 {75, "R1O", "0_R1Q"}, {63, "R1O", "0_R1Q"}, {85, "R1O", "0_R1Q"}, {76, "R1O", "0_R1Q"},
-                                                 {77, "R1O", "0_R1Q"}, {5, "R1O", "0_R1Q"},  {6, "R1O", "0_R1Q"}};
+                                                 {75, "R1Q", "74_O"},  {75, "R1T", "74_T"},  {63, "R1O", "0_R1Q"}, {85, "R1O", "0_R1Q"},
+                                                 {76, "R1O", "0_R1Q"}, {77, "R1O", "0_R1Q"}, {5, "R1O", "0_R1Q"},  {6, "R1O", "0_R1Q"}};
         uint32_t trocasDe(int32_t f, Troca out[9])
         {
             uint32_t n = 0;

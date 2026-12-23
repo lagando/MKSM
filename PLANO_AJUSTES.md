@@ -106,6 +106,20 @@ O usuário também pediu duas coisas:
 
 ### [ ] A4 Sonya: golpes do Jax que não acertam e a nova divisão dos botões
 
+- **23/12 (madrugada): os golpes do Jax acertam; feita a divisão pedida.** Medido na sala `0x61` com o jogo novo no **modo determinístico** (`MKSM_DETERMINISTICO=1`, `MKSM_RELOGIO` fixo, roteiro pelo relógio de leituras: o Oni chega igual em todas as rodadas, então só o golpe muda; sem isso cada rodada põe o Oni num lugar e a medida não vale), a Sonya anda 2,5 s para cima e aperta R1 + triângulo a cada 1,6 s:
+
+  | R1 + triângulo | Oni no fim |
+  |---|---|
+  | triângulo do Jax (`GOLPE_75_R1T=74_T`, doador escondido) | 50/150 (a `0x798` tocou) |
+  | triângulo da Jade (`GOLPE_75_R1T=67_T`, doador escondido) | 150/150 (a `0x70E` tocou e não acertou) |
+  | o do Kung Lao (de fábrica até agora) | 125/150 |
+
+  - **A pista da carga de modelos não se confirmou nesta sala:** com o diagnóstico nas duas funções que zeram as tabelas por índice (`func_1200A0` e `func_1CC8F0`), nenhuma foi chamada na sala `0x61`.
+  - **Por que a Jade não acerta (suspeita, não medida):** os golpes de inimigo não têm tabela de acerto no registro (`+0x2C` = 0 nos dois) e acertam pelos eventos da animação, que acendem os membros que batem; o triângulo da Jade bate com a arma, um osso que o corpo da Sonya não tem, e o do Jax, com braço e perna.
+  - **Quadrado na sala do tutorial de defesa:** pelo roteiro, nem o quadrado sozinho nem o R1 + quadrado soltam golpe nenhum ali (nem os do Kung Lao, de fábrica); o R1 + quadrado do Jax fica para conferir noutra sala.
+  - **Mudança:** `kTrocasPadrao` da Sonya virou `{75, "R1Q", "74_O"}` e `{75, "R1T", "74_T"}` (a divisão pedida abaixo); o R1 + bola volta a ser o especial do Kung Lao (o Jax ocupa a única vaga de doador escondido da sala, então a bola de fogo do Liu Kang não cabe junto). Conferido: o Jax carrega como jogador 4, a lista em pé tem `0x799` no R1 + quadrado e `0x798` no R1 + triângulo, e o R1 + triângulo tira 100 de vida do Oni.
+  - **Falta:** o usuário acertar inimigos com os dois golpes do Jax e aprovar os botões; o jogador 5 (segundo doador) continua travando a carga da sala.
+
 - **Pista nova (03/12, noite, 5; achada no carregador de modelos das estátuas, ainda não testada):** ao trocar o modelo da vaga N da lista de modelos da fase, o carregador (`func_30B418`) também chama `func_1200A0(N + 2)` e `func_1CC8F0(N + 2)`, isto é, limpa o **índice de jogador N + 2**. As vagas 0–2 são os índices 2–4, os mesmos dos jogadores escondidos: a reserva do Kung Lao (jogador 3, índice 2) e os doadores do `GOLPE_*` (jogadores 4 e 5, índices 3 e 4). Isso combina com dois defeitos sem causa achada: o jogador 5 que trava a carga da sala (índice 4 = vaga 2) e o golpe de inimigo emprestado que não acerta (o doador fica no índice 3, o da vaga 1, que a sala ocupa com um inimigo dela).
   - **Como testar:** numa sala com inimigos carregados pelo `modelstream`, olhar se o registro do doador (vaga `0x6FB148 + 3×8`, as tabelas por índice) muda quando a sala carrega a vaga 1. A Warrior Shrine serve se houver um save com um lutador de fora do Versus e as estátuas ativas: num jogo novo começado na sala (`MKSM_SALA=0x6C`), a história ainda não ligou as estátuas.
 

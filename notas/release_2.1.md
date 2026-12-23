@@ -11,6 +11,11 @@
 - **On screen:** host/guest, ping and delay; a DESYNC warning if the two games ever diverge, which fixes itself: the host sends the few memory pages that differ (a pause of about a tenth of a second).
 - **Limits:** both games start together from the menu; with CGNAT on both sides the code connection may fail (use IPv6 or an open UDP port 47800).
 
+## Fighters
+
+- **Sonya fights with Jax's moves** on R1 + Square and R1 + Triangle, as requested (they hit now: measured against the Oni of the defense tutorial); R1 + Circle is Kung Lao's ranged special again.
+- **New fighters can pick where they start the RPG tree:** `regiao=` in their registry file (`sangue`, `pedra`, `espirito` or `furia`).
+
 ## Fixes
 
 - **Esc no longer closes the game.** It closes the R3/F1 window, as the help said; the game closes with the window's close button.
