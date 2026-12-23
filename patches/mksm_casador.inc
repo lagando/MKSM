@@ -75,7 +75,7 @@
                 // troca, vai para a fila o nó do doador (como a troca da raiz pela cópia, abaixo).
                 if (blk == 66 || blk == 67 || blk == 68 || blk == 81)
                 {
-                    Troca tr[9];
+                    Troca tr[kMaxTrocas];
                     const uint32_t f8 = rd32(rdram, node + 0x8u) & 0x30000u;
                     for (uint32_t t = 0, ntr = trocasDe(blk, tr); t < ntr; ++t)
                         if (tr[t].recebe.bt == bt && tr[t].recebe.f8 == f8)
@@ -88,17 +88,24 @@
                                 return;
                             }
                 }
-                // L2 + quadrado, triângulo ou bola do lutador novo (golpe_l2q/t/o, pedido do usuário, 16/12): o jogo só tem L2 + X
-                // (esquiva) e, com o L2 segurado, o botão casa o golpe comum; vai para a fila o nó do doador no lugar dele.
-                if (const mksm_mods::Lutador *l = (held & 0x1u) && g_logico[own] >= 0 ? mksm_mods::lutador(g_logico[own]) : nullptr)
+                // L2 + quadrado, triângulo ou bola do lutador novo (golpe_l2q/t/o, pedido do usuário, 16/12) ou de uma troca de golpe
+                // (GOLPE_<bloco>_L2Q/T/O, quem recebe de fora do Versus; a Sonya tem o quadrado do Jax de fábrica, 23/12): o jogo só tem
+                // L2 + X (esquiva) e, com o L2 segurado, o botão casa o golpe comum; vai para a fila o nó do doador no lugar dele.
+                if (const uint32_t face = bt & 0xFFFFu; (held & 0x1u) && (face == 0x80u || face == 0x10u || face == 0x20u))
                 {
-                    const uint32_t face = bt & 0xFFFFu;
-                    const int i = face == 0x80u ? 0 : face == 0x10u ? 1 : face == 0x20u ? 2 : -1;
-                    const std::string *g = i >= 0 && !l->golpeL2[i].empty() ? &l->golpeL2[i] : nullptr;
+                    const int i = face == 0x80u ? 0 : face == 0x10u ? 1 : 2;
+                    const mksm_mods::Lutador *l = g_logico[own] >= 0 ? mksm_mods::lutador(g_logico[own]) : nullptr;
+                    const std::string *g = l && !l->golpeL2[i].empty() ? &l->golpeL2[i] : nullptr;
+                    int32_t doador = -1;
                     Botao b{};
-                    if (g && g->find('_') != std::string::npos &&
-                        lerBotao(g->c_str() + g->find('_') + 1, b))
-                        if (const uint32_t dn = donorNode(rdram, donorList(rdram, std::atoi(g->c_str())), b); dn && dn != node)
+                    if (g && g->find('_') != std::string::npos && lerBotao(g->c_str() + g->find('_') + 1, b))
+                        doador = std::atoi(g->c_str());
+                    Troca tr[kMaxTrocas];
+                    for (uint32_t t = 0, ntr = !g && foraVersus(blk) ? trocasDe(blk, tr) : 0u; t < ntr; ++t)
+                        if (tr[t].recebe.f8 == kL2 && tr[t].recebe.bt == face)
+                            doador = tr[t].doador, b = tr[t].doa;
+                    if (doador >= 0)
+                        if (const uint32_t dn = donorNode(rdram, donorList(rdram, doador), b); dn && dn != node)
                         {
                             ctx->r[5] = _mm_set_epi64x(0, dn);
                             g_origMatch(rdram, ctx, runtime);

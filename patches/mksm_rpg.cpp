@@ -540,6 +540,8 @@ namespace mksm_rpg
         // Botão de um golpe (+0x14 apertado; f8 = o R1/R2 segurado do +0x08) e uma troca de golpe entre lutadores (GOLPE_*, abaixo).
         struct Botao { uint32_t bt, f8; };
         struct Troca { Botao recebe; int32_t doador; Botao doa; };
+        constexpr uint32_t kL2 = 0x80000u; // L2 segurado no formato do +0x08 (func_16B950); só no botão de quem recebe (lerBotao)
+        constexpr uint32_t kMaxTrocas = 12u; // uma por botão de kBotoes
         // Golpes de um doador (lutadores sem golpes, hookFrame): cópias rasas, em base, encadeadas e terminando em next, dos nós
         // da lista que começa em src que são golpe básico (botão de face sem o X, sem direção, +0x08 só com bits 0xF00, +0x0C = 0)
         // ou especial de R1 + quadrado, triângulo ou bola (+0x08 com o R1, 0x10000, e o número do especial, 0x10000000,
@@ -567,7 +569,9 @@ namespace mksm_rpg
         }
         // Golpe de qualquer lutador em qualquer lutador de fora do Versus (pedido do usuário, 02/12): no mksm.ini (o jogar.sh exporta
         // cada linha), GOLPE_<quem recebe>_<botão>=<doador>_<botão>, com os números da escolha de lutador (kFighters, ps2_runtime.cpp).
-        // Botões: Q quadrado, T triângulo, O bola, com R1 ou R2 na frente para segurado (R1T = R1 + triângulo). Um valor que não é troca
+        // Botões: Q quadrado, T triângulo, O bola, com R1 ou R2 na frente para segurado (R1T = R1 + triângulo), e L2 + botão só em quem
+        // recebe (L2Q: o jogo não tem golpe de L2 + botão, só a esquiva no X; com o L2 segurado o botão casa o golpe comum e o hookMatch
+        // põe o nó do doador na fila no lugar dele, como no golpe_l2q do lutador novo). Um valor que não é troca
         // (=0; o vazio some no Jogar.bat do Windows) desliga uma troca de fábrica. O doador tem de estar carregado: um jogador, um inimigo da fase, o Kung Lao escondido (jogador 3) ou
         // um dos jogadores 4 e 5 escondidos, que o hookLoadChar carrega para as trocas (até dois doadores por sala).
         bool lerBotao(const char *s, Botao &b)
@@ -575,23 +579,26 @@ namespace mksm_rpg
             b = {0u, 0u};
             if (s[0] == 'R' && (s[1] == '1' || s[1] == '2'))
                 b.f8 = s[1] == '1' ? 0x10000u : 0x20000u, s += 2;
+            else if (s[0] == 'L' && s[1] == '2')
+                b.f8 = kL2, s += 2;
             b.bt = s[0] == 'Q' ? 0x80u : s[0] == 'T' ? 0x10u : s[0] == 'O' ? 0x20u : 0u;
             if (b.f8 == 0x10000u && s[0] == 'R' && s[1] == '2') // R1R2: o especial de R1 + R2 (nó com R1 no +0x08 e o R2 no +0x14)
                 b.bt = 0x2u, ++s;
             return b.bt && s[1] == '\0';
         }
-        constexpr const char *kBotoes[9] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O"};
+        constexpr const char *kBotoes[kMaxTrocas] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O", "L2Q", "L2T", "L2O"};
         // Trocas de fábrica, valem sem a chave no mksm.ini: nos 10 sem golpes (que usam os do Kung Lao; a Shiva tem os dela, golpesShiva), R1 + bola é a bola de fogo do
         // Liu Kang (golpe à distância) no lugar do giro do Kung Lao, que fica ruim em alguns corpos (pedido do usuário, 03/12;
         // PLANO_AJUSTES.md A5). R1 + quadrado e R1 + triângulo ficam os do Kung Lao. A Sonya tem a divisão que o usuário pediu (A4):
         // R1 + quadrado e R1 + triângulo do Jax, e o R1 + bola volta a ser o especial do Kung Lao (o Jax ocupa a única vaga de doador
         // escondido da sala, então a bola de fogo não cabe junto). Em 03/12 o golpe do Jax emprestado "não acertava"; medido de novo
-        // em 23/12 no modo determinístico (o Oni chega igual em todas as rodadas), o triângulo dele tira 100 de vida do Oni.
+        // em 23/12 no modo determinístico (o Oni chega igual em todas as rodadas), o triângulo dele tira 100 de vida do Oni. O quadrado
+        // do Jax, que sobrava, fica no L2 + quadrado (pedido do usuário, 23/12: a Sonya não tem golpes próprios, PLANO_AJUSTES.md A4).
         struct TrocaPadrao { int32_t recebe; const char *botao, *valor; };
         constexpr TrocaPadrao kTrocasPadrao[] = {{53, "R1O", "0_R1Q"}, {70, "R1O", "0_R1Q"}, {72, "R1O", "0_R1Q"}, {73, "R1O", "0_R1Q"},
-                                                 {75, "R1Q", "74_O"},  {75, "R1T", "74_T"},  {63, "R1O", "0_R1Q"}, {85, "R1O", "0_R1Q"},
+                                                 {75, "R1Q", "74_O"},  {75, "R1T", "74_T"},  {75, "L2Q", "74_Q"},  {63, "R1O", "0_R1Q"}, {85, "R1O", "0_R1Q"},
                                                  {76, "R1O", "0_R1Q"}, {77, "R1O", "0_R1Q"}, {5, "R1O", "0_R1Q"},  {6, "R1O", "0_R1Q"}};
-        uint32_t trocasDe(int32_t f, Troca out[9])
+        uint32_t trocasDe(int32_t f, Troca out[kMaxTrocas])
         {
             uint32_t n = 0;
             for (const char *bn : kBotoes)

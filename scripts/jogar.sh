@@ -41,9 +41,10 @@
 #   RPG_CHEFE_VIDA=50        % de vida a mais dos chefes
 # Cada slot RPG guarda o perfil em rpg_mc0_slot<n>.ini, ao lado deste mksm.ini (copie junto com o save).
 # Golpe de outro lutador em quem é de fora do Versus: GOLPE_<quem>_<botão>=<doador>_<botão>, com os números da
-#   escolha de lutador (README, "Outros lutadores"). Botões Q, T, O; com R1 ou R2 na frente, segurado (R1T = R1 + triângulo).
-#   GOLPE_64_R1Q=0_R1Q    R1 + quadrado do Shao Kahn = bola de fogo do Liu Kang (os 12 sem golpes já vêm com ela no R1 + bola)
-#   GOLPE_75_R1O=0        desliga a troca de fábrica    um doador por sala; golpe de inimigo emprestado ainda não acerta
+#   escolha de lutador (README, "Outros lutadores"). Botões Q, T, O; com R1 ou R2 na frente, segurado (R1T = R1 + triângulo);
+#   L2Q, L2T e L2O (L2 + botão) só em quem recebe.
+#   GOLPE_64_R1Q=0_R1Q    R1 + quadrado do Shao Kahn = bola de fogo do Liu Kang (os sem golpes, fora a Sonya e a Shiva, já a têm no R1 + bola)
+#   GOLPE_75_L2Q=0        desliga a troca de fábrica (L2 + quadrado da Sonya = quadrado do Jax)    um doador por sala
 # Frase da 3ª conversa com uma estátua da Warrior Shrine (a que solta a luta): FRASE_LIU, FRASE_GORO, FRASE_KANO,
 #   FRASE_CAGE, FRASE_RAIDEN, FRASE_SONYA. \n quebra a linha (cabem umas 30 letras por linha); acentos saem (menos o til de
 #   ã e õ: a fonte do jogo não tem); 0 deixa o texto original da estátua.

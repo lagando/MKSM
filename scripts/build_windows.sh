@@ -257,15 +257,16 @@ MODO RPG (opcional, só em jogo novo)
   Shang Tsung, Inferno Scorpion, Ermac chefe, Kintaro); só golpes normais (Mileena, Jade, Jax, as versões
   de história do Versus como "Scorpion Boss", Shadow Priest, Orochi, inimigos...);
   golpes com animação bugada; e os sem golpes próprios (Noob Saibot, Smoke, Raiden, Kabal, Sonya...), que usam os golpes do
-  Kung Lao e os especiais dele (R1 + quadrado, triângulo ou bola; a Sonya, os do Jax no R1 + quadrado e triângulo).
+  Kung Lao e os especiais dele (R1 + quadrado, triângulo ou bola; a Sonya, os do Jax no R1 + quadrado, no R1 + triângulo e no L2 + quadrado).
   Embaixo do nome aparece a situação.
   Fora dos monges e do Versus: R2 pega item do chão e agarra (o Kung Lao fica carregado por trás, sem entrar no jogo),
   L1 com a barra de fatality cheia abre as fatalities do Kung Lao (no Ko-op os dois, um de cada vez; sem o Kung Lao na partida)
   e L2 defende (conta nos trechos que pedem defesa).
-  Golpe de qualquer lutador: GOLPE_<quem>_<botão>=<doador>_<botão> no mksm.ini (botões Q, T, O, com R1 ou R2 na frente;
+  Golpe de qualquer lutador: GOLPE_<quem>_<botão>=<doador>_<botão> no mksm.ini (botões Q, T, O, com R1 ou R2 na frente, ou L2;
   ex.: GOLPE_64_R1Q=0_R1Q, R1 + quadrado do Shao Kahn = bola de fogo do Liu Kang; um doador por sala).
   Warrior Shrine: falar 3 vezes com uma estátua solta inimigos (Liu Kang: Shao Kahn; Raiden: Johnny Cage, Jax e Sub-Zero;
-  Sonya: três Sub-Zeros; Goro, Kano e Johnny Cage: eles mesmos). A frase da 3ª vez muda com FRASE_<estátua> no mksm.ini.
+  Sonya, de cima da pedra ao lado: três Jax; Goro: um Shokan; Kano: Banshees e Green Tarkatas; Johnny Cage: ele e o de
+  pedra). A frase da 3ª vez muda com FRASE_<estátua> no mksm.ini.
   Especiais que o R2 escondia: R1 + quadrado, triângulo ou bola. Chefes sem vaga no R1 (Goros, Kano, Shang Tsung...):
   R2 + botão logo depois do R2; nesses, um toque no R2 agarra ao soltar.
   No Ko-op, recomendado que um dos jogadores use um dos 4 clássicos (Liu Kang, Kung Lao, Sub-Zero ou Scorpion): alguns trechos

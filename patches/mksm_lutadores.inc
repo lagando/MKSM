@@ -134,11 +134,11 @@
                     // (os sem golpes têm as deles nos emprestados, abaixo). Uma cópia de "R2 + botão" que sai deixa o agarrão esperando.
                     if (!onlyEmptyNodes(rdram, root))
                     {
-                        Troca tr[9];
+                        Troca tr[kMaxTrocas];
                         const uint32_t ntr = trocasDe(block, tr);
                         for (uint32_t t = 0; t < ntr; ++t)
                         {
-                            const uint32_t dn = donorNode(rdram, donorList(rdram, tr[t].doador), tr[t].doa);
+                            const uint32_t dn = tr[t].recebe.f8 == kL2 ? 0u : donorNode(rdram, donorList(rdram, tr[t].doador), tr[t].doa); // L2: hookMatch
                             if (!dn)
                                 continue;
                             uint32_t w = 0;
@@ -208,12 +208,12 @@
                     const uint32_t rec = a0 && a0 < cntK && tabK ? rd32(rdram, tabK + a0 * 4u) : 0u;
                     const bool klOk = rec && rec < PS2_RAM_SIZE;
                     // trocas de golpe (GOLPE_*): o nó do doador entra na frente, e o golpe do Kung Lao do mesmo botão sai
-                    Troca tr[9];
-                    Botao skip[9];
+                    Troca tr[kMaxTrocas];
+                    Botao skip[kMaxTrocas];
                     const uint32_t ntr = onlyEmptyNodes(rdram, root) ? trocasDe(block, tr) : 0u;
-                    uint32_t dn[9] = {}, nskip = 0, sig = klOk ? kl : 0u;
-                    for (uint32_t t = 0; t < ntr; ++t)
-                        if ((dn[t] = donorNode(rdram, donorList(rdram, tr[t].doador), tr[t].doa)))
+                    uint32_t dn[kMaxTrocas] = {}, nskip = 0, sig = klOk ? kl : 0u;
+                    for (uint32_t t = 0; t < ntr; ++t) // L2 + botão não vira nó: o hookMatch troca o golpe comum na hora
+                        if (tr[t].recebe.f8 != kL2 && (dn[t] = donorNode(rdram, donorList(rdram, tr[t].doador), tr[t].doa)))
                             skip[nskip++] = tr[t].recebe, sig = sig * 31u + dn[t];
                     const bool ok = onlyEmptyNodes(rdram, root) && sig, ligado = rd32(rdram, after + 0x24u) == base;
                     static uint32_t feito[2] = {}; // o que foi copiado (raiz do Kung Lao e nós dos doadores)

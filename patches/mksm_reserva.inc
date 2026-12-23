@@ -72,7 +72,7 @@
                 const int32_t ativos = save && rd32(rdram, save + 0x88u) == 1u ? 2 : 1;
                 for (int32_t q = 0; q < ativos; ++q)
                 {
-                    Troca tr[13];
+                    Troca tr[kMaxTrocas + 4];
                     uint32_t ntr = foraVersus(loaded[q]) ? trocasDe(loaded[q], tr) : 0u;
                     const uint32_t ntrocas = ntr;
                     int ds[4]; // golpes no L3 e no L2 + botão do lutador novo: os doadores deles também

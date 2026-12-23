@@ -13,7 +13,7 @@
 
 ## Fighters
 
-- **Sonya fights with Jax's moves** on R1 + Square and R1 + Triangle, as requested (they hit now: measured against the Oni of the defense tutorial); R1 + Circle is Kung Lao's ranged special again.
+- **Sonya fights with Jax's moves** on R1 + Square, R1 + Triangle and L2 + Square, as requested (they hit now: measured against the Onis); R1 + Circle is Kung Lao's ranged special again. The game files have no moves of her own: only a standing and a kneeling pose.
 - **New fighters can pick where they start the RPG tree:** `regiao=` in their registry file (`sangue`, `pedra`, `espirito` or `furia`).
 
 ## Fixes
