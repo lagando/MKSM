@@ -14,9 +14,7 @@
 
 ## Fighters
 
-- **Sonya fights with Jax's moves** on R1 + Square, R1 + Triangle and R1 + Circle, and his Square also on L2 + Square, as requested (they hit: measured against the Onis). The game files have no moves of her own: only a standing and a kneeling pose.
-- **Borrowed moves from story fighters hit harder:** Jax's moves in Sonya's hands deal 1.5× damage in the story, like the playable bosses (they were made to hit the player; measured on an Oni: Jax's Triangle 10 → 15, his Square 20 → 30 on each Oni).
-- **Air chains for fighters with Kung Lao's moves:** jump + Square, Square... now chains in the air like Kung Lao (before they gave only the first hit; measured with Sonya, and the same fix covers every fighter using Kung Lao's moves). The game read the timing of borrowed moves from the wrong fighter's table.
+- **Sonya fights with Jax's moves** on R1 + Square, R1 + Triangle and L2 + Square, as requested (they hit now: measured against the Onis); R1 + Circle is Kung Lao's ranged special again. The game files have no moves of her own: only a standing and a kneeling pose.
 - **Any move on L2 + a button:** `GOLPE_<fighter>_L2Q` (also `L2T`, `L2O`) in `mksm.ini` puts another fighter's move on L2 + Square (Triangle, Circle) for fighters outside the Versus roster.
 - **New fighters can pick where they start the RPG tree:** `regiao=` in their registry file (`sangue`, `pedra`, `espirito` or `furia`).
 

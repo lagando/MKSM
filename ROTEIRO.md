@@ -9,7 +9,9 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 4. RPG balanceado pelo usuário;
 5. instalação do zero pelos zips do release, sem internet, nos dois sistemas.
 
-## 0. Situação em 23/12 (2.1 pronta para testar, ainda não publicada)
+## 0. Situação em 23/12 (2.1 publicada; 2.1.1 pronta, não publicada)
+
+**Versões:** o usuário publicou a 2.1 às 11:51 com os zips do commit `5aa406f` (online no protocolo 6); a tag `v2.1` ficou no `main` do GitHub de 22/12 (`bc06c2f`), porque os commits do dia não tinham sido enviados. As mudanças da tarde (Sonya com o Jax no R1 + bola, 1,5× nos golpes emprestados, sequência no ar, protocolo 7) são a 2.1.1: zips em `dist/` (commit `0ca8a0f`), texto em `notas/release_2.1.1.md`. A 2.1 e a 2.1.1 não jogam juntas online.
 
 **Os 5 critérios do "pronto de verdade":**
 1. História inteira com os 4 monges e os 4 do Versus: **feito** (zerada com o Johnny Cage, 100%, 03/12).
@@ -18,7 +20,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 4. RPG balanceado: **falta o usuário jogar** um RPG do começo e ajustar (`PLANO_ARVORE.md` T8).
 5. Instalação do zero pelos zips: **Linux feito** (22/12); **Windows falta confirmar** (W9).
 
-**Feito desde a 2.0 (vai na 2.1, `notas/release_2.1.md`):** Ko-op online (Linux com Windows, código de convite, atraso pelo ping, pulo de quadro combinado, correção de dessincronia, aviso de versão diferente); a Sonya com os golpes do Jax (os três R1 + botão e o L2 + quadrado) e 1,5× de dano nos golpes emprestados de quem é de fora do Versus; sequência no ar de quem usa os golpes do Kung Lao; `GOLPE_*` aceita L2 + botão; região da árvore por lutador novo; Esc não fecha mais o jogo; offline igual à 2.0 nos dois sistemas (medido).
+**Feito desde a 2.0 (na 2.1, `notas/release_2.1.md`, e na 2.1.1, `notas/release_2.1.1.md`):** Ko-op online (Linux com Windows, código de convite, atraso pelo ping, pulo de quadro combinado, correção de dessincronia, aviso de versão diferente); a Sonya com os golpes do Jax (os três R1 + botão e o L2 + quadrado) e 1,5× de dano nos golpes emprestados de quem é de fora do Versus; sequência no ar de quem usa os golpes do Kung Lao; `GOLPE_*` aceita L2 + botão; região da árvore por lutador novo; Esc não fecha mais o jogo; offline igual à 2.0 nos dois sistemas (medido).
 
 **Só o usuário pode fazer:** os testes da seção 0b e as respostas do fim dela.
 
