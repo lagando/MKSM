@@ -67,7 +67,7 @@ namespace mksm_online
     namespace
     {
         using Relogio = std::chrono::steady_clock;
-        constexpr uint32_t kProto = 6u; // 2: ações do RPG; 3: sessão e perfuração (convite); 4: ping e atraso; 5: correção de dessincronia; 6: pulo de quadro
+        constexpr uint32_t kProto = 7u; // 2: ações do RPG; 3: sessão e perfuração (convite); 4: ping e atraso; 5: correção de dessincronia; 6: pulo de quadro; 7: golpes emprestados (eventos e dano, 23/12)
         constexpr char kMagic[4] = {'M', 'K', 'O', 'N'};
         constexpr uint8_t kHello = 1u, kWelcome = 2u, kQuadros = 3u, kTchau = 4u, kMsgPede = 5u, kMsgParte = 6u, kMsgPronto = 7u, kFuro = 8u, kPing = 9u, kPong = 10u,
                           kPedeHashes = 11u, kHashesPag = 12u, kPagina = 13u, kPaginaOk = 14u, kResyncFim = 15u, kResyncPronto = 16u;

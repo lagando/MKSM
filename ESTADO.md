@@ -7,6 +7,12 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 23/12 (tarde): Sonya com o Jax no R1 + bola, dano dos golpes emprestados e sequência no ar
+
+- **Pedidos do usuário (teste na pasta portátil):** R1 + bola da Sonya com o golpe do Jax no lugar do giro do Kung Lao; os especiais dela "dando um pouquinho dano"; especiais do Jax sem som; golpes no ar só com o primeiro acerto; o Kleber sem o som dos golpes do Liu Kang.
+- **Feito [medido]:** R1 + bola = quadrado do Jax (30 em cada Oni que pega); golpe emprestado de lutador de fora do Versus bate 1,5× na história, como os chefes jogáveis (triângulo do Jax 10 → 15, bola 9 → 14, quadrado 20 → 30); a sequência no ar com os golpes do Kung Lao volta a sair (a Sonya dá 3 golpes no ar, como o Kung Lao: os eventos do golpe emprestado são lidos agora na tabela do dono da animação, `ARQUITETURA.md` §5). Conferido: agarrão do Kintaro 81 igual ao de antes, Ko-op online de duas Sonyas sem dessincronia, autoteste do RPG com as 4 trocas da Sonya, testes 462/3 e replays iguais.
+- **Em aberto:** o som dos especiais do Jax (as animações dele não têm eventos; o som dele sai por outro caminho) e o Kleber sem som (não reproduzido: os mesmos sons do Liu Kang nos testes da sala `0x62`).
+
 ## 23/12 (manhã): Sonya com L2, aviso de versão no online, pastas portáteis e planos conferidos
 
 - **Sonya: L2 + quadrado = quadrado do Jax** (pedido do usuário) [medido]: `{75, "L2Q", "74_Q"}` nas trocas de fábrica; o `GOLPE_*` aceita `L2` no botão de quem recebe (`L2Q`, `L2T`, `L2O`), pelo `hookMatch`, como o L2 dos lutadores novos. Na sala `0x62`, o L2 + quadrado repetido tirou de 40 a 80 de vida de cada um dos dois Onis em duas rodadas (sem golpe: 150/150). A Sonya não tem golpes próprios escondidos: o arquivo de animações dela só tem a parada e uma pose ajoelhada (`MODDING.md` §5, "Arquivo de animações `.rtt`").

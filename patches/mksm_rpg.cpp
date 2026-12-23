@@ -589,14 +589,14 @@ namespace mksm_rpg
         constexpr const char *kBotoes[kMaxTrocas] = {"Q", "T", "O", "R1Q", "R1T", "R1O", "R2Q", "R2T", "R2O", "L2Q", "L2T", "L2O"};
         // Trocas de fábrica, valem sem a chave no mksm.ini: nos 10 sem golpes (que usam os do Kung Lao; a Shiva tem os dela, golpesShiva), R1 + bola é a bola de fogo do
         // Liu Kang (golpe à distância) no lugar do giro do Kung Lao, que fica ruim em alguns corpos (pedido do usuário, 03/12;
-        // PLANO_AJUSTES.md A5). R1 + quadrado e R1 + triângulo ficam os do Kung Lao. A Sonya tem a divisão que o usuário pediu (A4):
-        // R1 + quadrado e R1 + triângulo do Jax, e o R1 + bola volta a ser o especial do Kung Lao (o Jax ocupa a única vaga de doador
-        // escondido da sala, então a bola de fogo não cabe junto). Em 03/12 o golpe do Jax emprestado "não acertava"; medido de novo
-        // em 23/12 no modo determinístico (o Oni chega igual em todas as rodadas), o triângulo dele tira 100 de vida do Oni. O quadrado
-        // do Jax, que sobrava, fica no L2 + quadrado (pedido do usuário, 23/12: a Sonya não tem golpes próprios, PLANO_AJUSTES.md A4).
+        // PLANO_AJUSTES.md A5). R1 + quadrado e R1 + triângulo ficam os do Kung Lao. A Sonya tem os três especiais do Jax (A4):
+        // R1 + quadrado = bola dele, R1 + triângulo = triângulo, R1 + bola = quadrado (o giro do Kung Lao ficava ruim nela; o Jax
+        // ocupa a única vaga de doador escondido da sala, então a bola de fogo não cabe junto), e o quadrado do Jax também no
+        // L2 + quadrado (pedidos do usuário, 23/12: a Sonya não tem golpes próprios). Em 03/12 o golpe do Jax emprestado "não
+        // acertava"; medido de novo em 23/12 no modo determinístico (o Oni chega igual em todas as rodadas), o triângulo dele tira 100.
         struct TrocaPadrao { int32_t recebe; const char *botao, *valor; };
         constexpr TrocaPadrao kTrocasPadrao[] = {{53, "R1O", "0_R1Q"}, {70, "R1O", "0_R1Q"}, {72, "R1O", "0_R1Q"}, {73, "R1O", "0_R1Q"},
-                                                 {75, "R1Q", "74_O"},  {75, "R1T", "74_T"},  {75, "L2Q", "74_Q"},  {63, "R1O", "0_R1Q"}, {85, "R1O", "0_R1Q"},
+                                                 {75, "R1Q", "74_O"},  {75, "R1T", "74_T"},  {75, "R1O", "74_Q"},  {75, "L2Q", "74_Q"},  {63, "R1O", "0_R1Q"}, {85, "R1O", "0_R1Q"},
                                                  {76, "R1O", "0_R1Q"}, {77, "R1O", "0_R1Q"}, {5, "R1O", "0_R1Q"},  {6, "R1O", "0_R1Q"}};
         uint32_t trocasDe(int32_t f, Troca out[kMaxTrocas])
         {
@@ -637,7 +637,8 @@ namespace mksm_rpg
             return first;
         }
         // Lutador carregado em cada jogador escondido (índices 2, 3 e 4 das tabelas por jogador: o 2 é o Kung Lao da reserva, o 3 e
-        // o 4 os doadores das trocas; hookLoadChar), guardado na RAM do jogo em 0xDC000 (livre): "MKSX" e três números (-1 = vazio).
+        // o 4 os doadores das trocas; hookLoadChar), guardado na RAM do jogo em 0xDC000 (livre): "MKSX" e três números (-1 = vazio);
+        // em 0xDC010, a tabela de eventos que cada um registrou (hookRegAnims, tabEventosDoDono; 0 = ainda não registrou).
         // Na RAM, e não numa variável do runtime, porque o save state de depuração devolve a RAM sem refazer a carga da sala.
         constexpr uint32_t kExtraInfo = 0xDC000u, kExtraMagic = 0x58534B4Du;
         int32_t extraFighter(const uint8_t *rdram, uint32_t i)
@@ -647,9 +648,10 @@ namespace mksm_rpg
         void setExtraFighter(uint8_t *rdram, uint32_t i, int32_t f)
         {
             if (rd32(rdram, kExtraInfo) != kExtraMagic)
-                for (uint32_t k = 0; k < 3; ++k) wr32(rdram, kExtraInfo + 4u + k * 4u, 0xFFFFFFFFu);
+                for (uint32_t k = 0; k < 3; ++k) wr32(rdram, kExtraInfo + 4u + k * 4u, 0xFFFFFFFFu), wr32(rdram, kExtraInfo + 0x10u + k * 4u, 0u);
             wr32(rdram, kExtraInfo, kExtraMagic);
             wr32(rdram, kExtraInfo + 4u + i * 4u, static_cast<uint32_t>(f));
+            wr32(rdram, kExtraInfo + 0x10u + i * 4u, 0u);
         }
         // Lista em pé (registrada, com endereços) de um doador carregado: a da tabela de listas, se o jogo a gravou para o bloco
         // (jogadores e inimigos da fase); senão a da vaga do jogador escondido que o carregou (0x6FB148 + índice×8 + 4: para eles o
@@ -879,6 +881,7 @@ namespace mksm_rpg
             wr32(rdram, 0x4C0F30u, u);
         }
 
+        bool foraVersus(int32_t b); // abaixo, junto do casador
         // Dano: Defesa e Desafio no que cada jogador recebe; Força, Desafio e Roubo de vida no que causam.
         // Chamada por func_1CBF48 (o golpe: dano base menos a armadura da vítima, vezes a força do atacante) com
         // o objeto do atacante em a2: no co-op, a Força e o Roubo de vida são de quem bateu.
@@ -989,6 +992,20 @@ namespace mksm_rpg
                         if (dealt != 1.0)
                             scaled = static_cast<int32_t>(std::lround(scaled * dealt));
                     }
+                }
+                // Golpe emprestado de um lutador de fora do Versus (os especiais do Jax na Sonya; pedido do usuário, 23/12: "estão dando
+                // um pouquinho dano"): os golpes deles foram feitos para bater no jogador, como os dos chefes, e na mão de um jogador batem
+                // pouco (medido num Oni: triângulo do Jax 10 contra 25 do R1 + triângulo do Kung Lao). Como nos chefes jogáveis, 1,5× na
+                // história. Vale pelo dono da animação (registro +0x11), não pelo nó: o dano da bola do Jax sai no arremesso que vem
+                // depois dela (0x79A, na sublista). Os do Kung Lao e do Liu Kang emprestados (do Versus) ficam como estão. Com ou sem RPG.
+                if (normalHit && attacker && (attacker == objs[0] || (objs[1] && attacker == objs[1])) && target != objs[0] && !(objs[1] && target == objs[1]))
+                {
+                    const uint32_t eu = 0x5E6B40u + (attacker == objs[0] ? 0u : 0x33C0u), anim = rd32(rdram, eu + 0x24u);
+                    const int32_t blk = blocoDe(rdram, eu);
+                    const uint32_t reg = anim < rd32(rdram, 0x6B3000u) ? rd32(rdram, rd32(rdram, 0x6B3008u) + anim * 4u) : 0u;
+                    if (const int32_t dono = reg && reg + 0x70u <= PS2_RAM_SIZE ? rdram[reg + 0x11u] : -1;
+                        foraVersus(blk) && dono != blk && foraVersus(dono))
+                        scaled = std::max<int32_t>(1, static_cast<int32_t>(std::lround(scaled * 1.5)));
                 }
                 // Carniceiro: a fatality (golpe que tira a vida inteira) cura 30% da vida de quem a fez.
                 if (g_state.active && story && damage > 0 && targetMax > 0 && damage >= targetMax && attacker &&
@@ -1148,6 +1165,58 @@ namespace mksm_rpg
         }
 
 #include "mksm_reserva.inc" // reserva e jogadores escondidos (loadHidden, hookLoadChar, hookRequest, hookRegAnims)
+
+        // Eventos de golpe emprestado (23/12, PLANO_AJUSTES.md A4): cada animação diz onde estão os eventos dela (registro +0x2C, o
+        // primeiro, e +0x2E, quantos: janelas de combo e efeitos), mas o jogo os lê na tabela de quem está jogando (obj+0x258, 0x12
+        // bytes cada; func_2E1150 a cada quadro, func_2E6198 no casador). Com os golpes do Kung Lao e do Jax, a Sonya lia a tabela
+        // dela nas posições do outro: o golpe no ar não encadeava (medido: o Kung Lao dá 3 golpes no ar, ela 1). Durante essas
+        // leituras, obj+0x258 aponta para a tabela do dono da animação (registro +0x11): a de um jogador com o bloco dele (o Kung Lao
+        // escondido do single) ou a que o jogador escondido que o carregou registrou (hookRegAnims, em kExtraInfo + 0x10). As
+        // animações comuns a todos (faixa do "lutador" 0x5C, func_2B19C0) usam a tabela do próprio com o deslocamento do bloco
+        // (func_3212C8) e ficam como estão. 0 = a tabela do próprio.
+        uint32_t tabEventosDoDono(const uint8_t *rdram, uint32_t obj, uint32_t anim)
+        {
+            if (obj != 0x5E6B40u && obj != 0x5E9F00u)
+                return 0u;
+            const int32_t blk = blocoDe(rdram, obj);
+            if (!foraVersus(blk) || anim >= rd32(rdram, 0x6B3000u))
+                return 0u;
+            if (anim >= rd32(rdram, 0x4E94C8u + 0x5Cu * 4u) && anim < rd32(rdram, 0x4E9648u + 0x5Cu * 4u))
+                return 0u;
+            const uint32_t reg = rd32(rdram, rd32(rdram, 0x6B3008u) + anim * 4u);
+            if (!reg || reg + 0x70u > PS2_RAM_SIZE)
+                return 0u;
+            const int32_t dono = rdram[reg + 0x11u];
+            if (dono == blk)
+                return 0u;
+            for (const uint32_t o : {0x5E6B40u, 0x5E9F00u})
+                if (o != obj && blocoDe(rdram, o) == dono)
+                    if (const uint32_t t = rd32(rdram, o + 0x258u); t && t < PS2_RAM_SIZE)
+                        return t;
+            for (uint32_t i = 0; i < 3; ++i)
+                if (extraFighter(rdram, i) == dono)
+                    if (const uint32_t t = rd32(rdram, kExtraInfo + 0x10u + i * 4u); t && t < PS2_RAM_SIZE)
+                        return t;
+            return 0u;
+        }
+        PS2Runtime::RecompiledFunction g_origEventos, g_origEvento;
+        void comTabelaDoDono(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime, uint32_t anim, PS2Runtime::RecompiledFunction orig)
+        {
+            const uint32_t obj = getRegU32(ctx, 4), t = tabEventosDoDono(rdram, obj, anim), meu = t ? rd32(rdram, obj + 0x258u) : 0u;
+            if (t) wr32(rdram, obj + 0x258u, t);
+            orig(rdram, ctx, runtime);
+            if (t) wr32(rdram, obj + 0x258u, meu);
+        }
+        // func_2E1150(obj): os eventos do quadro da animação que está tocando (obj+0x24)
+        void hookEventos(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            comTabelaDoDono(rdram, ctx, runtime, rd32(rdram, getRegU32(ctx, 4) + 0x24u), g_origEventos);
+        }
+        // func_2E6198(obj, primeiro, i, anim): um evento de uma animação
+        void hookEvento(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+        {
+            comTabelaDoDono(rdram, ctx, runtime, getRegU32(ctx, 7), g_origEvento);
+        }
 
         // Lista de golpes do Start (aba Moves, Start + R1): o arquivo do menu (M&PD, ponteiro em 0x5D2670) tem uma árvore por monge
         // (raízes em arquivo+0x20: Liu Kang, Kung Lao, Sub-Zero, Scorpion); nó: +0x0C filhos, +0x14 lista de filhos, +0x18 texto.
@@ -2163,6 +2232,8 @@ namespace mksm_rpg
         replace(runtime, 0x1CE6E8u, hookLoadChar, g_origLoadChar);
         replace(runtime, 0x3195F8u, hookRequest, g_origRequest);
         replace(runtime, 0x3205E0u, hookRegAnims, g_origRegAnims);
+        replace(runtime, 0x2E1150u, hookEventos, g_origEventos);
+        replace(runtime, 0x2E6198u, hookEvento, g_origEvento);
         replace(runtime, 0x1DAF90u, hookDifficulty, g_origDifficulty);
         replace(runtime, 0x1CEE00u, hookRoom, g_origRoom);
     }

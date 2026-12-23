@@ -201,10 +201,11 @@
             for (const char *bn : kBotoes)
                 chave75 = chave75 || std::getenv((std::string("GOLPE_75_") + bn).c_str());
             if (!chave75 &&
-                (trocasDe(75, tr) != 3u || tr[0].doador != 74 || tr[0].recebe.bt != 0x80u || tr[0].recebe.f8 != 0x10000u ||
+                (trocasDe(75, tr) != 4u || tr[0].doador != 74 || tr[0].recebe.bt != 0x80u || tr[0].recebe.f8 != 0x10000u ||
                  tr[0].doa.bt != 0x20u || tr[0].doa.f8 != 0u || tr[1].doador != 74 || tr[1].recebe.bt != 0x10u ||
                  tr[1].recebe.f8 != 0x10000u || tr[1].doa.bt != 0x10u || tr[1].doa.f8 != 0u || tr[2].doador != 74 ||
-                 tr[2].recebe.bt != 0x80u || tr[2].recebe.f8 != kL2 || tr[2].doa.bt != 0x80u || tr[2].doa.f8 != 0u))
+                 tr[2].recebe.bt != 0x20u || tr[2].recebe.f8 != 0x10000u || tr[2].doa.bt != 0x80u || tr[2].doa.f8 != 0u ||
+                 tr[3].doador != 74 || tr[3].recebe.bt != 0x80u || tr[3].recebe.f8 != kL2 || tr[3].doa.bt != 0x80u || tr[3].doa.f8 != 0u))
                 return false;
             std::vector<uint8_t> ram(0x1000, 0);
             // lista do doador: R1+triângulo do nível 5, R1+triângulo do nível 1, triângulo com condição, triângulo sem condição

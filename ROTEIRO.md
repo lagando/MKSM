@@ -18,7 +18,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 4. RPG balanceado: **falta o usuário jogar** um RPG do começo e ajustar (`PLANO_ARVORE.md` T8).
 5. Instalação do zero pelos zips: **Linux feito** (22/12); **Windows falta confirmar** (W9).
 
-**Feito desde a 2.0 (vai na 2.1, `notas/release_2.1.md`):** Ko-op online (Linux com Windows, código de convite, atraso pelo ping, pulo de quadro combinado, correção de dessincronia, aviso de versão diferente); a Sonya com os três golpes do Jax (R1 + quadrado, R1 + triângulo, L2 + quadrado); `GOLPE_*` aceita L2 + botão; região da árvore por lutador novo; Esc não fecha mais o jogo; offline igual à 2.0 nos dois sistemas (medido).
+**Feito desde a 2.0 (vai na 2.1, `notas/release_2.1.md`):** Ko-op online (Linux com Windows, código de convite, atraso pelo ping, pulo de quadro combinado, correção de dessincronia, aviso de versão diferente); a Sonya com os golpes do Jax (os três R1 + botão e o L2 + quadrado) e 1,5× de dano nos golpes emprestados de quem é de fora do Versus; sequência no ar de quem usa os golpes do Kung Lao; `GOLPE_*` aceita L2 + botão; região da árvore por lutador novo; Esc não fecha mais o jogo; offline igual à 2.0 nos dois sistemas (medido).
 
 **Só o usuário pode fazer:** os testes da seção 0b e as respostas do fim dela.
 
@@ -30,7 +30,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 Pastas prontas: `portatil/MKSM-linux`, `portatil/MKSM-windows` e a cópia na partição do Windows (`extra/ESD/ShaolinMonksRPG-Windows/portatil/MKSM-windows`, com os saves e o `mksm.ini` de antes). Em cada teste: se der errado, F5 (save state), F10 (captura) e conte o que aconteceu.
 
-1. **Sonya** (jogo novo, L2/R2 na tela de dificuldade até a Sonya): R1 + quadrado, R1 + triângulo e L2 + quadrado são os golpes do Jax e acertam os inimigos; quadrado, triângulo e bola sozinhos e o R1 + bola são do Kung Lao (A4).
+1. **Sonya** (jogo novo, L2/R2 na tela de dificuldade até a Sonya): os três R1 + botão e o L2 + quadrado são os golpes do Jax, com mais dano (1,5×); quadrado, triângulo e bola sozinhos são do Kung Lao; pulo + quadrado, quadrado... faz a sequência no ar perto de um inimigo (A4). Ainda sem som nos especiais do Jax (em aberto). Também vale conferir o agarrão e o arremesso de item com outro lutador de fora do Versus: os golpes do Kung Lao emprestados passaram a ler os eventos dele.
 2. **Online com um amigo** (os dois com esta versão; o amigo no Windows com a pasta `MKSM-windows`): `Jogar-online.bat` / `jogar-online.sh`, um hospeda e o outro entra, troquem os códigos com Ctrl+V e joguem uma fase inteira; anotar ping, atraso, se aparecer "DESSINCRONIA" e se ficou melhor que o Parsec (O3, O4, O6). Na mesma casa, dá para entrar pelo endereço.
 3. **Windows, medida nova:** na pasta do Windows, `Medir-automatico.bat` (~11 min, sem mexer em nada) e mandar a pasta `medidas` (W7). E dizer se a pasta da partição do Windows foi instalada pelo `Instalar.bat` do zip num Windows de verdade (se foi, a W9 está feita).
 4. **RPG:** um jogo novo no modo RPG, do começo, aprovando o visual da aba Árvore (T3) e anotando o que está fácil ou difícil demais (T8).
@@ -40,7 +40,7 @@ Pastas prontas: `portatil/MKSM-linux`, `portatil/MKSM-windows` e a cópia na par
 8. **Lutadores novos:** uma fase inteira com o Kleber (K4); a escolha com L2/R2 num controle de verdade (L5); gravar e carregar um save com um lutador novo (L4 do `PLANO_LUTADORES_NOVOS.md`).
 9. **Arremesso e agarrão:** cabeça e outros itens com Mileena, chefes e Goros (a cabeça voa reta?), e o R2 / R1 + R2 do Kintaro 81.
 
-**Respostas que destravam tarefas:** quais chefes o agarrão pega de fato (L2); quais golpes de R1 + botão dos chefes melhorar e como (A10); o que é a pose do Goro que você quer (T9); um save state na galeria de concept art e as fotos (G); um save no ponto da moeda que libera quebrar estátuas (L1); descrição e save state da textura parada (L4).
+**Respostas que destravam tarefas:** onde o Kleber fica sem o som dos golpes (um save state na hora: nos meus testes o som sai igual ao do Liu Kang); quais chefes o agarrão pega de fato (L2); quais golpes de R1 + botão dos chefes melhorar e como (A10); o que é a pose do Goro que você quer (T9); um save state na galeria de concept art e as fotos (G); um save no ponto da moeda que libera quebrar estátuas (L1); descrição e save state da textura parada (L4).
 
 ## 1. Agora (versão 2.1)
 

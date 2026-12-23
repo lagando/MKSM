@@ -191,5 +191,6 @@
             std::memcpy(obj, rdram + o, sizeof obj); std::memcpy(slot, rdram + vaga, sizeof slot);
             wr32(rdram, o + 0x1E0Cu, (rd32(rdram, o + 0x1E0Cu) & 0xFFFFu) | (static_cast<uint32_t>(fighter) << 16));
             g_origRegAnims(rdram, ctx, runtime);
+            wr32(rdram, kExtraInfo + 0x10u + (idx - 2u) * 4u, rd32(rdram, o + 0x258u)); // tabela de eventos dele (tabEventosDoDono)
             std::memcpy(rdram + o, obj, sizeof obj); std::memcpy(rdram + vaga, slot, sizeof slot);
         }
