@@ -94,7 +94,13 @@ pergunta() {
 }
 [[ -n "$modo" ]] || modo=$(pergunta "Ko-op online: hospedar (h) ou entrar (e)?")
 case "$modo" in
-    h* | H*) export MKSM_ONLINE=hospedar ;;
+    h* | H*) export MKSM_ONLINE=hospedar
+        # Firewall ligado barra quem entra pelo endereço (pelos códigos, o anfitrião manda os pacotes primeiro e passa).
+        if systemctl is-active --quiet ufw 2>/dev/null; then
+            echo "Firewall (ufw) ligado: para o amigo entrar pelo endereço, libere a porta uma vez: sudo ufw allow 47800/udp"
+        elif systemctl is-active --quiet firewalld 2>/dev/null; then
+            echo "Firewall (firewalld) ligado: libere a porta uma vez: sudo firewall-cmd --permanent --add-port=47800/udp && sudo firewall-cmd --reload"
+        fi ;;
     e* | E*) export MKSM_ONLINE="entrar${endereco:+:$endereco}" ;; # sem o código: o jogo pede na janela (Ctrl+V)
     *) echo "uso: $0 [hospedar | entrar <código ou endereço>]" >&2; exit 2 ;;
 esac
@@ -199,6 +205,9 @@ KO-OP ONLINE (beta)
   Entrar: ./jogar-online.sh entrar (ou F1, aba Online, Entrar), cole o convite com Ctrl+V e mande de volta o código de
   resposta que a janela mostrar. Na mesma rede, dá para entrar pelo endereço: ./jogar-online.sh entrar 192.168.0.10
   O amigo joga com o cartão e as configurações de quem hospeda (numa cópia). No canto: ping e atraso.
+  Firewall de quem hospeda: no Linux com firewall ligado (ufw), libere a porta uma vez: sudo ufw allow 47800/udp
+  (só a rede de casa: sudo ufw allow from 192.168.0.0/24 to any port 47800 proto udp). Pelos códigos de convite e de
+  resposta normalmente não precisa: quem hospeda manda os pacotes primeiro.
   Se não conectar: com CGNAT dos dois lados (alguns 4G e operadoras), use IPv6 ou abra a porta UDP 47800 de quem hospeda.
   Versões diferentes não conectam: a janela avisa.
 EOF

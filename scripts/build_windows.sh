@@ -91,6 +91,7 @@ setlocal
 set "D=%~dp0"
 echo Ko-op online
 echo   H = hospedar: voce e o jogador 1; a janela mostra o codigo de convite para mandar ao amigo
+echo       (na primeira vez, o Windows pergunta se libera o MKSM.exe na rede: clique em Permitir)
 echo   E = entrar: o amigo hospeda e te manda o codigo de convite; voce cola na janela do jogo (Ctrl+V) e e o jogador 2
 choice /c HE /m "Hospedar ou entrar"
 if errorlevel 2 goto entrar
@@ -278,7 +279,8 @@ SAVES
 KO-OP ONLINE (beta)
   Os dois PCs com esta mesma versão (Windows com Linux funciona) e cada um com o próprio jogo. Quem hospeda é o jogador 1.
   Hospedar: Jogar-online.bat e H (ou F1, aba Online, Hospedar). A janela mostra o código de convite (já copiado):
-  mande ao amigo; quando ele mandar o código de resposta, cole na janela com Ctrl+V. Deixe o firewall liberar o MKSM.exe.
+  mande ao amigo; quando ele mandar o código de resposta, cole na janela com Ctrl+V. Deixe o firewall liberar o MKSM.exe
+  (Permitir, em redes privadas; se não perguntou ou você negou: Segurança do Windows, Firewall, Permitir um aplicativo).
   Entrar: Jogar-online.bat e E (ou F1, aba Online, Entrar), cole o convite com Ctrl+V e mande de volta o código de
   resposta que a janela mostrar. Na mesma rede, dá para colar o endereço de quem hospeda no lugar do convite.
   O amigo joga com o cartão e as configurações de quem hospeda (numa cópia). No canto: ping e atraso.

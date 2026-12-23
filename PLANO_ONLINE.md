@@ -117,6 +117,13 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 
 **Falta:** o usuário com outro PC da casa.
 
+- **23/12, primeiro teste do usuário com dois PCs (Linux com Linux, rede de casa, a mesma pasta portátil copiada):** o convidado ficava em "conectando a 192.168.0.107" e o anfitrião seguia sozinho depois de esperar: o `ufw` ligado no anfitrião (CachyOS) descartava os pacotes de quem entra pelo endereço. Com `sudo ufw allow from 192.168.0.0/24 to any port 47800 proto udp`, conectou e jogaram. O `jogar-online.sh hospedar` agora lembra do comando quando acha o `ufw` ou o `firewalld` ligado, e o LEIA-ME e o README explicam o firewall dos dois sistemas. **Defeito achado (O8):** quando um dos dois fecha o jogo, o jogo do anfitrião cai.
+
+### [ ] O8 Fechar o jogo de um lado derruba o anfitrião (usuário, 23/12)
+- **Relato:** "quando uma das pessoas fecha o jogo, crasha no outro PC, no host". Pelo §5, o esperado é o aviso de 3 s sem pacote e, em 30 s, a sessão acabar e o jogo seguir com o outro jogador parado.
+- **Fazer:** reproduzir num PC só (`scripts/teste_online.sh` com `COOP=1`, matando o convidado no meio da partida) e ler o log do anfitrião; achar o caminho que cai (fim da sessão com a GameThread esperando os botões, a thread de rede, a correção de dessincronia em andamento) e fazer a saída limpa. Pedir ao usuário a saída do terminal do anfitrião se não reproduzir.
+- **Pronto quando:** fechar o jogo de qualquer um dos lados deixa o outro jogando sozinho, sem cair, nos dois sentidos e com Linux e Windows.
+
 ### [ ] O4 Internet sem roteador
 - **Fazer:** `libjuice` (ICE, STUN público, IPv6), códigos de convite e resposta, criptografia, relé TURN configurável (`ONLINE_RELE=` no `mksm.ini`, com um gratuito de padrão).
 - **Verificar:** sem segundo PC, num só: os dois processos em "namespaces" de rede do Linux, cada um atrás de um NAT próprio (`ip netns` + `iptables MASQUERADE`), incluindo um NAT simétrico, que tem de cair no relé. Depois, quando houver: usuário e um amigo em casas diferentes, e o convidado no 4G do celular (CGNAT).

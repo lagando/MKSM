@@ -24,6 +24,8 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 **Só o usuário pode fazer:** os testes da seção 0b e as respostas do fim dela.
 
+**Defeito para consertar (anotado a pedido do usuário, 23/12):** no Ko-op online, quando um dos dois fecha o jogo, o do anfitrião cai (`PLANO_ONLINE.md` O8). O primeiro teste em dois PCs da casa (Linux com Linux) funcionou depois de liberar a porta UDP 47800 no firewall (`ufw`) do anfitrião.
+
 **Posso fazer quando o usuário pedir (não comecei):** entrar no meio de uma partida online (save state pela rede); Novo Jogo+ (`PLANO_ARVORE.md` T9); mais de ~14 lutadores novos ao mesmo tempo, rumo aos 200 (entradas novas além do índice do WAD, `PLANO_LUTADORES_NOVOS.md` L1); animações e golpes próprios do Kleber (`PLANO_KLEBER.md` K7–K9); 3º e 4º jogador (`PLANO_JOGADOR3.md`); desempenho do Windows depois da nova medida (W3, W5, W10); IOP numa thread própria (`PLANO_DESEMPENHO.md` N22). Relé para CGNAT dos dois lados (TURN) só com um servidor numa conta do usuário.
 
 **Não precisa mais (fechado em 23/12, com o motivo no plano de cada um):** testes antigos do plano de desempenho que o zeramento de 03/12 cobriu (saves, filmes do fim, dois controles, teste de uma hora duplicado, raios das outras fases); ferramentas de gravação que se perderam (o `gsr_seq` e o `ps2x_gs_replay` bastaram); teste formal do save state (centenas de cargas sem falha); escurecimento (resolvido, 04/12); o agarrão e o item antigos do `PLANO_PERSONAGENS.md` (feitos e aprovados em 03/12); memória por lutador; a W4 (prioridade das threads, medida: fica desligada); o modo determinístico e o atraso automático do online (O2, O5); o `gh` para publicar (o usuário publica pela página do GitHub).
