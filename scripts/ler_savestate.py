@@ -130,6 +130,14 @@ def main():
             nodes.append(n)
             n = r.u32(n + 0x24)
         orig = [x for x in nodes if not (0xB9000 <= x < 0xD6000 or 0xD8000 <= x < 0xDC000)]
+        # todos os nós alcançáveis pela lista e pelas sublistas (+0x20): enxerto que duplica nós a cada quadro faz crescer
+        vistos, fila = set(), [r.u32(e)]
+        while fila and len(vistos) < 20000:
+            x = fila.pop()
+            if not ok(x) or x in vistos:
+                continue
+            vistos.add(x)
+            fila += [r.u32(x + 0x24), r.u32(x + 0x20)]
         f8 = lambda x: r.u32(x + 8) | (r.u32(x + 0xC) << 32)
         own = lambda pred: ','.join(f'{r.u32(x):#x}' for x in orig if pred(x)) or '-'
         bt = lambda x: r.u32(x + 0x14) & 0xFFFF
@@ -137,7 +145,7 @@ def main():
         copias = ','.join(f'{"R1" if r.u32(x + 8) & 0x10000 else "R2"}+{bn.get(r.u32(x + 0x14), hex(r.u32(x + 0x14)))}={r.u32(x):#x}'
                           for x in nodes if 0xB9000 <= x < 0xBA000 and x not in (0xB9118, 0xB9918) and r.u32(x + 8) & 0x30000) or '-'
         espera = r.u32(0xB9118 + 0x14) & 0xFFFF in (0, 0xFFFF) if 0xB9118 in nodes else False
-        print(f'bloco {b}: raiz {r.u32(e):#x}, {len(orig)} nós próprios, laço {"SIM" if loop else "não"} | '
+        print(f'bloco {b}: raiz {r.u32(e):#x}, {len(orig)} nós próprios, {len(nodes)} na lista, {len(vistos)} alcançáveis, laço {"SIM" if loop else "não"} | '
               f'R1/R2+botão {copias}, agarrão {"espera" if espera else "no R2"}, emprestados {sum(0xD8000 <= x < 0xDC000 or 0xD4000 <= x < 0xD6000 for x in nodes) or "-"} | '
               f'item {"s" if 0xB9000 in nodes else "-"}, agarrão {r.u32(0xB9118) if 0xB9118 in nodes else 0:#x}, '
               f'correndo {"s" if r.u32(e + 0x38) == 0xD0000 else "-"}, L1 de finalizar {"s" if 0xBC000 in nodes else "-"}, '

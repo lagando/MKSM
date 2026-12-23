@@ -1728,10 +1728,12 @@ namespace mksm_online
         std::vector<wchar_t> exe(32768);
         GetModuleFileNameW(nullptr, exe.data(), static_cast<DWORD>(exe.size()));
         std::wstring linha = GetCommandLineW();
-        STARTUPINFOW si{};
+        STARTUPINFOW si{}; // a saída e o log seguem no mesmo lugar (o Jogar-medindo.bat grava num arquivo)
         si.cb = sizeof(si);
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdInput = GetStdHandle(STD_INPUT_HANDLE), si.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE), si.hStdError = GetStdHandle(STD_ERROR_HANDLE);
         PROCESS_INFORMATION pi{};
-        if (!CreateProcessW(exe.data(), linha.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi))
+        if (!CreateProcessW(exe.data(), linha.data(), nullptr, nullptr, TRUE, 0, nullptr, nullptr, &si, &pi))
         {
             std::fprintf(stderr, "[online] não consegui reiniciar o jogo (erro %lu)\n", static_cast<unsigned long>(GetLastError()));
             return;
