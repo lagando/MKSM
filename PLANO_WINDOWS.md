@@ -83,7 +83,8 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 - **Verificar:** cada troca, R5 no Wine alternada e R5 no Linux (não pode piorar).
 - **Pronto quando:** essas funções somarem menos de 2% de qualquer thread no perfil do Wine.
 
-### [ ] W4 Prioridade das threads e relógio do Windows
+### [x] W4 Prioridade das threads e relógio do Windows
+- **Fechada em 23/12:** o usuário mediu com e sem no Windows de verdade (09/12, `Medir-automatico.bat`: `PS2X_PRIO=1` 56,5 / 33,3 e 58,0 / 38,5 contra 56,0 / 32,5 e 58,5 / 38,3, ruído); fica desligada, como o critério pedia.
 - **Feito no código (08/12), falta a medida do usuário:** o processo pede para não ser estrangulado (`ProcessPowerThrottling`: EcoQoS e relógio de 1 ms), sempre. `PS2X_PRIO=1` no `mksm.ini` sobe as threads pesadas para acima do normal (desligado por padrão: num processador de 4 núcleos sem hyperthreading poderia tirar tempo da janela e do som).
 - **Fazer:** testar `THREAD_PRIORITY_ABOVE_NORMAL` nas quatro threads pesadas (junto com o `pinHeavyThread`) e desligar o estrangulamento de energia do processo (`SetProcessInformation` com `ProcessPowerThrottling`), só no Windows. O `timeBeginPeriod(1)` já vem do raylib.
 - **Verificar:** no Wine pouco aparece; a medida vale no Windows de verdade (usuário, W7).
@@ -95,6 +96,7 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 - **Pronto quando:** a diferença nessa thread for menor que 1 ms por quadro.
 
 ### [ ] W6 PGO atualizado a cada versão (era o D3) — dá para fazer sem o usuário (treino no Wine)
+- **É um passo de toda versão, não uma tarefa que fecha.** Último perfil: 23/12 (madrugada), com uma sessão online no treino. Depois dele só mudou código frio (trocas de golpe da Sonya e o aviso de versão do online).
 - **08/12:** perfil refeito com o código atual (81 arquivos, os dois treinos gravaram); `portatil/MKSM-windows` montada com ele. Repetir antes de cada zip.
 - **09/12:** refeito depois dos buffers reaproveitados (81 arquivos). Contra o perfil anterior no mesmo código, 3 pares no Wine: primeira luta 57,3 → 57,1, Sub-Zero 35,6 → 36,2 (ruído). O treino 1 já é a rotina da primeira luta.
 - **Fazer:** antes de montar o zip, `scripts/build_windows.sh` + `scripts/pgo_windows.sh` com o código atual. Incluir a primeira luta no treino, se ainda não estiver (o treino hoje tem duas rodadas, de 230 s e 200 s).

@@ -6,7 +6,7 @@ set -euo pipefail
 AQUI=$(cd "$(dirname "$0")/.." && pwd)
 DEST=$1/personagens
 mkdir -p "$DEST/conversor" "$DEST/novos"
-rsync -a --exclude=conversor "$AQUI/personagens/" "$DEST/"
+rsync -a --exclude=conversor --exclude=__pycache__ "$AQUI/personagens/" "$DEST/"
 for f in lutador_novo.py kleber_ps2.py modelo_ps2.py wad.py p2n.py kleber_avaliar.py preparar_blender.py pesos_blender.py; do
   cp "$AQUI/scripts/$f" "$DEST/conversor/"
 done

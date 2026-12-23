@@ -7,6 +7,14 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 23/12 (manhã): Sonya com L2, aviso de versão no online, pastas portáteis e planos conferidos
+
+- **Sonya: L2 + quadrado = quadrado do Jax** (pedido do usuário) [medido]: `{75, "L2Q", "74_Q"}` nas trocas de fábrica; o `GOLPE_*` aceita `L2` no botão de quem recebe (`L2Q`, `L2T`, `L2O`), pelo `hookMatch`, como o L2 dos lutadores novos. Na sala `0x62`, o L2 + quadrado repetido tirou de 40 a 80 de vida de cada um dos dois Onis em duas rodadas (sem golpe: 150/150). A Sonya não tem golpes próprios escondidos: o arquivo de animações dela só tem a parada e uma pose ajoelhada (`MODDING.md` §5, "Arquivo de animações `.rtt`").
+- **Online: versão diferente avisa na tela** (`PLANO_ONLINE.md` O6) [medido]: antes, o convidado de outra versão ficava em "conectando" sem saber por quê. Com um executável temporário de protocolo 5 contra o de 6, as duas janelas mostram o aviso; com a mesma versão, Ko-op de 75 s Linux–Linux e de 100 s entre a pasta do Linux e o `.exe` novo no Wine, memórias iguais em todas as leituras.
+- **Pastas portáteis atualizadas (as três):** `portatil/MKSM-linux`, `portatil/MKSM-windows` e a cópia na partição do Windows (`/run/media/valk/extra/ESD/ShaolinMonksRPG-Windows/portatil/MKSM-windows`, que estava na 2.0: executável, atalhos, LEIA-ME, idiomas e o save da luta pesada para o `Medir-automatico.bat`; os saves e o `mksm.ini` do usuário ficaram). O LEIA-ME delas ganhou o Ko-op online e o número certo de lutadores (73 do jogo, mais os novos); os comentários dos três `mksm.ini` foram trocados pelos atuais, com as configurações do usuário iguais e na mesma ordem; o `__pycache__` do Python não vai mais para `personagens/`.
+- **Planos conferidos:** o que estava feito e desmarcado foi marcado e o que não precisa mais foi fechado com o motivo; o `ROTEIRO.md` tem a situação de hoje (seção 0) e a lista de testes do usuário (seção 0b).
+- **Limpeza:** arquivos de backup velhos da árvore do runtime (`mksm_rpg.cpp.antes_*`, `*.orig`, `*.bak`, `vif1_original.cpp`, nenhum compilado) foram para a lixeira.
+
 ## 23/12 (madrugada): online no máximo de desempenho
 
 - **Pedido do usuário:** "online tem que funcionar inclusive com máximo de desempenho possível".
@@ -530,6 +538,7 @@ O repositório [OGmidway/mksm-recomp](https://github.com/OGmidway/mksm-recomp) (
 Repositório: `https://github.com/lagando/MKSM` (SSH `git@github.com:lagando/MKSM.git`). Os links de download do README apontam para `releases/latest/download/ShaolinMonksRPG-Windows.zip` e `-Linux.zip`: mantendo esses nomes nos arquivos do release, os links passam sozinhos para a versão nova. Nada do jogo vai nos zips (os scripts abortam se acharem ISO, ELF ou `.gsr`).
 
 1. **Notas:** `notas/release_<versão>.md` (modelo: as anteriores). Revisar com o usuário.
+   - **Online (23/12):** se a lógica do jogo mudou desde a versão publicada anterior (golpes, RPG, trocas de fábrica, o que mexe na RAM do jogo), suba o `kProto` em `online/mksm_online.cpp`: assim uma versão velha e uma nova não conectam (a janela avisa) em vez de conectar e dessincronizar.
 2. **Patches em dia:** `scripts/atualizar_patches.sh /run/media/valk/linux_arquivos/projetos/ShaolinMonks/PS2Recomp`; árvore limpa e tudo commitado no branch de onde o zip sai. Confira um arquivo mudado: `cmp patches/ps2_vu1_jit.cpp ../PS2Recomp/ps2xRuntime/src/lib/vu/ps2_vu1_jit.cpp` (caminho a partir do checkout principal). O zip leva o PS2Recomp do clone + `patches/`, não a árvore do PS2Recomp: patch velho = zip velho.
    - **De onde rodar (armadilha, 10/12):** os scripts empacotam o `git archive HEAD` da árvore onde eles estão. O checkout principal (`/run/media/valk/linux_arquivos/projetos/ShaolinMonks`) costuma ficar num `main` local velho e sujo; o trabalho está no worktree (`.claude/worktrees/<nome>`, branch `personagens-golpes`). Rode o script **do worktree** com `MKSM_RAIZ` apontando para o checkout principal (onde ficam os builds `PS2Recomp/out/build` e `out/build-win`); o zip sai em `$MKSM_RAIZ/dist/`. Antes, `git log -1` no worktree: é esse commit que vai no zip.
 3. **Zip do Linux** (~5 min): `MKSM_RAIZ=/run/media/valk/linux_arquivos/projetos/ShaolinMonks bash scripts/montar_pacote_linux.sh` → `dist/ShaolinMonksRPG-Linux.zip`. Precisa do `PS2Recomp/out/build/_deps` (build configurado uma vez). Não leva PGO nem executável: o `Instalar.sh` compila.

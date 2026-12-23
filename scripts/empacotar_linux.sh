@@ -170,12 +170,12 @@ MODO RPG (opcional, só em jogo novo)
 
   Lutadores: no Versus todos vêm liberados, e Sub-Zero e Scorpion na seleção da história. Para jogar a história ou o Ko-op com outro
   lutador: num jogo novo, na escolha de dificuldade, L2/R2 no controle de cada jogador (Shift esq./dir. no teclado; segurado, passa
-  sozinho). Fica no save. São 67, nesta ordem: monges e Versus (os únicos com fatality própria); com especiais (Shao Kahn, Goro, Kano,
+  sozinho). Fica no save. São 73 do jogo, nesta ordem: monges e Versus (os únicos com fatality própria); com especiais (Shao Kahn, Goro, Kano,
   Shang Tsung, Inferno Scorpion, Ermac chefe, Kintaro); só golpes normais (Mileena, Jade, Jax, as versões
   de história do Versus como "Scorpion Boss", Shadow Priest, Orochi, inimigos...);
   golpes com animação bugada; e os sem golpes próprios (Noob Saibot, Smoke, Raiden, Kabal, Sonya...), que usam os golpes do
   Kung Lao e os especiais dele (R1 + quadrado, triângulo ou bola; a Sonya, os do Jax no R1 + quadrado, no R1 + triângulo e no L2 + quadrado).
-  Embaixo do nome aparece a situação.
+  Depois deles, os lutadores novos (pasta mods/lutadores: Kleber, LAGANDO e outros). Embaixo do nome aparece a situação.
   Fora dos monges e do Versus: R2 pega item do chão e agarra (o Kung Lao fica carregado por trás, sem entrar no jogo),
   L1 com a barra de fatality cheia abre as fatalities do Kung Lao (no Ko-op os dois, um de cada vez; sem o Kung Lao na partida)
   e L2 defende (conta nos trechos que pedem defesa).
@@ -191,5 +191,15 @@ MODO RPG (opcional, só em jogo novo)
 
 SAVES
   Ficam em jogo/mc0 (memory card 1) e jogo/mc1 (memory card 2). Copie essas pastas, e os arquivos rpg_mc0_slot*.ini se jogar no modo RPG, para fazer backup.
+
+KO-OP ONLINE (beta)
+  Os dois PCs com esta mesma versão (Linux com Windows funciona) e cada um com o próprio jogo. Quem hospeda é o jogador 1.
+  Hospedar: ./jogar-online.sh hospedar (ou F1, aba Online, Hospedar). A janela mostra o código de convite (já copiado):
+  mande ao amigo; quando ele mandar o código de resposta, cole na janela com Ctrl+V.
+  Entrar: ./jogar-online.sh entrar (ou F1, aba Online, Entrar), cole o convite com Ctrl+V e mande de volta o código de
+  resposta que a janela mostrar. Na mesma rede, dá para entrar pelo endereço: ./jogar-online.sh entrar 192.168.0.10
+  O amigo joga com o cartão e as configurações de quem hospeda (numa cópia). No canto: ping e atraso.
+  Se não conectar: com CGNAT dos dois lados (alguns 4G e operadoras), use IPv6 ou abra a porta UDP 47800 de quem hospeda.
+  Versões diferentes não conectam: a janela avisa.
 EOF
 echo "Pronto: $OUT ($(du -sh "$OUT" | cut -f1))"

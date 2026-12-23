@@ -4,6 +4,8 @@
 
 **Regra:** com o jogador 3 desligado (`MKSM_JOGADOR3=0`), o jogo não pode mudar. Cada tarefa abaixo segue o formato: o que fazer, como verificar, quando está pronta. Uma por vez, na ordem; marque `[x]` e anote o que foi medido.
 
+**Situação (23/12): pausado.** O primeiro uso (agarrão sem o Kung Lao jogando) foi resolvido de outro jeito no Kintaro 81 (`ROTEIRO.md` R1: a tentativa do próprio golpe de segurar dele com o arremesso em par do Kung Lao). O plano fica para o 3º e o 4º jogador de verdade, só com pedido do usuário (`ROTEIRO.md`, Futuro).
+
 ## 1. O que já existe (27/11)
 
 - **Carga:** a reserva (`hookLoadChar` em `mksm_rpg.cpp`) chama `func_1CE6E8(3, 1, …, t1 = 0x60)` depois da carga do jogador 2. O pacote e o modelo do Kung Lao entram na área `0x60` (`0x2000000+`), o pedido do pacote vai para a vaga `0xC` (`hookRequest`) e as animações são registradas por `func_3205E0(2, …)` com um objeto emprestado (`hookRegAnims`). Ver `PLANO_PERSONAGENS.md`, "Terceiro lutador carregado na reserva".

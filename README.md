@@ -66,14 +66,14 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Music and voices (ADX) | ✅ Working |
 | GS on the GPU (Vulkan) | ✅ New batching renderer at 2x by default (per-pixel mipmaps); the old exact renderer stays behind `PS2X_GS_HW=0` |
 | VU1 on its own thread, x86-64 JIT | ✅ Working |
-| Full speed (60 fields/s) | 🟡 Right speed everywhere (no slow motion); on a GTX 1050 gameplay runs ~55–60 frames/s, heavy scenes drop frames instead (`PLANO_DESEMPENHO.md`, N20; next steps in N22) |
+| Full speed (60 fields/s) | 🟡 Right speed everywhere (no slow motion). On an i7-7700HQ with a GTX 1050, on Linux, gameplay and fights run at 59–60 frames/s (the Sub-Zero fight too, since the new VU1 JIT); Raiden's arrival still drops for a few seconds. On Windows, ~58 in the first fight and less in heavy fights ([`PLANO_WINDOWS.md`](PLANO_WINDOWS.md)) |
 | CRI movies (FMV) | ✅ Intro and all 8 movies play; Start skips |
 | Memory card (save and load) | ✅ Working (files in `extraido_full/mc0/`) |
 | Gameplay sound | ✅ 48 kHz without warble; SPU2 reverb approximated (`PS2X_REVERB`) |
 | Movie sound | ✅ Played straight from the `.SFD` files (no hiss) |
 | Kung Lao as partner | ✅ Visible (used to be invisible) |
 | Every other stage tested start to finish | ✅ All 28, to the Ending: the user beat the game with Johnny Cage at 100% on 2026-12-03 (see [Stage testing](#stage-testing)) |
-| Windows build | 🟡 Builds on Windows itself with the zip's kit (`Instalar.bat`) or from Linux (`scripts/build_windows.sh`); already played on real Windows, with small stutters (plan N22 in [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md)); also opens without Vulkan (CPU drawing) |
+| Windows build | 🟡 Builds on Windows itself with the zip's kit (`Instalar.bat`) or from Linux (`scripts/build_windows.sh`); played on real Windows (~58 frames/s in the first fight; heavy fights still run behind Linux, [`PLANO_WINDOWS.md`](PLANO_WINDOWS.md)); also opens without Vulkan (CPU drawing) |
 | Floors, walls and light rays in Goro's Lair | ✅ As in the original (the VIF now runs ahead of VU1: the game sends each batch's colors right after starting it) |
 | Liu Kang spinning while standing (an R5900 MMI instruction read the wrong register) | ✅ Fixed |
 | Heavy cutscene moments (Raiden arriving) | 🟡 Drop to ~35 frames/s for a few seconds, with both renderers (EE/VU1 limit, N20) |
@@ -82,6 +82,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Fullscreen | ✅ F11, or "Fullscreen" in the R3 Graphics tab (remembered in `mksm.ini`) |
 | Window | ✅ Titled "Mortal Kombat Shaolin Monks RPG", with the dragon from the game's save icon |
 | Ko-op with two controllers | ✅ Each player remaps their own buttons (R3 on their own controller); held block on up on controller 2's D-pad |
+| Online Ko-op | 🟡 Beta, in the next version: Linux with Windows, over the internet with an invite code; tested on one PC and between Linux and Windows (Wine), not yet between two homes (see [Online Ko-op](#online)) |
 | Higher internal resolution | ✅ New batching renderer at 2x by default, as fast as the old one; `PS2X_GS_HW=0` goes back to the old one, `PS2X_SCALE=1..4` picks the scale |
 | Graphics menu for weaker PCs | ✅ R3 in menus/pause (or F1): internal resolution, FXAA, upscale filter, field blend, renderer; saved to `mksm.ini` |
 | Widescreen | ✅ 16:9 in the Graphics menu or `PS2X_WIDESCREEN=1` (3D gets the wider view; 2D/HUD stretches, as in PCSX2; movies stay 4:3) |
@@ -325,7 +326,7 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 - **Left out of the list:** characters that break the camera, can't stand or freeze the game (creatures, trees, giant bosses and some cut characters). They're listed in [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 
 - **Not perfect yet:** Versus fighters were made for 1-on-1 fights. The move shop, story fatalities and cutscenes (which still show the monks) may not fit. Those without moves of their own borrow Kung Lao's attacks, air attacks, specials and fatalities ([`PLANO_AJUSTES.md`](PLANO_AJUSTES.md)); fixing Goro's idle animation would mean mixing two characters' data packs, which hasn't been figured out yet. Status, character IDs and the game's damage formula: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
-- **Testing:** the Windows portable folder includes `TESTAR.txt`, a step-by-step checklist (RPG, fighters, Ko-op, Versus, saves).
+- **Testing:** the Windows portable folder includes `TESTAR.txt`, a step-by-step checklist (RPG, fighters, Ko-op, Versus, saves and online).
 
 ## New fighters (Kleber)
 
@@ -337,9 +338,9 @@ Useful environment variables (all listed in [`ARQUITETURA.md`](ARQUITETURA.md) �
 - **Add your own:** put a 3D model (`.glb`, `.gltf`, `.fbx`, `.obj`, `.blend`) in `personagens/novos/` and run `personagens/Adicionar personagens.bat` (Windows) or `personagens/adicionar-personagens.sh` (Linux): it shows up after the others, with the next number. Needs Python 3, and Blender for new models. Steps in [`personagens/LEIA.txt`](personagens/LEIA.txt).
 - **What the converter handles:** models made of rigid pieces (one bone per piece, joints glued to the neighbour) or of a single skin in T-pose (bones and weights computed from the shape: torso, head, arms from where the body ends, legs below the hip); `.fbx`, `.glb`, `.blend` and, with the "Import Autodesk MAX" Blender extension, `.max`; the model's own textures or flat colours; shape tweaks (wider shell, bigger claws, added legs); models without arms.
 - **Moves from other fighters (2.0):** `golpe_l3`, `golpe_l2q`, `golpe_l2t` and `golpe_l2o` in the character's `personagem.json` put a move of another fighter on L3 and on L2 + Square/Triangle/Circle (format `<fighter>_<button>`, e.g. `81_R1O` = Kintaro's R1 + Circle, `1_R1Q` = Kung Lao's R1 + Square). Kung Lao (1) is always loaded; only one other donor fits per room, and in Ko-op its move works only when that fighter is the partner. The game's L2 + X (dodge) stays.
-- **Current limits:** on Liu Kang's body, about 5,000 triangles and a 512×512 texture (new fighters have their own 4 MB memory area since 2.0; LAGANDO uses that); everyone moves like Liu Kang (a crab or a chicken still stands and fights like him); in Ko-op with Liu Kang, the HUD shows "LIU KANG" for both.
+- **Current limits:** on Liu Kang's body, about 5,000 triangles and a 512×512 texture (new fighters have their own 4 MB memory area since 2.0; LAGANDO uses that); everyone moves like Liu Kang (a crab or a chicken still stands and fights like him); in Ko-op with Liu Kang, the HUD shows "LIU KANG" for both; two new fighters on the same body, together in Ko-op, each show their own model but share one HUD name.
 - **Testing a new one:** `scripts/teste_lutador_novo.sh <number>` checks, on its own, a new game with the opening video, standing still plus L3 and L2, and Ko-op, and shows who owns each animation played.
-- **More characters:** each one is a text file plus two files in `mods/lutadores/`, no recompiling; `scripts/lutador_novo.py` builds everything from the prepared model. Step by step in [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md) (Portuguese); plan in [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md).
+- **More characters:** each one is a text file plus two files in `mods/lutadores/`, no recompiling (`regiao=` in the file picks where they start the RPG tree: `sangue`, `pedra`, `espirito` or `furia`); `scripts/lutador_novo.py` builds everything from the prepared model. Step by step in [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md) (Portuguese); plan in [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md).
 
 ## RPG mode (optional)
 
@@ -383,6 +384,7 @@ Two PCs play Ko-op over the network as if on the same couch: each PC runs the wh
 - **Join:** **F1 → Online → Join**, or `jogar-online.sh entrar` / `Jogar-online.bat` → E. The game restarts and asks for the invite code: paste it with **Ctrl+V**. The window then shows the reply code (already copied): send it to the host.
 - **Same network (or with UDP port 47800 open, or over IPv6):** you can join directly by the address shown in the host's window (`entrar 192.168.0.10`), without exchanging codes.
 - **On screen:** host/guest, ping and delay in the corner. The delay follows the ping and changes by itself in the middle of a match (2 frames up to ~40 ms of ping, 4 at ~90 ms, 7 at ~180 ms; tested with 10% of the packets lost and with the connection getting worse midway: it goes up in ~2 s and comes down slowly when the connection improves). If one of the PCs cannot hold 60 frames/s in a heavy fight, both skip the same frames, as in the offline game, instead of both going into slow motion. If the two games ever diverge, "DESYNC" shows for a moment while the host sends the memory pages that differ (about a tenth of a second); report it with the log if it keeps coming back.
+- **Different versions:** if the two open different versions of the game, both windows say so and the game does not connect.
 - **Limits of this version:** both games start together, from the menu (you cannot join in the middle of a match); with CGNAT on both sides (some 4G and ISPs) the code connection may fail: then use IPv6 or the open port. Details and tests: [`PLANO_ONLINE.md`](PLANO_ONLINE.md).
 
 <a id="languages"></a>
@@ -418,17 +420,23 @@ PS2Recomp is **not vendored**. `scripts/aplicar_patches.sh` clones it at the com
 | `patches/` | Our changes to the PS2Recomp runtime, IOP, recompiler and tests |
 | `scripts/` | Build, patch and test helpers |
 | [`ARQUITETURA.md`](ARQUITETURA.md) | Architecture: threads, locks, the path of a frame, timing, game traps, testing without booting the game. **Start here.** |
-| [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) | The active plan: performance, image, open tasks, measurements |
+| [`ROTEIRO.md`](ROTEIRO.md) | Roadmap: today's status, the tests still to do and the priorities of every plan, in order |
+| [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) | Performance and image: tasks, measurements and the test routines |
+| [`PLANO_WINDOWS.md`](PLANO_WINDOWS.md) | Windows performance: measurements on real Windows and on Wine |
+| [`PLANO_ONLINE.md`](PLANO_ONLINE.md) | Online Ko-op: lockstep, deterministic mode, internet without router setup, tests |
 | [`PLANO_RPG.md`](PLANO_RPG.md) | The optional RPG mode: design, game addresses, test status |
-| [`ROTEIRO.md`](ROTEIRO.md) | Roadmap: the priorities of every plan, in order |
+| [`PLANO_ARVORE.md`](PLANO_ARVORE.md) | The RPG passive tree, the active skills and the difficulty |
 | [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md) | Extra fighters: unlocks, character IDs, damage formula, what works in the story |
 | [`PLANO_AJUSTES.md`](PLANO_AJUSTES.md) | Fixes and extras requested in the 2026-12-03 tests (moves, finishers, Warrior Shrine statues) |
-| [`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md) | Hidden third player (Kung Lao for the grab) and the base for a 3rd/4th player |
-| [`PLANO_CORRECOES.md`](PLANO_CORRECOES.md) | Fixes: debug save state, Wu Shi freeze and HUD (done); stuck texture, darkening and the slow Sub-Zero fight |
+| [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md) | New fighters on new numbers (92 and up), without replacing the game's |
+| [`PLANO_KLEBER.md`](PLANO_KLEBER.md) | Kleber, the first new fighter: model and texture formats, converter |
+| [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md) | Recipe for putting a new 3D character in the game |
+| [`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md) | A real third player, base for a 3rd/4th player (paused) |
+| [`PLANO_CORRECOES.md`](PLANO_CORRECOES.md) | Fixes: debug save state, Wu Shi freeze, HUD, darkening and the slow Sub-Zero fight (done); stuck texture (waiting for a save) |
 | [`PLANO.md`](PLANO.md) | History: the investigation log up to 13/11, with the evidence for each fix |
-| [`MODDING.md`](MODDING.md) | Game addresses and formats (level select, stage data, bloom...) |
-| [`ESTADO.md`](ESTADO.md) | Technical state and manual build steps |
-| `notas/` | Investigation notes |
+| [`MODDING.md`](MODDING.md) | Game addresses and formats (level select, stages, moves, animations, `GAMEDATA.WAD`, bloom...) |
+| [`ESTADO.md`](ESTADO.md) | Technical state, the log (newest first) and how to publish a version |
+| `notas/` | The text of each published version and investigation notes |
 
 The technical documents are in Portuguese. Issues and pull requests in English or Portuguese are both welcome.
 

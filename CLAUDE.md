@@ -10,7 +10,7 @@
 3. **[`PLANO_RPG.md`](PLANO_RPG.md):** o plano do modo RPG opcional (mesmo formato: tarefas na ordem; com o modo desligado, o jogo não pode mudar).
 4. **[`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md):** lutadores do Versus (todos liberados) e o plano para jogá-los na história.
 5. **[`PLANO_AJUSTES.md`](PLANO_AJUSTES.md):** o que os testes do usuário de 03/12 pediram (Raiden, golpes no ar, largar arma, golpes do Jax na Sonya, golpe à distância, fatality no Goro e no Shao Kahn, sala da fatality, Multality do Johnny Cage, estátuas da Warrior Shrine), mesmo formato. É o próximo trabalho (`ROTEIRO.md`, item A).
-6. **[`PLANO_CORRECOES.md`](PLANO_CORRECOES.md):** save state de depuração, trava da Wu Shi e HUD (resolvidos); sobram textura parada, escurecimento e a luta lenta contra o Sub-Zero (mesmo formato).
+6. **[`PLANO_CORRECOES.md`](PLANO_CORRECOES.md):** save state de depuração, trava da Wu Shi, HUD, escurecimento e a luta lenta contra o Sub-Zero (resolvidos); sobra a textura parada, que espera um save do usuário (mesmo formato).
 7. **[`PLANO.md`](PLANO.md):** histórico encerrado em 13/11, com a evidência de cada correção (seção 5A = fase 3D, GS, bloom). Consulte; não é mais o plano.
 8. **[`MODDING.md`](MODDING.md):** endereços e formatos do jogo.
 9. **[`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md):** jogador 3 de verdade (Kung Lao escondido para o agarrão; base para 3º e 4º jogador).
@@ -35,7 +35,7 @@
   - Nunca rode `git checkout`/`git restore` em arquivos do `PS2Recomp`: o trabalho só existe na árvore e no patch.
 - **Headers incluídos por `ps2xRuntime/include/ps2_runtime.h`** forçam recompilar o código gerado (13 mil arquivos, demora). Prefira `.cpp` e headers que só o runtime usa.
 - **Diagnósticos temporários** (logs, contadores) saem antes do commit.
-- **Texto novo nas telas do runtime** (menu R3, árvore, HUD): em português, passando por `tr()`, com a linha inglesa no `mksm_idioma_en.inc` (`ARQUITETURA.md`, "Idioma das telas").
+- **Texto novo nas telas do runtime** (menu R3, árvore, HUD): em português, passando por `tr()`, com a linha inglesa no `mksm_idioma_en.inc` (`ARQUITETURA.md` §3, "Idioma").
 - **Shell:** o padrão é zsh/fish e não divide variáveis em palavras. Use `bash -c '...'` para laços com listas.
 
 ## Comandos

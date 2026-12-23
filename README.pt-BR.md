@@ -66,14 +66,14 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Música e falas (ADX) | ✅ Funcionando |
 | GS na GPU (Vulkan) | ✅ Renderizador novo por lotes em 2x por padrão (mipmap por pixel); o antigo, exato, fica em `PS2X_GS_HW=0` |
 | VU1 numa thread própria, JIT x86-64 | ✅ Funcionando |
-| Velocidade cheia (60 campos/s) | 🟡 Velocidade certa em tudo (sem câmera lenta); numa GTX 1050 a gameplay roda a ~55–60 quadros/s, e nas cenas pesadas o jogo pula quadros (`PLANO_DESEMPENHO.md`, N20; próximos passos na N22) |
+| Velocidade cheia (60 campos/s) | 🟡 Velocidade certa em tudo (sem câmera lenta). Num i7-7700HQ com GTX 1050, no Linux, a gameplay e as lutas rodam a 59–60 quadros/s (a do Sub-Zero também, desde o JIT novo da VU1); a chegada do Raiden ainda cai por alguns segundos. No Windows, ~58 na primeira luta e menos nas lutas pesadas ([`PLANO_WINDOWS.md`](PLANO_WINDOWS.md)) |
 | Filmes CRI (FMV) | ✅ Abertura e os 8 filmes tocam; Start pula |
 | Memory card (salvar e carregar) | ✅ Funcionando (arquivos em `extraido_full/mc0/`) |
 | Som na gameplay | ✅ 48 kHz sem distorção; eco (reverb) do SPU2 aproximado (`PS2X_REVERB`) |
 | Som dos filmes | ✅ Tocado direto dos arquivos `.SFD` (sem chiado) |
 | Kung Lao como parceiro | ✅ Aparece (era invisível) |
 | Resto das fases testadas do início ao fim | ✅ As 28, até o Ending: o usuário zerou o jogo com o Johnny Cage, 100%, em 03/12/2026 (ver [Testes das fases](#testes-das-fases)) |
-| Build para Windows | 🟡 Compila no próprio Windows com o kit do zip (`Instalar.bat`) ou a partir do Linux (`scripts/build_windows.sh`); já jogado num Windows de verdade, com pequenos engasgos (plano N22 no [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md)); abre também sem Vulkan (desenho pela CPU) |
+| Build para Windows | 🟡 Compila no próprio Windows com o kit do zip (`Instalar.bat`) ou a partir do Linux (`scripts/build_windows.sh`); jogado num Windows de verdade (~58 quadros/s na primeira luta; as lutas pesadas ainda rodam atrás do Linux, [`PLANO_WINDOWS.md`](PLANO_WINDOWS.md)); abre também sem Vulkan (desenho pela CPU) |
 | Chão, paredes e raios de luz no Goro's Lair | ✅ Como no original (o VIF agora anda na frente da VU1: o jogo manda as cores de cada lote logo depois de começá-lo) |
 | Liu Kang girando parado (uma instrução MMI do R5900 lia o registrador errado) | ✅ Corrigido |
 | Momentos pesados da cutscene (chegada do Raiden) | 🟡 Caem para ~35 quadros/s por alguns segundos, nos dois renderizadores (limite do EE/VU1, N20) |
@@ -81,6 +81,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Tela cheia | ✅ F11, ou "Tela cheia" na aba Gráfico do R3 (fica no `mksm.ini`) |
 | Janela | ✅ Título "Mortal Kombat Shaolin Monks RPG" e o dragão do ícone do save do jogo como ícone |
 | Ko-op com dois controles | ✅ Cada jogador remapeia os próprios botões (R3 no próprio controle); defesa contínua no direcional para cima do controle 2 |
+| Ko-op online | 🟡 Beta, na próxima versão: Linux com Windows, pela internet com código de convite; testado no mesmo PC e entre Linux e Windows (Wine), falta entre duas casas (ver [Ko-op online](#online)) |
 | Resolução interna maior | ✅ Renderizador novo em 2x por padrão, tão rápido quanto o antigo; `PS2X_GS_HW=0` volta ao antigo, `PS2X_SCALE=1..4` escolhe a escala |
 | Menu de gráfico para PC fraco | ✅ R3 nos menus/pausa (ou F1): resolução interna, 16:9, FXAA, filtro, mistura de campos, renderizador; grava no `mksm.ini` |
 | Widescreen | ✅ 16:9 no menu Gráfico ou `PS2X_WIDESCREEN=1` (o 3D ganha campo nas laterais; o 2D/HUD estica, como no PCSX2; filmes ficam 4:3) |
@@ -327,7 +328,7 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 - **Fora da lista:** quem quebra a câmera, não fica de pé ou trava (bichos, árvores, chefes gigantes e alguns cortados). Ficam anotados no [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
 
 - **Ainda não é perfeito:** os lutadores do Versus foram feitos para luta 1 contra 1. A loja de golpes, as fatalities da história e as cutscenes (que continuam mostrando os monges) podem não casar. Quem não tem golpes próprios usa os golpes, os golpes no ar, os especiais e as fatalities do Kung Lao ([`PLANO_AJUSTES.md`](PLANO_AJUSTES.md)); consertar a animação parada do Goro exige misturar os pacotes de dados de dois personagens, o que ainda não foi descoberto. Situação, números dos personagens e a fórmula de dano do jogo: [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md).
-- **Teste:** a pasta portátil do Windows traz o `TESTAR.txt`, um roteiro passo a passo (RPG, lutadores, Ko-op, Versus, saves).
+- **Teste:** a pasta portátil do Windows traz o `TESTAR.txt`, um roteiro passo a passo (RPG, lutadores, Ko-op, Versus, saves e online).
 
 ## Lutadores novos (Kleber)
 
@@ -339,9 +340,9 @@ Variáveis de ambiente úteis (todas no [`ARQUITETURA.md`](ARQUITETURA.md) §6):
 - **Adicionar o seu:** ponha um modelo 3D (`.glb`, `.gltf`, `.fbx`, `.obj`, `.blend`) em `personagens/novos/` e rode `personagens/Adicionar personagens.bat` (Windows) ou `personagens/adicionar-personagens.sh` (Linux): ele aparece depois dos outros, com o próximo número. Precisa do Python 3, e do Blender para modelos novos. Passo a passo em [`personagens/LEIA.txt`](personagens/LEIA.txt).
 - **O que o conversor já resolve:** modelos de peças rígidas (um osso por peça, juntas coladas na vizinha) ou de pele única em pose T (ossos e pesos calculados pela forma: tronco, cabeça, braço a partir de onde o corpo acaba, perna abaixo do quadril); `.fbx`, `.glb`, `.blend` e, com a extensão "Import Autodesk MAX" do Blender, `.max`; texturas do próprio modelo ou cores lisas; ajustes de forma (casco mais largo, garras maiores, patinhas acrescentadas); modelos sem braços.
 - **Golpes de outros lutadores (2.0):** `golpe_l3`, `golpe_l2q`, `golpe_l2t` e `golpe_l2o` no `personagem.json` do personagem põem um golpe de outro lutador no L3 e no L2 + quadrado/triângulo/bola (formato `<lutador>_<botão>`, ex.: `81_R1O` = R1 + bola do Kintaro, `1_R1Q` = R1 + quadrado do Kung Lao). O Kung Lao (1) está sempre carregado; de outro doador cabe um por sala, e no Ko-op o golpe dele só funciona se esse lutador for o parceiro. O L2 + X do jogo (esquiva) continua.
-- **Limites de agora:** no corpo do Liu Kang, uns 5.000 triângulos e textura de 512×512 (desde a 2.0 os lutadores novos têm área de memória própria, de 4 MB; o LAGANDO usa isso); todos se mexem como o Liu Kang (um caranguejo ou uma galinha ficam de pé e lutam como ele); no Ko-op com o Liu Kang, o nome no HUD sai "LIU KANG" nos dois.
+- **Limites de agora:** no corpo do Liu Kang, uns 5.000 triângulos e textura de 512×512 (desde a 2.0 os lutadores novos têm área de memória própria, de 4 MB; o LAGANDO usa isso); todos se mexem como o Liu Kang (um caranguejo ou uma galinha ficam de pé e lutam como ele); no Ko-op com o Liu Kang, o nome no HUD sai "LIU KANG" nos dois; dois lutadores novos no mesmo corpo, juntos no Ko-op, aparecem cada um com o seu modelo, mas com um nome só no HUD.
 - **Testar um novo:** `scripts/teste_lutador_novo.sh <número>` confere sozinho um jogo novo com o vídeo de abertura, parado com L3 e L2, e Ko-op, e mostra de quem é cada animação tocada.
-- **Outros personagens:** cada um é um arquivo de texto e dois arquivos em `mods/lutadores/`, sem recompilar; o `scripts/lutador_novo.py` monta tudo a partir do modelo preparado. Passo a passo em [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md); plano em [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md).
+- **Outros personagens:** cada um é um arquivo de texto e dois arquivos em `mods/lutadores/`, sem recompilar (`regiao=` no arquivo escolhe onde ele começa a árvore do RPG: `sangue`, `pedra`, `espirito` ou `furia`); o `scripts/lutador_novo.py` monta tudo a partir do modelo preparado. Passo a passo em [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md); plano em [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md).
 
 ## Modo RPG (opcional)
 
@@ -385,6 +386,7 @@ Dois PCs jogam o Ko-op pela rede como se estivessem no mesmo sofá: cada PC roda
 - **Entrar:** **F1 → Online → Entrar**, ou `jogar-online.sh entrar` / `Jogar-online.bat` → E. O jogo reinicia e pede o código de convite: cole com **Ctrl+V**. Aí a janela mostra o código de resposta (já copiado): mande para quem hospeda.
 - **Na mesma rede (ou com a porta UDP 47800 aberta, ou por IPv6):** dá para entrar direto pelo endereço que aparece na janela de quem hospeda (`entrar 192.168.0.10`), sem trocar códigos.
 - **Na tela:** no canto, anfitrião/convidado, ping e atraso. O atraso segue o ping e muda sozinho no meio da partida (2 quadros até ~40 ms de ping, 4 com ~90 ms, 7 com ~180 ms; testado com 10% dos pacotes perdidos e com a conexão piorando no meio: sobe em ~2 s e desce devagar quando a conexão melhora). Se um dos PCs não aguentar os 60 quadros/s numa luta pesada, os dois pulam os mesmos quadros, como no jogo offline, em vez de os dois ficarem em câmera lenta. Se os dois jogos divergirem, "DESSINCRONIA" aparece por um instante enquanto quem hospeda manda as páginas da memória que diferem (cerca de um décimo de segundo); avise com o log se voltar sempre.
+- **Versões diferentes:** se os dois abrirem versões diferentes do jogo, as duas janelas avisam e o jogo não conecta.
 - **Limites desta versão:** os dois jogos começam juntos, do menu (não dá para entrar no meio de uma partida); com CGNAT dos dois lados (alguns 4G e operadoras) a conexão por código pode não fechar: aí use IPv6 ou a porta aberta. Detalhes e testes: [`PLANO_ONLINE.md`](PLANO_ONLINE.md).
 
 <a id="idiomas"></a>
@@ -422,17 +424,23 @@ O PS2Recomp **não é copiado para cá**. O `scripts/aplicar_patches.sh` clona-o
 | `patches/` | Nossas mudanças no runtime, IOP, recompilador e testes do PS2Recomp |
 | `scripts/` | Compilação, patches e testes |
 | [`ARQUITETURA.md`](ARQUITETURA.md) | Arquitetura: threads, locks, o caminho de um quadro, tempo, armadilhas do jogo, testes sem bootar o jogo. **Comece por aqui.** |
-| [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) | O plano ativo: desempenho, imagem, tarefas em aberto, medições |
+| [`ROTEIRO.md`](ROTEIRO.md) | Roteiro: a situação de hoje, os testes que faltam e as prioridades de todos os planos, em ordem |
+| [`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md) | Desempenho e imagem: tarefas, medições e as rotinas de teste |
+| [`PLANO_WINDOWS.md`](PLANO_WINDOWS.md) | Desempenho no Windows: medidas no Windows de verdade e no Wine |
+| [`PLANO_ONLINE.md`](PLANO_ONLINE.md) | Ko-op online: lockstep, modo determinístico, internet sem mexer no roteador, testes |
 | [`PLANO_RPG.md`](PLANO_RPG.md) | O modo RPG opcional: desenho, endereços do jogo, o que foi testado |
-| [`ROTEIRO.md`](ROTEIRO.md) | Roteiro: as prioridades de todos os planos, em ordem |
+| [`PLANO_ARVORE.md`](PLANO_ARVORE.md) | A árvore de passivas do RPG, as habilidades ativas e a dificuldade |
 | [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md) | Lutadores extras: liberação, números dos personagens, fórmula de dano, o que funciona na história |
 | [`PLANO_AJUSTES.md`](PLANO_AJUSTES.md) | Ajustes e extras pedidos nos testes de 03/12/2026 (golpes, golpes finais, estátuas da Warrior Shrine) |
-| [`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md) | Terceiro jogador escondido (Kung Lao para o agarrão) e a base para 3º/4º jogador |
-| [`PLANO_CORRECOES.md`](PLANO_CORRECOES.md) | Correções: save state de depuração, trava da Wu Shi e HUD (resolvidos); textura parada, escurecimento e a luta lenta contra o Sub-Zero |
+| [`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md) | Lutadores novos em números novos (92 em diante), sem trocar os do jogo |
+| [`PLANO_KLEBER.md`](PLANO_KLEBER.md) | O Kleber, o primeiro lutador novo: formatos do modelo e das texturas, conversor |
+| [`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md) | Receita para pôr um personagem 3D novo no jogo |
+| [`PLANO_JOGADOR3.md`](PLANO_JOGADOR3.md) | Terceiro jogador de verdade, base para 3º/4º jogador (pausado) |
+| [`PLANO_CORRECOES.md`](PLANO_CORRECOES.md) | Correções: save state de depuração, trava da Wu Shi, HUD, escurecimento e luta lenta contra o Sub-Zero (resolvidos); textura parada (espera um save) |
 | [`PLANO.md`](PLANO.md) | Histórico: o diário de investigação até 13/11, com a evidência de cada correção |
-| [`MODDING.md`](MODDING.md) | Endereços e formatos do jogo (level select, dados das fases, bloom...) |
-| [`ESTADO.md`](ESTADO.md) | Estado técnico e passo a passo manual |
-| `notas/` | Notas de investigação |
+| [`MODDING.md`](MODDING.md) | Endereços e formatos do jogo (level select, fases, golpes, animações, `GAMEDATA.WAD`, bloom...) |
+| [`ESTADO.md`](ESTADO.md) | Estado técnico, o diário (o mais novo primeiro) e como publicar uma versão |
+| `notas/` | O texto de cada versão publicada e notas de investigação |
 
 ## Contribuir
 

@@ -253,12 +253,12 @@ MODO RPG (opcional, só em jogo novo)
 
   Lutadores: no Versus todos vêm liberados, e Sub-Zero e Scorpion na seleção da história. Para jogar a história ou o Ko-op com outro
   lutador: num jogo novo, na escolha de dificuldade, L2/R2 no controle de cada jogador (Shift esq./dir. no teclado; segurado, passa
-  sozinho). Fica no save. São 67, nesta ordem: monges e Versus (os únicos com fatality própria); com especiais (Shao Kahn, Goro, Kano,
+  sozinho). Fica no save. São 73 do jogo, nesta ordem: monges e Versus (os únicos com fatality própria); com especiais (Shao Kahn, Goro, Kano,
   Shang Tsung, Inferno Scorpion, Ermac chefe, Kintaro); só golpes normais (Mileena, Jade, Jax, as versões
   de história do Versus como "Scorpion Boss", Shadow Priest, Orochi, inimigos...);
   golpes com animação bugada; e os sem golpes próprios (Noob Saibot, Smoke, Raiden, Kabal, Sonya...), que usam os golpes do
   Kung Lao e os especiais dele (R1 + quadrado, triângulo ou bola; a Sonya, os do Jax no R1 + quadrado, no R1 + triângulo e no L2 + quadrado).
-  Embaixo do nome aparece a situação.
+  Depois deles, os lutadores novos (pasta mods/lutadores: Kleber, LAGANDO e outros). Embaixo do nome aparece a situação.
   Fora dos monges e do Versus: R2 pega item do chão e agarra (o Kung Lao fica carregado por trás, sem entrar no jogo),
   L1 com a barra de fatality cheia abre as fatalities do Kung Lao (no Ko-op os dois, um de cada vez; sem o Kung Lao na partida)
   e L2 defende (conta nos trechos que pedem defesa).
@@ -274,6 +274,16 @@ MODO RPG (opcional, só em jogo novo)
 
 SAVES
   Ficam em jogo\mc0 (memory card 1) e jogo\mc1 (memory card 2). Copie essas pastas, e os arquivos rpg_mc0_slot*.ini se jogar no modo RPG, para fazer backup.
+
+KO-OP ONLINE (beta)
+  Os dois PCs com esta mesma versão (Windows com Linux funciona) e cada um com o próprio jogo. Quem hospeda é o jogador 1.
+  Hospedar: Jogar-online.bat e H (ou F1, aba Online, Hospedar). A janela mostra o código de convite (já copiado):
+  mande ao amigo; quando ele mandar o código de resposta, cole na janela com Ctrl+V. Deixe o firewall liberar o MKSM.exe.
+  Entrar: Jogar-online.bat e E (ou F1, aba Online, Entrar), cole o convite com Ctrl+V e mande de volta o código de
+  resposta que a janela mostrar. Na mesma rede, dá para colar o endereço de quem hospeda no lugar do convite.
+  O amigo joga com o cartão e as configurações de quem hospeda (numa cópia). No canto: ping e atraso.
+  Se não conectar: com CGNAT dos dois lados (alguns 4G e operadoras), use IPv6 ou abra a porta UDP 47800 de quem hospeda.
+  Versões diferentes não conectam: a janela avisa.
 EOF
 crlf > "$OUT/TESTAR.txt" <<'EOF'
 Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou)
@@ -284,7 +294,7 @@ Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou
 4. Modo RPG: Single Player > personagem > dificuldade: cursor no Hard, L3 (F2) mostra "RPG".
    Matar inimigos enche a barra de XP acima do EXP. Subiu de nível: aviso no meio da tela; Select, R3, aba RPG, gastar ponto.
 5. Lutador novo: Sub-Zero e Scorpion já aparecem na seleção. Na tela de dificuldade, L2/R2 escolhe
-   qualquer um dos 67 (segure para passar rápido; a situação aparece embaixo do nome).
+   qualquer um dos 73, e os lutadores novos depois deles (segure para passar rápido; a situação aparece embaixo do nome).
    Na fase: golpes (quadrado, triângulo, bola), especiais (R1 + botão), lista em Start > Moves.
    Tente uma fatality quando a barra azul encher (veja os comandos em Start > Moves > Fatalities).
    Os outros: golpes (e especiais em alguns), R2 pega item e agarra; sem o Kung Lao na partida, um deles usa as
@@ -294,6 +304,9 @@ Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou
    Controle 2 com botões trocados: R3 nele abre a aba Controles dele. Cima no controle 2: defesa contínua.
 7. Versus: todos os 8 lutadores liberados.
 8. Save: salvar num slot, fechar, abrir, Load Game. O slot RPG mostra "RPG · Nível N".
+9. Ko-op online (com um amigo; os dois com esta mesma versão, Windows ou Linux): Jogar-online.bat, um hospeda (H) e o
+   outro entra (E); troquem os códigos com Ctrl+V. Joguem uma fase inteira. No canto aparecem o ping e o atraso; se
+   "DESSINCRONIA" aparecer toda hora ou o jogo travar, tire print (F10) e conte em que ponto foi.
 
 Se der erro ou fechar sozinho: mande print e diga em que passo foi.
 EOF

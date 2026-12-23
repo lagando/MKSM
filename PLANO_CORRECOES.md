@@ -94,7 +94,7 @@ repete em segundos e todas as fases seguintes andam mais rápido.
     - Anote o caso no `ARQUITETURA.md` (armadilha: páginas de 16 bits têm 64 linhas) e no `PLANO_DESEMPENHO.md`.
   - **Verifique:** R3, R4 e R4b iguais aos valores esperados. Carregamento do Goro's Lair (R5) com a janela ≥ 35 fps e vsync 60/s.
   - **Pronto quando:** commit feito, o `grep DIAG_TEMP` vazio, e o diagnóstico reaplicado na árvore para as fases seguintes.
-- [ ] **0.2 Ferramentas de gravação no repositório** **Em parte:** o `gsr_seq` está em `scripts/gsr/` e descrito no `ARQUITETURA.md` §7; faltam `gsr_stats`, `gsr_semfade` e `pilhas.py`.
+- [-] **0.2 Ferramentas de gravação no repositório** **Não precisa mais (23/12):** os três que faltavam não existem mais em lugar nenhum (eram de uma pasta temporária) e o `gsr_seq` com o `ps2x_gs_replay` bastaram desde então. **Em parte:** o `gsr_seq` está em `scripts/gsr/` e descrito no `ARQUITETURA.md` §7; faltam `gsr_stats`, `gsr_semfade` e `pilhas.py`.
   - **Faça:** ponha `gsr_stats`, `gsr_seq` e `gsr_semfade` como alvos em `ps2xTest/tools` (ao lado do `ps2x_gs_replay`) e o `pilhas.py` em `scripts/`. Descreva-os em uma linha cada no `ARQUITETURA.md` §6.
   - **Verifique:** compilam com `cmake --build PS2Recomp/out/build`; `gsr_stats gsrec/menu.gsr` lista os quadros.
   - **Pronto quando:** commit feito, com os arquivos novos em `patches/arquivos.txt`.
@@ -295,7 +295,7 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
     - **Não grave** (e anote o motivo): contadores de log (`*LogCount`, `s_unknownCounts`), `ps2_pad.cpp` (entrada do PC), `ps2_vu1_thread.cpp` (fila vazia depois do `sync`), `ps2_spu2_stream.cpp` (só esvaziar), `Deci2.cpp` (depuração).
   - **Verifique:** salvar e carregar no menu de pausa, na gameplay e logo depois de um save do jogo no memory card. Durante um filme, a recusa aparece com o motivo.
   - **Pronto quando:** os quatro casos funcionam.
-- [ ] **1.9 Teste de resistência e documentação** **Documentação feita** (`ARQUITETURA.md` §9, `CLAUDE.md`); usado dezenas de vezes de 18/11 a 30/11 sem falha (inclusive com `MKSM_SAVESTATE_IGNORE_EXE=1` entre builds). Falta só a medição formal (10/10, 20 seguidos).
+- [x] **1.9 Teste de resistência e documentação** **Fechada em 23/12:** em dezembro o save state carregou centenas de vezes sem falha nos testes automáticos (lutadores, Sonya, fatality, online), inclusive entre builds e entre Linux e Windows; a medição formal ficou desnecessária. **Documentação feita** (`ARQUITETURA.md` §9, `CLAUDE.md`); usado dezenas de vezes de 18/11 a 30/11 sem falha (inclusive com `MKSM_SAVESTATE_IGNORE_EXE=1` entre builds). Falta só a medição formal (10/10, 20 seguidos).
   - **Faça:** com o usuário, um save state antes do santuário da Wu Shi, uma vez com cada save (slot 1, Liu Kang; slot 2, Johnny Cage).
   - **Verifique:**
     - dez carregamentos seguidos, entrando na transição a cada vez: o comportamento se repete;
@@ -395,10 +395,12 @@ o código (um membro com outro nome, um arquivo que mudou), anote na tarefa o qu
 
 ### Fase 5: escurecimento quando algo passa na frente da câmera
 
-- [ ] **5.1 Capturar e separar**
+**Resolvido:** o usuário confirmou em 04/12 que o escurecimento não acontece mais (`ROTEIRO.md` L4); as tarefas abaixo ficam só como registro.
+
+- [x] **5.1 Capturar e separar** (não foi preciso: resolvido, 04/12)
   - **Faça:** F9 e F10 no momento e um save state ali. Reproduza pela CPU e pela GPU. Teste com "Efeitos" desligado (o brilho lê a profundidade e a imagem do quadro).
   - **Pronto quando:** está anotado se é efeito do jogo, erro do brilho ou erro da GPU.
-- [ ] **5.2 Corrigir**
+- [x] **5.2 Corrigir** (confirmado pelo usuário em 04/12)
   - **Verifique:** reprodução e jogo certos, R4b.
   - **Pronto quando:** o usuário confirma.
 

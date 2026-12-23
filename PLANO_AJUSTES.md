@@ -372,10 +372,10 @@ O usuário também pediu duas coisas:
 
 ## 5. Perguntas para o usuário (não pare por elas)
 
-- **A2:** em que fase e sala fica um bloqueio que se passa com pulo + bola, para testar?
-- **A3:** ao apertar o R2 com a arma na mão, o que acontece: nada, agarra, ou a arma cai perto? No seu save do Shao Kahn, o R2 arremessou o martelo no Oni.
-- **A4:** os golpes do Jax emprestados não acertam (achado de 03/12). Por ora a Sonya ficou com a bola de fogo do Liu Kang no R1 + quadrado. Quer outro golpe de lutador do Versus, que acerta, nos botões dela?
-- **A9:** o Liu Kang não tem IA de inimigo no jogo. Serve a estátua dele soltar outro lutador? Ou fazemos só as estátuas dos que têm versão Boss (Johnny Cage, Kitana, Scorpion, Sub-Zero, Baraka, Reptile)?
+- **A2 (fechada: a A2 foi feita):** em que fase e sala fica um bloqueio que se passa com pulo + bola, para testar?
+- **A3 (fechada: a A3 foi feita):** ao apertar o R2 com a arma na mão, o que acontece: nada, agarra, ou a arma cai perto? No seu save do Shao Kahn, o R2 arremessou o martelo no Oni.
+- **A4 (respondida, 23/12):** os golpes do Jax acertam (medido no modo determinístico); a Sonya ficou com os três do Jax, como o usuário pediu.
+- **A9 (fechada: a A9 foi feita, 03/12):** o Liu Kang não tem IA de inimigo no jogo. Serve a estátua dele soltar outro lutador? Ou fazemos só as estátuas dos que têm versão Boss (Johnny Cage, Kitana, Scorpion, Sub-Zero, Baraka, Reptile)?
 - **A10:** quais golpes de R1 + botão dos chefes melhorar, e como?
 
 ## 6. Testes que ficam com o usuário (deixados para depois em 03/12)

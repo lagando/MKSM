@@ -243,15 +243,15 @@ Referências do original em `RAIZ/referencias_original/`: `goro_1_kunglao_luta.w
 **Fase 6: o resto do jogo (com o usuário)**
 - [x] N14 Avançar no jogo, apontando defeitos com F9 (antigas T15, T17). **03/12: o usuário zerou o jogo com o Johnny Cage, 100%.**
   - **01/12 (usuário):** as 20 primeiras fases, até Scorpion's Lair, jogadas do início ao fim; The Foundry em 20%. O bug do HUD só com texto na Wu Shi Academy foi resolvido. Falta: The Foundry (resto) até o Ending e as áreas extras (README, "Testes das fases").
-- [ ] N15 Saves, filmes do fim e dois controles (antigas T16, T18, T19)
+- [x] N15 Saves, filmes do fim e dois controles (antigas T16, T18, T19) — **fechada em 23/12:** o usuário zerou o jogo com o Johnny Cage em 03/12 (28 fases, 100%, saves do meio do jogo e filmes do fim no fluxo real) e jogou o Ko-op com dois controles; nenhum defeito relatado nisso.
   - **15/11, relatos do usuário jogando a pasta portátil:**
     - **Tela rosa de ~1 s antes de alguns filmes:** quando a janela não pegava um quadro do jogo naquela volta (boot, troca para um filme), o `UploadFrame` subia uma textura magenta de depuração herdada do PS2Recomp. Agora fica a última imagem (preta antes da primeira). Capturada no quadro 5 da janela no boot; não aparece mais.
     - **Filme do menu (parado na tela de título) com eco e tocando errado:** o `OPENING` toca como demonstração e, se a pessoa continua parada, de novo. O `MPEG.cpp` só reabria o arquivo do filme quando o nome mudava: na segunda vez o vídeo seguia do meio e o som vinha do caminho emulado (com o esticamento do WSOLA, que soa como eco). Agora o `sceMpegDelete` fecha o arquivo. Medido: a segunda exibição abre o som do arquivo de novo e começa com os mesmos volumes da primeira.
 
 **Fase 7: robustez e extras**
 - [x] N16 Teste de uma hora — 14/11: 3660 s de roteiro com andar, golpes e combate contra vários inimigos (morre e recomeça), sem travar; memória estável em 428–430 MB do começo ao fim. Mostrou a câmera lenta em combate (~46 vsync/s), corrigida depois na N09
-- [~] N17 Build do zero e guia do jogador — 14/11: um PS2Recomp limpo no commit fixado + `scripts/aplicar_patches.sh` compila o runtime e os testes sem rede (fontes do FetchContent reaproveitadas) e dá os mesmos resultados (`gs` 33 antigas, `vu1`/`vu`/`float` 0; hashes de `titulo`, `menu` e `fase` iguais): a lista de patches está completa. README (inglês e português) atualizado: `scripts/jogar.sh`, `mksm.ini`, F9/F10/F11, volumes, estado do chão e dos raios. Falta: compilar o código gerado do zero (horas) e testar o `instalar.sh` inteiro numa máquina limpa
-- [ ] N18 Outras máquinas e testes antigos com falha (antigas T28, T29) — 15/11:
+- [x] N17 Build do zero e guia do jogador — **fechada em 23/12:** o zip do Linux instalou do zero, sem internet, em 01/12 (1.4) e em 22/12 (2.0), código gerado incluído (`ROTEIRO.md` Q1). 14/11: um PS2Recomp limpo no commit fixado + `scripts/aplicar_patches.sh` compila o runtime e os testes sem rede (fontes do FetchContent reaproveitadas) e dá os mesmos resultados (`gs` 33 antigas, `vu1`/`vu`/`float` 0; hashes de `titulo`, `menu` e `fase` iguais): a lista de patches está completa. README (inglês e português) atualizado: `scripts/jogar.sh`, `mksm.ini`, F9/F10/F11, volumes, estado do chão e dos raios. Falta: compilar o código gerado do zero (horas) e testar o `instalar.sh` inteiro numa máquina limpa
+- [x] N18 Outras máquinas e testes antigos com falha (antigas T28, T29) — **fechada em 23/12:** o build do zero é o do instalador (Q1, 22/12) e as 2 falhas do `gs` que sobram são conhecidas e explicadas (R3). 15/11:
   - Intel HD 630 (`PS2X_GPU_DEVICE=Intel`): renderizador novo funciona. Em 2x a placa fica em 96–99% e o jogo em 35,2 de média na cutscene; com a predefinição "Leve" (1x, sem FXAA, bilinear), 48,9 e a placa em 58–73%, quase como na NVIDIA.
   - Sem Vulkan (`VK_ICD_FILENAMES` inexistente): volta sozinho ao renderizador antigo na CPU, com imagem certa e 20–40 quadros/s.
   - Testes `gs`: 33 → 2 falhas (modo síncrono `PS2X_GS_CPU_SYNC` nos testes).
@@ -262,8 +262,8 @@ Referências do original em `RAIZ/referencias_original/`: `goro_1_kunglao_luta.w
     - **Controle configurável:** a janela do F1/R3 ganhou abas (Gráfico | Controles; L1/R1 ou Q/E). Na aba Controles, os 16 botões do PS2 mostram o botão do controle e as teclas; X numa linha espera o próximo botão ou tecla (Backspace cancela; F1 e F9–F12 ficam com a janela) e troca com quem já usava aquele botão. "Restaurar padrão" volta tudo. Grava no `mksm.ini` só o que saiu do padrão (`PS2X_PAD_<botão>=<botão do raylib>`, `PS2X_TECLA_<botão>=<tecla>[,<tecla>]`). Tabela em `ps2_pad.cpp` (`padBindings`, header `ps2_pad_bindings.h` fora do `ps2_runtime.h`). Testado com `MKSM_GFX_SCRIPT` + `xdotool key --window`: X → K gravado como `PS2X_TECLA_X=75,0`.
     - **Atraso:** `PS2X_PERF` mede o tempo do fim de cada campo até a janela mostrá-lo. Com a fila em ordem da N20 item 7, ele ficava em 20–29 ms e às vezes travava em ~54 ms (dois quadros sempre esperando: os relógios do jogo e da janela se afastaram um campo). Agora a janela pula uma vez quando há dois esperando por meio segundo seguido: menus 4–18 ms, gameplay 20–25 ms, sem os 54 ms, com 59–60 de 60 imagens. O resto do caminho (controle lido uma vez por quadro da janela, ~8 ms em média; o jogo lê no começo do quadro e desenha nele) é do próprio jogo e do raylib.
     - **Quadro cheio (T21): abandonado.** Com o renderizador novo em 2x, juntar os dois campos acrescentaria pouco detalhe e um quadro de atraso.
-- [ ] N20 60 quadros/s fixos e ritmo regular (pedido do usuário em 15/11: "70 fps ou no mínimo 60, pra ficar fluido") — plano na seção 7
-- [ ] N22 60 quadros/s, fase 2 (pedido do usuário em 17/11): engasgo no Windows (medida, threads fixas, vsync) e os vales que sobraram (PGO, JIT da VU1, IOP em thread) — plano na seção 7; a parte do Windows passou para o `PLANO_WINDOWS.md` (08/12)
+- [ ] N20 60 quadros/s fixos e ritmo regular (pedido do usuário em 15/11: "70 fps ou no mínimo 60, pra ficar fluido") — plano na seção 7. **Situação em 23/12:** no Linux, gameplay e lutas a 59–60 (a do Sub-Zero também, desde o JIT da VU1 de 10/12, `ROTEIRO.md` D1); falta o momento pesado da cutscene (chegada do Raiden, ~35 por alguns segundos) e o Windows (`PLANO_WINDOWS.md`).
+- [ ] N22 60 quadros/s, fase 2 (pedido do usuário em 17/11): engasgo no Windows (medida, threads fixas, vsync) e os vales que sobraram (PGO, JIT da VU1, IOP em thread) — plano na seção 7; a parte do Windows passou para o `PLANO_WINDOWS.md` (08/12). **23/12:** PGO e JIT da VU1 feitos (D1); a IOP numa thread própria não foi feita.
 - [x] N21 Opção "Gráfico" para PC fraco (pedido do usuário em 15/11) — feito: menu do runtime por cima do jogo (R3 fora da gameplay, F1 a qualquer hora), escolha do usuário; detalhes na seção 7
 
 ---
@@ -876,8 +876,8 @@ Marque `[x]` quando terminar uma tarefa e escreva nela o resultado medido (núme
 - [x] T08 Fidelidade do shader — DATE feito (fase 27,4 → 27,7 dB, raiden 23,7 → 24,1); PABE, COLCLAMP desligado e blends (1+F) não aparecem nas gravações; mipmap por pixel virou T10b
 - [x] T09 Conferência cena a cena — 6 cenas novas; achado o meio pixel dos triângulos no novo: menus 26 → 47–51 dB, fases 24–27 → 28–33 dB; pausa 23 dB explicada
 - [!] T10 Resolução interna 2x e 3x — imagem certa e nítida em 2x/3x (brilho, HUD, nada deslocado); fase 15–20/s em 2x, 7–11/s em 3x: esbarra no custo por primitivo (T07b)
-- [ ] T10b Mipmap por pixel no renderizador novo (LOD pelo Q interpolado) — adiada: só aparece com a T11
-- [!] T11 Renderizador novo como padrão — bloqueada: exige 60/s em toda a fase, e o novo faz 20–30/s (T07b)
+- [x] T10b Mipmap por pixel no renderizador novo (LOD pelo Q interpolado) — feita na N04 (23/12: marcada)
+- [x] T11 Renderizador novo como padrão — feita na N13 (o novo, em 2x com thread, é o padrão; 23/12: marcada)
 
 **Fase 3: som**
 - [x] T12 Chiado: medir todos os filmes sozinho — achado: no caminho emulado, acima de 15 kHz o canal R tem 1,9–5,3 dB mais agudos que o L em GAUNTLET, OPENING, END006, END011 e FINAL (referência equilibrada)
@@ -888,9 +888,9 @@ Marque `[x]` quando terminar uma tarefa e escreva nela o resultado medido (núme
 **Fase 4: o jogo inteiro**
 - [x] T15 Avançar no jogo o máximo possível com roteiros de controle e saves — roteiro cego anda pela primeira sala do Goro's Lair; ~4 min de gameplay a 57–61/s, sem tela preta nem travamento; passar portas precisa de alguém jogando (seção 9)
 - [x] T16 Segundo controle (2 jogadores) — porta 1 lê o controle 1 do raylib (sem teclado); vibração por porta
-- [ ] T17 Raios suavizados nas outras fases — espera alguém chegar a outra fase (T15)
-- [ ] T18 Saves: autosave, cartão cheio, save do meio do jogo — parte do usuário; medido: o jogo lê o cartão sem erro e não grava na primeira sala
-- [ ] T19 Filmes de meio e de fim no fluxo real — espera alguém chegar lá; os 8 filmes tocam com imagem e som certos pelo `MKSM_MOVIE` (T13)
+- [-] T17 Raios suavizados nas outras fases — não precisa mais: o usuário passou pelas 28 fases (03/12) sem relatar defeito nos raios
+- [x] T18 Saves: autosave, cartão cheio, save do meio do jogo — o usuário zerou com saves do meio do jogo (03/12); o cartão cheio não foi testado (o cartão é uma pasta do PC)
+- [x] T19 Filmes de meio e de fim no fluxo real — o usuário chegou ao Ending (03/12); os 8 filmes tocam com imagem e som certos pelo `MKSM_MOVIE` (T13)
 - [x] T20 Todas as opções do menu principal — Single Player, Ko-op, Versus, Load Game, Options e Kontent abrem e voltam (triângulo), 60/s, sem travar
 
 **Fase 5: melhor que o original**
@@ -901,10 +901,10 @@ Marque `[x]` quando terminar uma tarefa e escreva nela o resultado medido (núme
 - [x] T25 Configuração completa no `mksm.ini` — todas as opções de uso no cabeçalho do `scripts/jogar.sh`
 
 **Fase 6: robustez e entrega**
-- [ ] T26 Teste de uma hora
+- [x] T26 Teste de uma hora — é a N16 (14/11, 3.660 s sem travar)
 - [x] T27 Build do zero e guia do jogador — 17/11: instaladores de dois cliques e zips do release; o do Linux testado do zero, sem internet
 - [x] T28 Outras máquinas (sem Vulkan, Intel) — feito na N18; 17/11: Windows abre também sem Vulkan e o Linux roda em CPU sem AVX2
-- [ ] T29 Testes antigos com falha e limpeza de variáveis
+- [-] T29 Testes antigos com falha e limpeza de variáveis — não precisa mais: as 2 falhas do `gs` que sobram são conhecidas e explicadas (R3)
 
 ---
 

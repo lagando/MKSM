@@ -182,6 +182,7 @@ namespace mksm_online
             uint8_t *spr = nullptr, *iop = nullptr;
             uint32_t resyncEm = 0u, ultimoResync = 0u, correcoes = 0u;
             bool dessincAberta = false;
+            bool isoDiferente = false; // ELF do anfitrião diferente: avisa no canto (vai dessincronizar)
             bool emResync = false;
             std::vector<uint64_t> hashesPag;      // deste PC, no quadro da correção
             std::vector<uint64_t> hashesOutro;    // (anfitrião) os do convidado
@@ -1416,6 +1417,7 @@ namespace mksm_online
         uint32_t faltam = 0u;
         uint64_t esperado = 0u;
         bool temWelcome = false, conectou = false;
+        std::string aviso; // versão diferente do outro lado: vai para a tela de espera, não só para o log
         uint8_t buf[2048];
         const auto limite = Relogio::now() + std::chrono::seconds(120);
         auto ultimoPedido = Relogio::now() - std::chrono::seconds(1), ultimaTela = ultimoPedido, ultimoFuro = ultimoPedido;
@@ -1462,7 +1464,8 @@ namespace mksm_online
                 else
                     std::snprintf(msg, sizeof(msg), mksm_idioma::tr("Ko-op online: recebendo o cartão do anfitrião (%u%%)"),
                                   tem.empty() ? 100u : static_cast<unsigned>(100u * (tem.size() - faltam) / tem.size()));
-                std::string colado = espera(msg, meuCodigo.empty() ? nullptr : meuCodigo.c_str());
+                const std::string tela = aviso.empty() ? std::string(msg) : std::string(msg) + "\n\n" + aviso;
+                std::string colado = espera(tela.c_str(), meuCodigo.empty() ? nullptr : meuCodigo.c_str());
                 // Teste sem ninguém colar (scripts/teste_online.sh, CODIGO=1): o código de resposta num arquivo.
                 if (static const char *arq = std::getenv("MKSM_ONLINE_RESPOSTA_ARQ"); colado.empty() && arq && *arq && host && furos.empty())
                     colado = leArquivo(arq);
@@ -1536,7 +1539,13 @@ namespace mksm_online
                         welcome();
                     }
                     else if (r.ok && proto != kProto)
+                    {
                         std::fprintf(stderr, "[online] o convidado tem outra versão do online (protocolo %u, aqui %u)\n", proto, kProto);
+                        Escreve w = cabecalho(kWelcome); // só o protocolo: o convidado mostra o aviso em vez de esperar calado
+                        w.v(kProto);
+                        sendto(g.sock, reinterpret_cast<const char *>(w.b), static_cast<int>(w.n), 0, reinterpret_cast<const sockaddr *>(&de), deLen);
+                        aviso = mksm_idioma::tr("O amigo abriu outra versão do jogo: os dois precisam da mesma versão (a mesma pasta portátil ou o mesmo zip).");
+                    }
                 }
                 else if (tipo == kMsgPede && veioDeValido(de, deLen))
                 {
@@ -1569,7 +1578,9 @@ namespace mksm_online
             else if (tipo == kWelcome && !temWelcome)
             {
                 alvo = de, alvoLen = deLen; // por código: o caminho que respondeu (rede de casa, público ou IPv6)
-                const uint32_t proto = r.v<uint32_t>(), atraso = r.v<uint32_t>();
+                const uint32_t proto = r.v<uint32_t>();
+                const bool temProto = r.ok; // o anfitrião de outra versão manda só o protocolo
+                const uint32_t atraso = r.v<uint32_t>();
                 const uint64_t relogio = r.v<uint64_t>();
                 char idioma[8]{};
                 r.raw(idioma, sizeof(idioma));
@@ -1581,10 +1592,15 @@ namespace mksm_online
                 if (!r.ok || proto != kProto)
                 {
                     std::fprintf(stderr, "[online] o anfitrião tem outra versão do online (protocolo %u, aqui %u)\n", proto, kProto);
+                    if (temProto && proto != kProto)
+                        aviso = mksm_idioma::tr("O anfitrião abriu outra versão do jogo: os dois precisam da mesma versão (a mesma pasta portátil ou o mesmo zip).");
                     continue;
                 }
                 if (elfDele != elfHash)
+                {
                     std::fprintf(stderr, "[online] AVISO: o jogo (ELF) do anfitrião é diferente deste: vai dessincronizar\n");
+                    g.isoDiferente = true;
+                }
                 if (tamanho > 64u * 1024u * 1024u || nPartes != (tamanho + kTamParte - 1u) / kTamParte)
                     continue;
                 g.atraso = g.atrasoMin = std::clamp<uint32_t>(atraso, 1u, 8u);
@@ -1888,6 +1904,8 @@ namespace mksm_online
             r += std::string(" · ") + mksm_idioma::tr("DESSINCRONIA");
         if (g.caiu)
             r += std::string(" · ") + mksm_idioma::tr("desconectado");
+        if (g.isoDiferente)
+            r += std::string(" · ") + mksm_idioma::tr("ISO diferente do anfitrião");
         return r;
     }
 

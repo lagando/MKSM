@@ -9,11 +9,13 @@
 - **A slower PC no longer slows both games down.** Offline, a PC that cannot hold 60 frames/s skips frames and the game keeps its speed; online it used to put both games in slow motion. Now the slower PC asks, together with its buttons, for the frames it needs to skip, and both games skip the same ones (tested with two games sharing one PC, about 26 frames/s each: the game kept its normal speed instead of running at under half).
 - **Smoother online mode:** the memory check no longer takes 1.5 ms in one go every second, the sound voices cost a little less on the game thread, and the PGO training of both builds now includes an online session.
 - **On screen:** host/guest, ping and delay; a DESYNC warning if the two games ever diverge, which fixes itself: the host sends the few memory pages that differ (a pause of about a tenth of a second).
+- **Different versions say so:** if the two PCs opened different versions, both waiting screens now tell you to use the same version (before, the guest just kept "connecting").
 - **Limits:** both games start together from the menu; with CGNAT on both sides the code connection may fail (use IPv6 or an open UDP port 47800).
 
 ## Fighters
 
 - **Sonya fights with Jax's moves** on R1 + Square, R1 + Triangle and L2 + Square, as requested (they hit now: measured against the Onis); R1 + Circle is Kung Lao's ranged special again. The game files have no moves of her own: only a standing and a kneeling pose.
+- **Any move on L2 + a button:** `GOLPE_<fighter>_L2Q` (also `L2T`, `L2O`) in `mksm.ini` puts another fighter's move on L2 + Square (Triangle, Circle) for fighters outside the Versus roster.
 - **New fighters can pick where they start the RPG tree:** `regiao=` in their registry file (`sangue`, `pedra`, `espirito` or `furia`).
 
 ## Fixes
