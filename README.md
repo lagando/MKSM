@@ -82,7 +82,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Fullscreen | ✅ F11, or "Fullscreen" in the R3 Graphics tab (remembered in `mksm.ini`) |
 | Window | ✅ Titled "Mortal Kombat Shaolin Monks RPG", with the dragon from the game's save icon |
 | Ko-op with two controllers | ✅ Each player remaps their own buttons (R3 on their own controller); held block on up on controller 2's D-pad |
-| Online Ko-op | 🟡 Beta, in the next version: Linux with Windows, over the internet with an invite code; tested on one PC and between Linux and Windows (Wine), not yet between two homes (see [Online Ko-op](#online)) |
+| Online Ko-op | 🟡 Beta, since 2.1: Linux with Windows, over the internet with an invite code; tested on one PC and between Linux and Windows (Wine), not yet between two homes (see [Online Ko-op](#online)) |
 | Higher internal resolution | ✅ New batching renderer at 2x by default, as fast as the old one; `PS2X_GS_HW=0` goes back to the old one, `PS2X_SCALE=1..4` picks the scale |
 | Graphics menu for weaker PCs | ✅ R3 in menus/pause (or F1): internal resolution, FXAA, upscale filter, field blend, renderer; saved to `mksm.ini` |
 | Widescreen | ✅ 16:9 in the Graphics menu or `PS2X_WIDESCREEN=1` (3D gets the wider view; 2D/HUD stretches, as in PCSX2; movies stay 4:3) |
@@ -375,7 +375,7 @@ Two per region, at the tree's ends. When you take the node, the skill goes to th
 
 <a id="online"></a>
 
-## 🎮 Online Ko-op (beta, next version)
+## 🎮 Online Ko-op (beta, since 2.1)
 
 Two PCs play Ko-op over the network as if on the same couch: each PC runs the whole game and they exchange only the buttons of each frame (lockstep), so each one's picture and sound are perfect and the delay is the same for both (2 frames, ~33 ms, on a normal connection). Linux with Windows works.
 

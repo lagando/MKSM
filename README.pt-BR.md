@@ -81,7 +81,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Tela cheia | ✅ F11, ou "Tela cheia" na aba Gráfico do R3 (fica no `mksm.ini`) |
 | Janela | ✅ Título "Mortal Kombat Shaolin Monks RPG" e o dragão do ícone do save do jogo como ícone |
 | Ko-op com dois controles | ✅ Cada jogador remapeia os próprios botões (R3 no próprio controle); defesa contínua no direcional para cima do controle 2 |
-| Ko-op online | 🟡 Beta, na próxima versão: Linux com Windows, pela internet com código de convite; testado no mesmo PC e entre Linux e Windows (Wine), falta entre duas casas (ver [Ko-op online](#online)) |
+| Ko-op online | 🟡 Beta, desde a 2.1: Linux com Windows, pela internet com código de convite; testado no mesmo PC e entre Linux e Windows (Wine), falta entre duas casas (ver [Ko-op online](#online)) |
 | Resolução interna maior | ✅ Renderizador novo em 2x por padrão, tão rápido quanto o antigo; `PS2X_GS_HW=0` volta ao antigo, `PS2X_SCALE=1..4` escolhe a escala |
 | Menu de gráfico para PC fraco | ✅ R3 nos menus/pausa (ou F1): resolução interna, 16:9, FXAA, filtro, mistura de campos, renderizador; grava no `mksm.ini` |
 | Widescreen | ✅ 16:9 no menu Gráfico ou `PS2X_WIDESCREEN=1` (o 3D ganha campo nas laterais; o 2D/HUD estica, como no PCSX2; filmes ficam 4:3) |
@@ -377,7 +377,7 @@ Duas por região, nas pontas da árvore. Ao pegar o nó, a habilidade vai para o
 
 <a id="online"></a>
 
-## 🎮 Ko-op online (beta, na próxima versão)
+## 🎮 Ko-op online (beta, desde a 2.1)
 
 Dois PCs jogam o Ko-op pela rede como se estivessem no mesmo sofá: cada PC roda o jogo inteiro e os dois trocam só os botões de cada quadro (lockstep), então a imagem e o som de cada um são perfeitos e o atraso é igual para os dois (2 quadros, ~33 ms, numa rede comum). Linux com Windows funciona.
 

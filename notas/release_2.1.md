@@ -1,4 +1,4 @@
-# ShaolinMonks RPG 2.1 (rascunho)
+# ShaolinMonks RPG 2.1
 
 ## Online Ko-op (beta)
 
