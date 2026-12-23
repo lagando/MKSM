@@ -15,6 +15,8 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 - **Atraso automático no meio da partida [medido]:** cada PC cuida do seu (a cada 2 s, pela segunda pior ida e volta; sobe de uma vez, desce depois de 10 s). Com a rede simulada piorando de 30 para 160 ms aos 90 s: 2 → 7 quadros no primeiro ajuste, ~4 s de esperas na troca, memórias iguais.
 - **Sonya com golpes do Jax (`PLANO_AJUSTES.md` A4) [medido]:** no modo determinístico (o Oni da sala `0x61` chega igual em todas as rodadas), o triângulo do Jax emprestado tira 100 de vida do Oni; o da Jade não acerta (bate com a arma). A divisão que o usuário pediu em 03/12 entrou de fábrica: R1 + quadrado e R1 + triângulo do Jax, R1 + bola de volta ao especial do Kung Lao.
 - **Lutador novo escolhe a região da árvore** (`regiao=` no registro; `PLANO_LUTADORES_NOVOS.md` L5) [medido]: o Kleber com `regiao=espirito` abre a árvore em Espírito.
+- **Dois lutadores novos na mesma vaga no Ko-op [medido]:** Kleber (92) e Seu Siriguejo (93), os dois na vaga 0, aparecem cada um com o seu modelo; o nome no HUD e no mapa é um só (o texto da vaga).
+- **`mksm_rpg.cpp` dividido (`ROTEIRO.md` Q4):** reserva e jogadores escondidos em `mksm_reserva.inc`, casador de golpes em `mksm_casador.inc` (mesma unidade de compilação); o teste determinístico da Sonya deu o mesmo resultado de antes.
 - **Desempenho offline sem mudança [medido]:** roteiro R5 (relógio de leituras, sem limite de velocidade), tempo até 12.000 vblanks, 3 pares alternados, Linux com o perfil do PGO refeito: executável de 22/12 106,3 / 105,4 / 106,2 s (média 106,0), o de agora 106,5 / 102,7 / 108,9 s (média 106,0).
 
 ## 22/12 (noite): online pela aba do F1, rede simulada e ritmo
