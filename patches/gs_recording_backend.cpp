@@ -84,7 +84,7 @@ void gsRecordScene()
 }
 
 GSRecordingBackend::GSRecordingBackend(std::unique_ptr<GSRasterBackend> inner, std::string path, double startSeconds, uint32_t frameCount)
-    : m_inner(std::move(inner)), m_path(std::move(path)), m_created(std::chrono::steady_clock::now()),
+    : m_inner(std::move(inner)), m_innerRuns(dynamic_cast<GSRunSink *>(m_inner.get())), m_path(std::move(path)), m_created(std::chrono::steady_clock::now()),
       m_startSeconds(startSeconds), m_framesLeft(std::max<uint32_t>(frameCount, 1u))
 {
 }
@@ -152,13 +152,27 @@ void GSRecordingBackend::writeRecord(uint8_t kind, const void *data, size_t size
         std::fwrite(data, 1, size, m_file);
 }
 
+// Nothing open and no frame boundary (where F9 starts a recording): nothing to write. The
+// lock per primitive cost the GS thread ~4% with F9 armed (jogar.sh). m_lastMainFbp is only
+// written in Submit, on the GS thread.
+bool GSRecordingBackend::passesThrough(uint32_t fbp) const
+{
+    return !m_active.load(std::memory_order_relaxed) && ((fbp != 0x00u && fbp != 0x46u) || fbp == m_lastMainFbp);
+}
+
+void GSRecordingBackend::SubmitRun(const GSRun &run)
+{
+    if (m_innerRuns && passesThrough(run.state->context.frame.fbp))
+        return m_innerRuns->SubmitRun(run);
+    GSPrimitiveBatch batch; // the file holds single primitives
+    std::memcpy(&batch.state, run.state, sizeof(batch.state));
+    for (uint32_t i = 0; i < run.triangles; ++i)
+        run.triangle(i, batch), Submit(batch);
+}
+
 void GSRecordingBackend::Submit(const GSPrimitiveBatch &batch)
 {
-    // Nothing open and no frame boundary (where F9 starts a recording): nothing to write. The
-    // lock per primitive cost the GS thread ~4% with F9 armed (jogar.sh). m_lastMainFbp is only
-    // written here, on the GS thread.
-    const uint32_t fbp = batch.state.context.frame.fbp;
-    if (!m_active.load(std::memory_order_relaxed) && ((fbp != 0x00u && fbp != 0x46u) || fbp == m_lastMainFbp))
+    if (passesThrough(batch.state.context.frame.fbp))
         return m_inner->Submit(batch);
     {
         std::lock_guard<std::mutex> lock(m_mutex);
@@ -405,6 +419,34 @@ void GSRecording::Replay(GSRasterBackend &backend, const std::function<void(uint
     uint32_t frame = 0u;
     std::vector<uint8_t> scratch;
     size_t at = 0u;
+    // The frontend sends triangles of one state together (gs_run.h); so does the replay. PS2X_GS_RUNS=0: one by one.
+    static const bool useRuns = [] { const char *v = std::getenv("PS2X_GS_RUNS"); return !(v && v[0] == '0'); }();
+    GSRunSink *const sink = useRuns ? dynamic_cast<GSRunSink *>(&backend) : nullptr;
+    GSDrawState runState;
+    std::vector<GSVertex> runVertices;
+    std::vector<uint16_t> runIndices;
+    const auto endRun = [&]
+    {
+        if (!runIndices.empty())
+            sink->SubmitRun({&runState, runVertices.data(), runIndices.data(), static_cast<uint32_t>(runVertices.size()), static_cast<uint32_t>(runIndices.size() / 3u)});
+        runVertices.clear(), runIndices.clear();
+    };
+    const auto addToRun = [&](const GSPrimitiveBatch &batch)
+    {
+        if (!runIndices.empty() && (runIndices.size() / 3u >= GSRun::kMaxTriangles || std::memcmp(&runState, &batch.state, sizeof(runState)) != 0))
+            endRun();
+        std::memcpy(&runState, &batch.state, sizeof(runState));
+        const size_t before = runVertices.size();
+        for (const GSVertex &v : batch.vertices) // a strip shares its last two vertices with the next triangle
+        {
+            size_t i = before > 3u ? before - 3u : 0u;
+            while (i < before && std::memcmp(&runVertices[i], &v, sizeof(v)) != 0)
+                ++i;
+            if (i == before)
+                i = runVertices.size(), runVertices.push_back(v);
+            runIndices.push_back(static_cast<uint16_t>(i));
+        }
+    };
     auto read = [&](void *out, size_t size)
     {
         std::memcpy(out, m_records.data() + at, size);
@@ -413,6 +455,8 @@ void GSRecording::Replay(GSRasterBackend &backend, const std::function<void(uint
     while (at < m_records.size())
     {
         const uint8_t kind = m_records[at++];
+        if (kind != kDraw)
+            endRun();
         switch (kind)
         {
         case kEnd:
@@ -421,8 +465,13 @@ void GSRecording::Replay(GSRasterBackend &backend, const std::function<void(uint
         {
             GSPrimitiveBatch batch;
             read(&batch, sizeof(batch));
-            if (applyGlowSetting(batch)) // replays honour PS2X_EFFECTS too
-                backend.Submit(batch);
+            if (!applyGlowSetting(batch)) // replays honour PS2X_EFFECTS too
+                break;
+            const GSPrimType type = batch.state.prim.type;
+            if (sink && (type == GS_PRIM_TRIANGLE || type == GS_PRIM_TRISTRIP || type == GS_PRIM_TRIFAN))
+                addToRun(batch);
+            else
+                endRun(), backend.Submit(batch);
             break;
         }
         case kLoadClut:
@@ -484,4 +533,5 @@ void GSRecording::Replay(GSRasterBackend &backend, const std::function<void(uint
             return; // Load already rejected unknown kinds.
         }
     }
+    endRun();
 }

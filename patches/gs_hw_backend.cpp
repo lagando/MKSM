@@ -324,6 +324,12 @@ namespace
     constexpr VkDeviceSize kVertexBytes = 32ull << 20;
     constexpr VkDeviceSize kStagingBytes = 48ull << 20;
     constexpr VkFormat kColorFormat = VK_FORMAT_R16G16B16A16_SFLOAT;
+    // Every access by name: with VK_ACCESS_MEMORY_* alone Intel's Windows driver leaves the last draws in its caches, and a
+    // copy right after them misses pixels.
+    constexpr VkAccessFlags kAllWrites = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT |
+                                         VK_ACCESS_MEMORY_WRITE_BIT;
+    constexpr VkAccessFlags kAllReads = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_DEPTH_STENCIL_ATTACHMENT_READ_BIT | VK_ACCESS_SHADER_READ_BIT |
+                                        VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_VERTEX_ATTRIBUTE_READ_BIT | VK_ACCESS_MEMORY_READ_BIT;
     constexpr VkFormat kDepthFormat = VK_FORMAT_D32_SFLOAT;
 }
 
@@ -743,7 +749,7 @@ struct GSHwBackend::Renderer
         barrier.srcQueueFamilyIndex = barrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         barrier.image = img.image;
         barrier.subresourceRange = view.subresourceRange;
-        barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+        barrier.dstAccessMask = kAllReads | kAllWrites;
         endPass();
         gpuKind(GkOther);
         vkCmdPipelineBarrier(c, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0, nullptr, 1, &barrier);
@@ -897,8 +903,8 @@ struct GSHwBackend::Renderer
     void fullBarrier()
     {
         VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
-        barrier.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
-        barrier.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+        barrier.srcAccessMask = kAllWrites;
+        barrier.dstAccessMask = kAllReads | kAllWrites;
         vkCmdPipelineBarrier(cmd(), VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 1, &barrier, 0, nullptr, 0, nullptr);
     }
 
@@ -990,6 +996,7 @@ struct GSHwBackend::Renderer
     uint32_t lastMainFbp = ~0u; // GS side
     std::atomic<std::thread::id> presentThread{};
     uint64_t shownSeq = 0; // window side
+    uint64_t windowSeq = 0; // window side: the copy the window has now, 0 when it has another picture (g_gsWindowKeepsPicture)
     PresentationFrame shown;
     bool record(const GSPresentationRequest &request, uint32_t sourceFbp);
     void noteDraw(uint32_t fbp);
@@ -1033,6 +1040,9 @@ struct GSHwBackend::Renderer
     bool draw(const GSPrimitiveBatch &b);
     bool drawState(const GSPrimitiveBatch &b);
     void appendVertices(const GSPrimitiveBatch &b);
+    bool plain = false; // draw() left a batch open that the next primitive of the same state joins without a check of its own
+    uint32_t appendRun(const GSRun &run, uint32_t from);
+    std::vector<HwVertex> runVertices; // appendRun's scratch
     void fallback(const GSPrimitiveBatch &b);
 };
 
@@ -1156,8 +1166,8 @@ bool GSHwBackend::Renderer::init()
         for (VkSubpassDependency &d : deps)
         {
             d.srcStageMask = d.dstStageMask = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
-            d.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
-            d.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+            d.srcAccessMask = kAllWrites;
+            d.dstAccessMask = kAllReads | kAllWrites;
         }
         VkRenderPassCreateInfo rp{VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO};
         rp.attachmentCount = withDepth ? 2u : 1u;
@@ -2876,6 +2886,7 @@ namespace
 bool GSHwBackend::Renderer::draw(const GSPrimitiveBatch &b)
 {
     const GSDrawState &state = b.state;
+    plain = false;
     const bool same = batchCount != 0u && batch.color && lastDrawGeneration == generation && lastDrawCount == b.vertexCount &&
                       (!(state.prim.tme && isPaletted(state.context.tex0.psm)) || lastDrawClutSerial == clutSerial) &&
                       !feedbackLast && std::memcmp(&lastDrawState, &state, sizeof(state)) == 0 && (!feedbackSurface || feedbackServed(b)) && (!dateSurface || dateServed(b));
@@ -2893,6 +2904,7 @@ bool GSHwBackend::Renderer::draw(const GSPrimitiveBatch &b)
         lastDrawCount = b.vertexCount;
     }
     appendVertices(b);
+    plain = batchCount != 0u && batch.color && !feedbackLast && !feedbackSurface && !dateSurface;
     return true;
 }
 
@@ -3138,6 +3150,80 @@ void GSHwBackend::Renderer::appendVertices(const GSPrimitiveBatch &b)
     batchCount += n;
 }
 
+// The triangles of a run after `from`, whose predecessor draw() just drew: what appendVertices does for each, with every
+// vertex converted once. Returns how many it took (0: the caller goes through draw(), e.g. when the vertex buffer is full).
+uint32_t GSHwBackend::Renderer::appendRun(const GSRun &run, uint32_t from)
+{
+    if (!plain || from >= run.triangles)
+        return 0u;
+    Slot &cur = slots[slot];
+    const uint32_t n = std::min<uint32_t>(run.triangles - from, static_cast<uint32_t>((kVertexBytes - cur.vertexUsed) / (3u * sizeof(HwVertex))));
+    if (n == 0u)
+        return 0u;
+    const GSDrawState &state = *run.state;
+    const GSContext &ctx = state.context;
+    const float ofx = static_cast<float>(ctx.xyoffset.ofx >> 4), ofy = static_cast<float>(ctx.xyoffset.ofy >> 4);
+    const double zRange = depthRange(ctx.zbuf.psm);
+    if (runVertices.size() < run.vertexCount)
+        runVertices.resize(run.vertexCount);
+    HwVertex *const converted = runVertices.data();
+    for (uint32_t i = 0; i < run.vertexCount; ++i)
+    {
+        const GSVertex &v = run.vertices[i];
+        HwVertex &o = converted[i];
+        o.pos[0] = v.x - ofx, o.pos[1] = v.y - ofy, o.pos[2] = static_cast<float>(std::clamp(v.z / zRange, 0.0, 1.0)), o.pos[3] = state.prim.fst ? 1.0f : v.q;
+        o.color[0] = v.r, o.color[1] = v.g, o.color[2] = v.b, o.color[3] = v.a;
+        o.tex[0] = state.prim.fst ? v.u / 16.0f : v.s, o.tex[1] = state.prim.fst ? v.v / 16.0f : v.t, o.tex[2] = v.fog, o.tex[3] = 0.0f;
+    }
+    const bool writesDepth = batch.depth && PipeKey::unpack(batch.pipeline).depthWrite;
+    const bool notes = batch.color->shadowFull || (writesDepth && batch.depth->shadowFull); // noteDrawn has something to do
+    const __m128i scMin = _mm_setr_epi32(ctx.scissor.x0, ctx.scissor.y0, 0, 0), scMax = _mm_setr_epi32(ctx.scissor.x1, ctx.scissor.y1, 0, 0);
+    const __m128i one = _mm_set1_epi32(1);
+    __m128i drawnMin = _mm_set1_epi32(1 << 30), drawnMax = _mm_set1_epi32(-1);
+    float *out = reinterpret_cast<float *>(static_cast<uint8_t *>(cur.vertices.mapped) + cur.vertexUsed);
+    const uint16_t *index = run.indices + from * 3u;
+    for (uint32_t i = 0; i < n; ++i, index += 3u)
+    {
+        const HwVertex &a = converted[index[0]], &b = converted[index[1]], &c = converted[index[2]];
+        const __m128 pa = _mm_loadu_ps(a.pos), pb = _mm_loadu_ps(b.pos), pc = _mm_loadu_ps(c.pos);
+        const __m128 lastColor = _mm_loadu_ps(c.color), lastTex = _mm_loadu_ps(c.tex);
+        const HwVertex *const source[3] = {&a, &b, &c};
+        const __m128 pos[3] = {pa, pb, pc};
+        for (uint32_t k = 0; k < 3u; ++k, out += 12)
+        {
+            const __m128 tex = _mm_loadu_ps(source[k]->tex);
+            _mm_storeu_ps(out, pos[k]);
+            _mm_storeu_ps(out + 4, state.prim.iip ? _mm_loadu_ps(source[k]->color) : lastColor); // flat: colour and fog of the last
+            _mm_storeu_ps(out + 8, state.prim.iip ? tex : _mm_shuffle_ps(tex, lastTex, _MM_SHUFFLE(3, 2, 1, 0)));
+        }
+        const __m128 low = _mm_min_ps(_mm_min_ps(pa, pb), pc), high = _mm_max_ps(_mm_max_ps(pa, pb), pc);
+        const __m128i boxMin = _mm_max_epi32(_mm_sub_epi32(_mm_cvttps_epi32(_mm_floor_ps(low)), one), scMin);
+        const __m128i boxMax = _mm_min_epi32(_mm_add_epi32(_mm_cvttps_epi32(_mm_ceil_ps(high)), one), scMax);
+        if ((_mm_movemask_ps(_mm_castsi128_ps(_mm_cmpgt_epi32(boxMin, boxMax))) & 3) != 0)
+            continue;
+        drawnMin = _mm_min_epi32(drawnMin, boxMin), drawnMax = _mm_max_epi32(drawnMax, boxMax);
+        if (!notes)
+            continue;
+        alignas(16) int lo[4], hi[4];
+        _mm_store_si128(reinterpret_cast<__m128i *>(lo), _mm_max_epi32(_mm_cvttps_epi32(_mm_floor_ps(low)), scMin));
+        _mm_store_si128(reinterpret_cast<__m128i *>(hi), _mm_min_epi32(_mm_cvttps_epi32(_mm_ceil_ps(high)), scMax));
+        if (hi[0] < lo[0] || hi[1] < lo[1])
+            continue;
+        batch.color->noteDrawn(lo[0], lo[1], hi[0], hi[1]);
+        if (writesDepth)
+            batch.depth->noteDrawn(lo[0], lo[1], hi[0], hi[1]);
+    }
+    if (_mm_extract_epi32(drawnMax, 0) >= 0)
+    {
+        batch.color->markDrawn(_mm_extract_epi32(drawnMin, 0), _mm_extract_epi32(drawnMin, 1), _mm_extract_epi32(drawnMax, 0), _mm_extract_epi32(drawnMax, 1));
+        if (writesDepth)
+            batch.depth->markDrawn(_mm_extract_epi32(drawnMin, 0), _mm_extract_epi32(drawnMin, 1), _mm_extract_epi32(drawnMax, 0), _mm_extract_epi32(drawnMax, 1));
+    }
+    cur.vertexUsed += n * 3u * sizeof(HwVertex);
+    batchCount += n * 3u;
+    return n;
+}
+
 
 namespace
 {
@@ -3318,6 +3404,12 @@ bool GSHwBackend::Renderer::takeNewest(PresentationFrame &out)
     }
     if (shownSeq == 0u)
         return false;
+    if (index < 0 && g_gsWindowKeepsPicture && windowSeq == shownSeq)
+    {
+        out.width = shown.width, out.height = shown.height;
+        return true;
+    }
+    windowSeq = shownSeq;
     std::vector<uint8_t> pixels = std::move(shown.pixels);
     out = shown; // everything but the pixels
     shown.pixels = std::move(pixels);
@@ -3416,39 +3508,54 @@ struct GSHwBackend::Async
     enum Kind : uint8_t
     {
         KSubmit,
+        KRun,
         KLoadClut,
         KTransfer,
         KUpload,
         KFlush,
         KTextureFlush,
         KSync,
-        KPresent
+        KPresent,
+        KDropFrame
     };
     struct Command
     {
         Kind kind;
         uint32_t index; // into the matching side list
-        // Raw bytes, not zeroed per command: a value-initialized batch was a 312-byte memset right before the 312-byte
-        // copy, on every primitive (rep stosb + rep movsb in the Windows ucrtbase: ~10% of the GS frontend in a heavy
-        // fight). Copied byte for byte, padding too: draw() compares states with memcmp.
-        alignas(16) unsigned char batch[sizeof(GSPrimitiveBatch)];
-        Command() {}
         Command(Kind k, uint32_t i) : kind(k), index(i) {}
-        const GSPrimitiveBatch &primitive() const { return *std::launder(reinterpret_cast<const GSPrimitiveBatch *>(batch)); }
-        void setPrimitive(const GSPrimitiveBatch &b) // 16 bytes at a time, no library call (its size is fixed)
+    };
+    // Raw bytes, not zeroed first: a value-initialized batch was a 312-byte memset right before the 312-byte copy, on every
+    // primitive (rep stosb + rep movsb in the Windows ucrtbase: ~10% of the GS frontend in a heavy fight). Copied byte for
+    // byte, padding too: draw() compares states with memcmp.
+    struct Primitive
+    {
+        alignas(16) unsigned char bytes[sizeof(GSPrimitiveBatch)];
+        explicit Primitive(const GSPrimitiveBatch &b) // 16 bytes at a time, no library call (its size is fixed)
         {
             constexpr size_t kFull = sizeof(GSPrimitiveBatch) / 16u * 16u;
             const unsigned char *from = reinterpret_cast<const unsigned char *>(&b);
             for (size_t i = 0; i < kFull; i += 16u)
-                _mm_storeu_si128(reinterpret_cast<__m128i *>(batch + i), _mm_loadu_si128(reinterpret_cast<const __m128i *>(from + i)));
+                _mm_storeu_si128(reinterpret_cast<__m128i *>(bytes + i), _mm_loadu_si128(reinterpret_cast<const __m128i *>(from + i)));
             if constexpr (kFull < sizeof(GSPrimitiveBatch))
-                std::memcpy(batch + kFull, from + kFull, sizeof(GSPrimitiveBatch) - kFull);
+                std::memcpy(bytes + kFull, from + kFull, sizeof(GSPrimitiveBatch) - kFull);
         }
+        const GSPrimitiveBatch &batch() const { return *std::launder(reinterpret_cast<const GSPrimitiveBatch *>(bytes)); }
     };
-    static_assert(std::is_trivially_copyable_v<GSPrimitiveBatch>, "Command copies it as bytes");
+    static_assert(std::is_trivially_copyable_v<GSPrimitiveBatch>, "Primitive copies it as bytes");
+    struct Run // a GSRun with offsets into the lists below
+    {
+        GSDrawState state;
+        size_t vertex, index;
+        uint32_t vertexCount, triangles;
+    };
     struct Work
     {
         std::vector<Command> commands;
+        size_t weight = 0; // primitives and other commands: how far the drawing may fall behind
+        std::vector<Primitive> primitives;
+        std::vector<Run> runs;
+        std::vector<GSVertex> runVertices;
+        std::vector<uint16_t> runIndices;
         std::vector<std::pair<GSTex0Reg, GSTexClutReg>> cluts;
         std::vector<GSTransferCommand> transfers;
         std::vector<std::vector<uint8_t>> uploads;
@@ -3456,6 +3563,8 @@ struct GSHwBackend::Async
         std::vector<GSPresentationRequest> presents;
         void clear()
         {
+            weight = 0;
+            primitives.clear(), runs.clear(), runVertices.clear(), runIndices.clear();
             commands.clear(), cluts.clear(), transfers.clear(), uploads.clear(), syncs.clear(), presents.clear();
         }
     };
@@ -3464,21 +3573,40 @@ struct GSHwBackend::Async
     FastCondVar cv;
     Work pending;
     uint64_t queued = 0, done = 0; // commands handed over / finished by the worker
+    bool sleeping = false, urgent = false; // the worker waits for kWakeWeight, or for someone who wants what is queued now
     bool stop = false;
+    // Woken for each command, a worker faster than the decoder slept and woke thousands of times a frame.
+    static constexpr size_t kWakeWeight = 512u;
+    void wakeWorker() // with the mutex held
+    {
+        urgent = true;
+        if (sleeping)
+            cv.notify_all();
+    }
 };
 
 template <typename F>
-void GSHwBackend::enqueue(F &&fill)
+void GSHwBackend::enqueue(F &&fill, uint32_t weight)
 {
     Async &a = *m_async;
-    constexpr size_t kMaxCommands = 65536u;
+    constexpr size_t kMaxWeight = 65536u;
     std::unique_lock<FastMutex> lock(a.mutex);
-    if (a.pending.commands.size() >= kMaxCommands)
-        a.cv.wait(lock, [&a] { return a.pending.commands.size() < kMaxCommands; });
+    if (a.pending.weight >= kMaxWeight)
+        a.cv.wait(lock, [&a] { return a.pending.weight < kMaxWeight; });
     fill(a.pending);
+    a.pending.weight += weight;
     ++a.queued;
-    if (a.pending.commands.size() == 1u)
+    if (a.sleeping && a.pending.weight >= Async::kWakeWeight)
         a.cv.notify_all();
+}
+
+void GSHwBackend::Kick()
+{
+    if (!m_async)
+        return;
+    std::lock_guard<FastMutex> lock(m_async->mutex);
+    if (!m_async->pending.commands.empty())
+        m_async->wakeWorker();
 }
 
 void GSHwBackend::waitIdle() const
@@ -3488,6 +3616,8 @@ void GSHwBackend::waitIdle() const
     Async &a = *m_async;
     std::unique_lock<FastMutex> lock(a.mutex);
     const uint64_t target = a.queued; // what was queued before this call, not what comes later
+    if (!a.pending.commands.empty())
+        a.wakeWorker();
     a.cv.wait(lock, [&a, target] { return a.done >= target; });
 }
 
@@ -3500,9 +3630,15 @@ void GSHwBackend::workerLoop()
     std::unique_lock<FastMutex> lock(a.mutex);
     for (;;)
     {
-        a.cv.wait(lock, [&a] { return a.stop || !a.pending.commands.empty(); });
+        a.sleeping = true;
+        a.cv.wait(lock, [&a] { return a.stop || a.urgent || a.pending.weight >= Async::kWakeWeight; });
+        a.sleeping = a.urgent = false;
         if (a.pending.commands.empty())
-            break;
+        {
+            if (a.stop)
+                break;
+            continue;
+        }
         std::swap(work, a.pending);
         const uint64_t end = a.queued;
         lock.unlock();
@@ -3513,7 +3649,13 @@ void GSHwBackend::workerLoop()
             for (const Async::Command &c : work.commands)
                 switch (c.kind)
                 {
-                case Async::KSubmit: submitNow(c.primitive()); break;
+                case Async::KSubmit: submitNow(work.primitives[c.index].batch()); break;
+                case Async::KRun:
+                {
+                    const Async::Run &r = work.runs[c.index];
+                    runNow({&r.state, &work.runVertices[r.vertex], &work.runIndices[r.index], r.vertexCount, r.triangles});
+                    break;
+                }
                 case Async::KLoadClut: loadClutNow(work.cluts[c.index].first, work.cluts[c.index].second); break;
                 case Async::KTransfer: beginTransferNow(work.transfers[c.index]); break;
                 case Async::KUpload:
@@ -3523,6 +3665,7 @@ void GSHwBackend::workerLoop()
                 case Async::KTextureFlush: m_inner.TextureFlush(); break;
                 case Async::KSync: syncNow(work.syncs[c.index]); break;
                 case Async::KPresent: presentNow(work.presents[c.index]); break;
+                case Async::KDropFrame: m_renderer->lastMainFbp = ~0u; break;
                 }
         }
         work.clear();
@@ -3540,11 +3683,35 @@ struct GSHwBackend::Async
 {
 };
 template <typename F>
-void GSHwBackend::enqueue(F &&) {}
+void GSHwBackend::enqueue(F &&, uint32_t) {}
+void GSHwBackend::Kick() {}
 void GSHwBackend::waitIdle() const {}
 void GSHwBackend::workerLoop() {}
 void GSHwBackend::presentNow(const GSPresentationRequest &) {}
 #endif
+
+void GSHwBackend::DropFrame()
+{
+#if defined(PS2X_HAVE_VULKAN)
+    if (m_async)
+        return enqueue([&](Async::Work &w) { w.commands.emplace_back(Async::KDropFrame, 0u); });
+    std::lock_guard<FastRecursiveMutex> lock(m_lock);
+    if (m_renderer)
+        m_renderer->lastMainFbp = ~0u;
+#endif
+}
+
+bool GSHwBackend::ShowsFrameCopies() const
+{
+#if defined(PS2X_HAVE_VULKAN)
+    if (!m_renderer || steadyMs() - m_renderer->lastFieldCaptureMs.load(std::memory_order_relaxed) >= 250)
+        return false;
+    std::lock_guard<std::mutex> lock(m_renderer->presentMutex);
+    return (m_renderer->presentGeom.pmode & 3u) != 3u; // both circuits: the window blends the pages themselves (Present)
+#else
+    return false;
+#endif
+}
 
 void GSHwBackend::Submit(const GSPrimitiveBatch &batch)
 {
@@ -3552,9 +3719,24 @@ void GSHwBackend::Submit(const GSPrimitiveBatch &batch)
         return enqueue([&](Async::Work &w) {
             // Byte for byte, padding too: draw() compares states with memcmp, and a member-wise
             // copy left garbage there (shortcut misses, run-to-run differences in what was drawn).
-            w.commands.emplace_back(Async::KSubmit, 0u).setPrimitive(batch);
+            w.commands.emplace_back(Async::KSubmit, static_cast<uint32_t>(w.primitives.size()));
+            w.primitives.emplace_back(batch);
         });
     submitNow(batch);
+}
+
+void GSHwBackend::SubmitRun(const GSRun &run)
+{
+    if (m_async)
+        return enqueue([&](Async::Work &w) {
+            w.commands.emplace_back(Async::KRun, static_cast<uint32_t>(w.runs.size()));
+            Async::Run &r = w.runs.emplace_back();
+            std::memcpy(&r.state, run.state, sizeof(r.state)); // padding too, as above
+            r.vertex = w.runVertices.size(), r.index = w.runIndices.size(), r.vertexCount = run.vertexCount, r.triangles = run.triangles;
+            w.runVertices.insert(w.runVertices.end(), run.vertices, run.vertices + run.vertexCount);
+            w.runIndices.insert(w.runIndices.end(), run.indices, run.indices + run.triangles * 3u);
+        }, run.triangles);
+    runNow(run);
 }
 
 void GSHwBackend::LoadClut(const GSTex0Reg &tex0, const GSTexClutReg &texclut)
@@ -3601,7 +3783,7 @@ void GSHwBackend::Flush()
     if (onPresentThread())
         return; // the window's latch: Present takes copies without the renderer lock or the queue
     if (m_async)
-        return enqueue([&](Async::Work &w) { w.commands.emplace_back(Async::KFlush, 0u); });
+        return enqueue([&](Async::Work &w) { w.commands.emplace_back(Async::KFlush, 0u); }, Async::kWakeWeight);
     flushNow();
 }
 
@@ -3674,6 +3856,23 @@ bool GSHwBackend::ready() const { return m_mode == Mode::Count || m_renderer != 
 
 GSHwBackend *GSHwBackend::Active() { return g_activeHw; }
 
+bool gsCanDropFrames()
+{
+    const GSCpuBackend *cpu = GSCpuBackend::Active();
+    return g_activeHw ? g_activeHw->ShowsFrameCopies() : cpu && cpu->ShowsFrameCopies();
+}
+
+void gsFrameBegins(bool drawn)
+{
+    if (g_activeHw)
+    {
+        if (!drawn)
+            g_activeHw->DropFrame();
+    }
+    else if (GSCpuBackend *cpu = GSCpuBackend::Active())
+        drawn ? cpu->BeginFrame() : cpu->DropFrame();
+}
+
 uint32_t GSHwBackend::Scale() const
 {
 #if defined(PS2X_HAVE_VULKAN)
@@ -3710,13 +3909,20 @@ bool gsMipPerPixel()
 std::unique_ptr<GSRasterBackend> GSHwBackend::WrapFromEnvironment(std::unique_ptr<GSRasterBackend> inner)
 {
     const char *mode = std::getenv("PS2X_GS_HW");
+    auto *const cpu = dynamic_cast<GSCpuBackend *>(inner.get());
     if (!mode || !*mode || std::strcmp(mode, "0") == 0)
+    {
+        if (cpu)
+            cpu->SetActive();
         return inner;
+    }
     const Mode m = std::strcmp(mode, "count") == 0 ? Mode::Count : Mode::Render;
     auto wrapper = std::make_unique<GSHwBackend>(*inner, m);
     if (!wrapper->ready())
     {
         std::fprintf(stderr, "[gs:hw] Vulkan renderer unavailable, keeping the current one\n");
+        if (cpu)
+            cpu->SetActive();
         return inner;
     }
     std::fprintf(stderr, "[gs:hw] %s\n", m == Mode::Count ? "counting batches" : "batching GPU renderer");
@@ -3790,6 +3996,7 @@ void GSHwBackend::submitNow(const GSPrimitiveBatch &batch)
         return;
     }
 #if defined(PS2X_HAVE_VULKAN)
+    m_renderer->plain = false;
     ++m_stats.primitives;
     // A FRAME with a pixel format the GS does not define (seen on MKSM's Wu Shi walls: PSM 0x12,
     // FBW 47, ~10k triangles a second) covers most of VRAM as a target: sent to the CPU, every
@@ -3807,6 +4014,25 @@ void GSHwBackend::submitNow(const GSPrimitiveBatch &batch)
     if (!m_renderer->draw(batch))
         m_renderer->fallback(batch);
 #endif
+}
+
+void GSHwBackend::runNow(const GSRun &run)
+{
+    std::lock_guard<FastRecursiveMutex> lock(m_lock);
+    static GSPrimitiveBatch batch; // under m_lock
+    std::memcpy(&batch.state, run.state, sizeof(batch.state));
+    for (uint32_t i = 0; i < run.triangles;)
+    {
+        run.triangle(i++, batch);
+        submitNow(batch); // the first of the run, and every one that needs a check of its own (Renderer::plain)
+#if defined(PS2X_HAVE_VULKAN)
+        if (m_renderer)
+        {
+            const uint32_t added = m_renderer->appendRun(run, i);
+            m_stats.primitives += added, i += added;
+        }
+#endif
+    }
 }
 
 void GSHwBackend::loadClutNow(const GSTex0Reg &tex0, const GSTexClutReg &texclut)
@@ -3992,7 +4218,7 @@ PresentationFrame GSHwBackend::Present(const GSPresentationRequest &request)
             enqueue([&](Async::Work &w) {
                 w.commands.emplace_back(Async::KPresent, static_cast<uint32_t>(w.presents.size()));
                 w.presents.push_back(request);
-            });
+            }, Async::kWakeWeight);
         else if (!fields)
             if (std::unique_lock<FastRecursiveMutex> lock(m_lock, std::try_to_lock); lock.owns_lock())
                 failed = !r.record(request, ~0u);
@@ -4000,12 +4226,14 @@ PresentationFrame GSHwBackend::Present(const GSPresentationRequest &request)
         {
             --m_stats.frames;
             waitIdle();
+            r.windowSeq = 0u;
             return presentFallback(request);
         }
         PresentationFrame frame;
         if (!failed && r.takeNewest(frame))
             return frame;
         --m_stats.frames;
+        r.windowSeq = 0u;
         // No display surface (loading screens, movies, 512-wide menus): the mirror, in stream order. While the
         // GS is still working (the loading screen's CPU draws), show the last picture again instead of waiting
         // for all of it every window frame; past 250 ms wait anyway, so a movie never stands still.

@@ -14,6 +14,7 @@
 #include "ps2_runtime.h"
 #include "ps2_vu1_detail.h"
 
+#include <mutex>
 #include <algorithm>
 #include <cstddef>
 #include <cstdio>
@@ -887,14 +888,18 @@ namespace
         }
     }
 
+    // Shared by the VU0's JIT (EE thread) and the VU1's (its own thread), hence the lock: both compile right after a load, and
+    // without it one's block could land on the other's (a vertex out of place for the rest of the session, or a crash).
     struct CodeArena
     {
+        std::mutex mutex;
         uint8_t *base = nullptr;
         uint32_t used = 0;
 
         uint8_t *place(const std::vector<uint8_t> &code)
         {
 #if PS2_VU_JIT_SUPPORTED
+            std::lock_guard<std::mutex> lock(mutex);
             if (!base)
             {
 #if defined(_WIN32)

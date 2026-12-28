@@ -33,6 +33,13 @@ layout(push_constant) uniform PC
 layout(location = 0, index = 0) out vec4 outColor;
 layout(location = 0, index = 1) out vec4 outFactor; // .a = As / 128 for the blend
 
+// The HUD's text samples exactly on the border of two texels, where the card's interpolation may land a hair below: the
+// letters then took the neighbour's column on some cards.
+ivec2 texelAt(vec2 uv)
+{
+    return ivec2(floor(uv + 1.0 / 512.0));
+}
+
 int wrapCoord(int c, int size, uint mode, uint minv, uint maxv)
 {
     if (mode == 0u) return c & (size - 1);
@@ -105,7 +112,7 @@ vec4 sampleLevel(vec2 uv, uint level, bool bilinear)
 {
     vec2 luv = uv / float(1u << level);
     if (!bilinear)
-        return floor(fetchLevel(ivec2(floor(luv)), level));
+        return floor(fetchLevel(texelAt(luv), level));
     vec2 f = luv - 0.5;
     ivec2 c = ivec2(floor(f));
     vec2 w = floor((f - floor(f)) * 256.0) / 256.0;
@@ -137,7 +144,7 @@ vec4 sampleTexture()
         return floor(mix(sampleLevel(uv, a, inLevelLinear), sampleLevel(uv, b, inLevelLinear), weight));
     }
     if ((pc.flags & 4u) == 0u)
-        return floor(fetchTexel(ivec2(floor(uv))));
+        return floor(fetchTexel(texelAt(uv)));
     vec2 f = uv - 0.5;
     ivec2 c = ivec2(floor(f));
     vec2 w = floor((f - floor(f)) * 256.0) / 256.0;

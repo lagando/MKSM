@@ -189,6 +189,7 @@ namespace ps2x::iop::detail
     void IopJit::clear()
     {
         m_blocks.clear();
+        m_recent.fill({});
         m_arenaUsed = 0;
     }
 
@@ -458,6 +459,20 @@ namespace ps2x::iop::detail
         return block;
     }
 
+    const IopJit::Block *IopJit::lookUp(uint32_t phys, const uint8_t *ram)
+    {
+        auto found = m_blocks.find(phys);
+        if (found == m_blocks.end() || !sameWords(found->second.words.data(), ram + phys, found->second.words.size()))
+        {
+            const size_t arenaBefore = m_arenaUsed;
+            Block block = compile(phys);
+            if (m_arenaUsed < arenaBefore) // the arena was cleared: every older block is gone
+                m_blocks.clear();
+            found = m_blocks.insert_or_assign(phys, std::move(block)).first;
+        }
+        return &found->second;
+    }
+
 #if defined(_WIN32)
     uint32_t IopJit::run(IopCpuState &cpu, uint32_t maxInstructions)
     {
@@ -476,17 +491,14 @@ namespace ps2x::iop::detail
         if (phys + 8u > kRamSize)
             return {};
         uint8_t *ram = m_memory.ramData();
-        auto found = m_blocks.find(phys);
+        Recent &recent = m_recent[(phys >> 2u) % m_recent.size()];
         // Code can be reloaded (modules): a block runs only on the words it was built from.
-        if (found == m_blocks.end() || !sameWords(found->second.words.data(), ram + phys, found->second.words.size()))
+        if (recent.phys != phys || !sameWords(recent.block->words.data(), ram + phys, recent.block->words.size()))
         {
-            const size_t arenaBefore = m_arenaUsed;
-            Block block = compile(phys);
-            if (m_arenaUsed < arenaBefore) // the arena was cleared: every older block is gone
-                m_blocks.clear();
-            found = m_blocks.insert_or_assign(phys, std::move(block)).first;
+            const Block *current = lookUp(phys, ram); // may clear m_recent
+            recent = {phys, current};
         }
-        const Block &block = found->second;
+        const Block &block = *recent.block;
         if (block.fn == nullptr || block.length > maxInstructions)
             return {};
 #if defined(_WIN32)

@@ -17,15 +17,21 @@
 #include <thread>
 #include <vector>
 
+bool ps2SkipDraw(); // EeScheduler.cpp: this frame is late, play it without drawing it
+
 namespace ps2_vu1_thread
 {
     namespace
     {
+        enum class Draw : uint8_t { Same, On, Off };
         struct Job
         {
             std::vector<uint8_t> data;
             uint32_t fbrst = 0u;
+            Draw draw = Draw::Same;
         };
+        // MKSM sends each frame's draws in one list (0.3-3 MB, 119-144 KB in the menus) and two of 32 bytes.
+        constexpr uint32_t kFrameListBytes = 64u << 10;
 
         Hooks g_hooks;
         std::thread g_thread;
@@ -46,6 +52,7 @@ namespace ps2_vu1_thread
         thread_local bool t_worker = false;
 #endif
         uint32_t g_jobFbrst = 0u; // VU1 thread only
+        bool g_drawOff = false;   // VU1 thread only
 
         // Windows: the EE hands the VU1 a job and waits for it several times a frame, and a sleep on the condition
         // variable costs a wake through the kernel scheduler each time (tens of microseconds, more from a deep
@@ -98,6 +105,8 @@ namespace ps2_vu1_thread
                 g_busy = true;
                 lock.unlock();
                 g_jobFbrst = job.fbrst;
+                if (job.draw != Draw::Same)
+                    g_hooks.drawSwitch(g_drawOff = job.draw == Draw::Off);
                 const uint64_t start = ps2_perf::enabled() ? ps2_perf::nowNs() : 0u;
                 g_hooks.processVif1(job.data.data(), static_cast<uint32_t>(job.data.size()));
                 if (start)
@@ -161,27 +170,49 @@ namespace ps2_vu1_thread
 #endif
     }
 
-    void submit(const uint8_t *data, uint32_t size)
+    namespace
     {
-        if (size == 0u)
-            return;
-        Job job;
-        job.fbrst = g_hooks.readFbrst ? g_hooks.readFbrst() : 0u;
+        Job newJob(size_t size)
         {
+            Job job;
+            job.fbrst = g_hooks.readFbrst ? g_hooks.readFbrst() : 0u;
+            if (size >= kFrameListBytes)
+                job.draw = ps2SkipDraw() ? Draw::Off : Draw::On;
             std::lock_guard<FastMutex> lock(g_mutex);
             if (!g_spare.empty())
             {
                 job.data = std::move(g_spare.back());
                 g_spare.pop_back();
             }
+            return job;
         }
-        job.data.assign(data, data + size);
+        void push(Job &&job)
         {
-            std::lock_guard<FastMutex> lock(g_mutex);
-            g_jobs.push_back(std::move(job));
-            g_pending.store(true, std::memory_order_release);
+            {
+                std::lock_guard<FastMutex> lock(g_mutex);
+                g_jobs.push_back(std::move(job));
+                g_pending.store(true, std::memory_order_release);
+            }
+            g_work.notify_one();
         }
-        g_work.notify_one();
+    }
+
+    void submit(const uint8_t *data, uint32_t size)
+    {
+        if (size == 0u)
+            return;
+        Job job = newJob(size);
+        job.data.assign(data, data + size);
+        push(std::move(job));
+    }
+
+    void submit(std::vector<uint8_t> &data)
+    {
+        if (data.empty())
+            return;
+        Job job = newJob(data.size());
+        job.data.swap(data);
+        push(std::move(job));
     }
 
     void sync()
@@ -203,6 +234,11 @@ namespace ps2_vu1_thread
         }
         if (g_stopBitsNew.exchange(false, std::memory_order_acq_rel) && g_hooks.applyStopBits)
             g_hooks.applyStopBits(g_stopBits.load(std::memory_order_relaxed));
+    }
+
+    bool drawOff()
+    {
+        return g_drawOff;
     }
 
     uint32_t jobFbrst()

@@ -1,5 +1,5 @@
 // Árvore de passivas do RPG (PLANO_ARVORE.md): incluído no namespace anônimo de mksm_rpg.cpp, depois de Player e State.
-// A árvore vem de arvore_rpg.txt ao lado do mksm.ini (fronteira de confiança: validada; com erro, volta à padrão) ou da
+// A árvore vem de arvore_rpg.txt ao lado do mksm.ini, ou da pasta da sessão online (fronteira de confiança: validada; com erro, volta à padrão) ou da
 // padrão embutida abaixo, que também é gravada em arvore_rpg_padrao.txt para servir de modelo.
 //
 // Formato, uma linha por item (# comenta):
@@ -11,7 +11,7 @@
 // regen (%/s), xp; "mais/menos" (multiplicam): dano_mais, recebido_mais, vida_mais, regen_mais, xp_mais, roubo_mais
 // (-100 = zera); especiais: golpe_final, sede, pele_fechada, muralha, adrenalina, cacador, dano_combo, dano_especial,
 // e as chaves ultimo_suspiro, imortal, sabio, elo_irmaos, furia_sem_fim, carniceiro (=1); ativa=<n> libera a habilidade
-// ativa n (1 a 8, kHabilidades em mksm_rpg.cpp), usada com L3 ou R3.
+// ativa n (1 a 8, kHabilidades em mksm_rpg.cpp), usada com o L3.
 
         const char *const kArvorePadrao = R"ARV(
 no es0 0 -160 entrada espirito - | Entrada: Espírito
@@ -70,7 +70,7 @@ no esaabd2 -971 -1555 pequeno espirito regen=0.08 | Respiração
 no esaabd3 -995 -1641 pequeno espirito regen=0.08 | Respiração
 no esaabd4 -1002 -1729 pequeno espirito regen=0.08 | Respiração
 no esaabd5 -996 -1820 pequeno espirito regen=0.08 | Respiração
-no esaabx -981 -1913 notavel espirito ativa=5 | Meditação | Ativa (L3/R3): 8 s regenerando 3% da vida por segundo; recarga 50 s
+no esaabx -981 -1913 notavel espirito ativa=5 | Meditação | Ativa (L3): 8 s regenerando 3% da vida por segundo; recarga 50 s
 no esab1 -360 -1151 pequeno espirito xp=2 | Estudo
 no esab2 -308 -1236 pequeno espirito xp=2 | Estudo
 no esab3 -277 -1325 pequeno espirito xp=2 | Estudo
@@ -169,7 +169,7 @@ no esbbad2 867 -1574 pequeno espirito regen=0.08 | Respiração
 no esbbad3 874 -1662 pequeno espirito regen=0.08 | Respiração
 no esbbad4 898 -1748 pequeno espirito regen=0.08 | Respiração
 no esbbad5 935 -1831 pequeno espirito regen=0.08 | Respiração
-no esbbax 981 -1913 notavel espirito ativa=6 | Exibir-se | Ativa (L3/R3): o dobro de XP por 15 s; recarga 60 s
+no esbbax 981 -1913 notavel espirito ativa=6 | Exibir-se | Ativa (L3): o dobro de XP por 15 s; recarga 60 s
 no esbbb1 978 -1416 pequeno espirito xp=2 | Estudo
 no esbbb2 1064 -1448 pequeno espirito xp=2 | Estudo
 no esbbb3 1141 -1492 pequeno espirito xp=2 | Estudo
@@ -254,7 +254,7 @@ no fuaabd2 1555 -971 pequeno furia dano_especial=4 | Técnica
 no fuaabd3 1641 -995 pequeno furia dano_especial=4 | Técnica
 no fuaabd4 1729 -1002 pequeno furia dano_especial=4 | Técnica
 no fuaabd5 1820 -996 pequeno furia dano_especial=4 | Técnica
-no fuaabx 1913 -981 notavel furia ativa=7 | Fúria Desperta | Ativa (L3/R3): 8 s com 50% mais dano; recarga 45 s
+no fuaabx 1913 -981 notavel furia ativa=7 | Fúria Desperta | Ativa (L3): 8 s com 50% mais dano; recarga 45 s
 no fuab1 1151 -360 pequeno furia dano_combo=4 | Ritmo
 no fuab2 1236 -308 pequeno furia dano_combo=4 | Ritmo
 no fuab3 1325 -277 pequeno furia dano_combo=4 | Ritmo
@@ -353,7 +353,7 @@ no fubbad2 1574 867 pequeno furia dano_especial=4 | Técnica
 no fubbad3 1662 874 pequeno furia dano_especial=4 | Técnica
 no fubbad4 1748 898 pequeno furia dano_especial=4 | Técnica
 no fubbad5 1831 935 pequeno furia dano_especial=4 | Técnica
-no fubbax 1913 981 notavel furia ativa=8 | Grito de Guerra | Ativa (L3/R3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogadores no Ko-op; recarga 60 s
+no fubbax 1913 981 notavel furia ativa=8 | Grito de Guerra | Ativa (L3): 10 s com +25% de dano e 20% menos dano recebido, nos dois jogadores no Ko-op; recarga 60 s
 no fubbb1 1416 978 pequeno furia dano_combo=4 | Ritmo
 no fubbb2 1448 1064 pequeno furia dano_combo=4 | Ritmo
 no fubbb3 1492 1141 pequeno furia dano_combo=4 | Ritmo
@@ -438,7 +438,7 @@ no peaabd2 971 1555 pequeno pedra defesa=2 | Couraça
 no peaabd3 995 1641 pequeno pedra defesa=2 | Couraça
 no peaabd4 1002 1729 pequeno pedra defesa=2 | Couraça
 no peaabd5 996 1820 pequeno pedra defesa=2 | Couraça
-no peaabx 981 1913 notavel pedra ativa=3 | Pele de Ferro | Ativa (L3/R3): 6 s com 70% menos dano recebido; recarga 45 s
+no peaabx 981 1913 notavel pedra ativa=3 | Pele de Ferro | Ativa (L3): 6 s com 70% menos dano recebido; recarga 45 s
 no peab1 360 1151 pequeno pedra vida=4 | Vigor
 no peab2 308 1236 pequeno pedra vida=4 | Vigor
 no peab3 277 1325 pequeno pedra vida=4 | Vigor
@@ -537,7 +537,7 @@ no pebbad2 -867 1574 pequeno pedra defesa=2 | Couraça
 no pebbad3 -874 1662 pequeno pedra defesa=2 | Couraça
 no pebbad4 -898 1748 pequeno pedra defesa=2 | Couraça
 no pebbad5 -935 1831 pequeno pedra defesa=2 | Couraça
-no pebbax -981 1913 notavel pedra ativa=4 | Segundo Fôlego | Ativa (L3/R3): cura 30% da vida na hora; recarga 60 s
+no pebbax -981 1913 notavel pedra ativa=4 | Segundo Fôlego | Ativa (L3): cura 30% da vida na hora; recarga 60 s
 no pebbb1 -978 1416 pequeno pedra vida=4 | Vigor
 no pebbb2 -1064 1448 pequeno pedra vida=4 | Vigor
 no pebbb3 -1141 1492 pequeno pedra vida=4 | Vigor
@@ -622,7 +622,7 @@ no saaabd2 -1555 971 pequeno sangue roubo=0.3 | Sanguessuga
 no saaabd3 -1641 995 pequeno sangue roubo=0.3 | Sanguessuga
 no saaabd4 -1729 1002 pequeno sangue roubo=0.3 | Sanguessuga
 no saaabd5 -1820 996 pequeno sangue roubo=0.3 | Sanguessuga
-no saaabx -1913 981 notavel sangue ativa=1 | Frenesi de Sangue | Ativa (L3/R3): 8 s com +25% de dano e cura 10% do dano causado; recarga 40 s
+no saaabx -1913 981 notavel sangue ativa=1 | Frenesi de Sangue | Ativa (L3): 8 s com +25% de dano e cura 10% do dano causado; recarga 40 s
 no saab1 -1151 360 pequeno sangue dano=3 | Força
 no saab2 -1236 308 pequeno sangue dano=3 | Força
 no saab3 -1325 277 pequeno sangue dano=3 | Força
@@ -721,7 +721,7 @@ no sabbad2 -1574 -867 pequeno sangue roubo=0.3 | Sanguessuga
 no sabbad3 -1662 -874 pequeno sangue roubo=0.3 | Sanguessuga
 no sabbad4 -1748 -898 pequeno sangue roubo=0.3 | Sanguessuga
 no sabbad5 -1831 -935 pequeno sangue roubo=0.3 | Sanguessuga
-no sabbax -1913 -981 notavel sangue ativa=2 | Lâmina Faminta | Ativa (L3/R3): 10 s em que inimigo fraco toma o dobro e matar cura 5%; recarga 45 s
+no sabbax -1913 -981 notavel sangue ativa=2 | Lâmina Faminta | Ativa (L3): 10 s em que inimigo fraco toma o dobro e matar cura 5%; recarga 45 s
 no sabbb1 -1416 -978 pequeno sangue dano=3 | Força
 no sabbb2 -1448 -1064 pequeno sangue dano=3 | Força
 no sabbb3 -1492 -1141 pequeno sangue dano=3 | Força
@@ -1714,7 +1714,7 @@ lutador 89 67 90 75 84 65 59 71 73 7 24 34 12 13 6 35 87 furia
                         {
                             const size_t eq = kv.find('=');
                             const std::string k = kv.substr(0, eq);
-                            if (k == "ativa") // habilidade ativa (L3/R3): o número em kHabilidades, contado de 1
+                            if (k == "ativa") // habilidade ativa (L3): o número em kHabilidades, contado de 1
                             {
                                 const long h = eq == std::string::npos ? 0 : std::strtol(kv.c_str() + eq + 1, &end, 10);
                                 if (*end || h < 1 || h > kHabCount) return falha("habilidade desconhecida: " + kv);
@@ -1815,7 +1815,8 @@ lutador 89 67 90 75 84 65 59 71 73 7 24 34 12 13 6 35 87 furia
                 std::error_code ec;
                 const std::filesystem::path dir = pastaDoIni();
                 std::ofstream(dir / "arvore_rpg_padrao.txt", std::ios::trunc) << "# Árvore padrão do RPG. Para mudar, copie para arvore_rpg.txt e edite.\n" << kArvorePadrao;
-                if (std::ifstream f(dir / "arvore_rpg.txt"); f)
+                const char *sessao = std::getenv("MKSM_RPG_DIR"); // online: a árvore do anfitrião, ou a padrão (mksm_online.cpp)
+                if (std::ifstream f((sessao && *sessao ? std::filesystem::path(sessao) : dir) / "arvore_rpg.txt"); f)
                 {
                     const std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
                     Arvore u;

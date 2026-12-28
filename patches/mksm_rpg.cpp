@@ -197,7 +197,7 @@ namespace mksm_rpg
             bool imortalUsado = false; // a chave Imortal já salvou nesta sala
             uint32_t ultimoAcerto = 0; // vsync do último acerto dado
             int combo = 0;             // acertos seguidos (zera ao apanhar ou 2 s sem acertar): Fúria Sem Fim, dano de combo
-            int8_t atalho[2] = {-1, -1}; // habilidade no L3 e no R3 (índice em kHabilidades), -1 nenhuma
+            int8_t atalho[kAtalhos] = {-1}; // habilidade no L3 (índice em kHabilidades), -1 nenhuma
             int8_t pedido = -1;          // habilidade pedida pelo botão, aplicada no quadro seguinte (hookFrame)
             uint32_t ativaAte[kHabCount] = {}, recargaAte[kHabCount] = {}; // vsync em que acaba o efeito e a recarga
             uint32_t ativacoes = 0;      // conta os usos (a janela mostra o nome quando muda)
@@ -287,18 +287,14 @@ namespace mksm_rpg
             return regiaoDoLutador(bloco);
         }
 
-        // Nó de habilidade recém-pego: ela vai para o primeiro botão livre (a aba RPG troca depois).
-        // golpe: o lutador tem golpe no L3 (o L3 vazio é o golpe, useAbility), então a nova vai para o R3.
+        // Nó de habilidade recém-pego: ela vai para um botão livre (na árvore, X num poder já pego troca).
+        // golpe: o lutador tem golpe no L3 (o L3 vazio é o golpe, useAbility), que fica até o jogador trocar.
         void atalhoNovo(Player &p, int node, bool golpe = false)
         {
-            const int h = arvore().nos[node].ativa;
-            if (h >= 0 && p.atalho[0] != h && p.atalho[1] != h)
-                for (int8_t &s : p.atalho)
-                    if (s == -1 && !(golpe && &s == &p.atalho[0]))
-                    {
-                        s = static_cast<int8_t>(h);
-                        break;
-                    }
+            const int8_t h = static_cast<int8_t>(arvore().nos[node].ativa);
+            int8_t *fim = std::end(p.atalho), *livre = std::find(p.atalho + (golpe ? 1 : 0), fim, int8_t(-1));
+            if (h >= 0 && livre != fim && std::find(p.atalho, fim, h) == fim)
+                *livre = h;
         }
 
         // Chefes da história (blocos do inimigo): derrotar cada um dá +1 ponto da árvore, uma vez por save (bit em Player::chefes).
@@ -396,13 +392,13 @@ namespace mksm_rpg
                         p.refazerFinal = value != 0;
                     else if (key == "CHEFES" + suf)
                         p.chefes = static_cast<uint32_t>(value);
-                    else if (key == "ATALHOS" + suf) // habilidade no L3 e no R3 (-1 nenhuma); conferidas no quadro seguinte
+                    else if (key == "ATALHOS" + suf) // habilidade no L3 (-1 nenhuma); conferida no quadro seguinte
                     {
                         const int l3 = std::atoi(line.c_str() + eq + 1);
                         const size_t comma = line.find(',', eq);
                         const int r3 = comma == std::string::npos ? -1 : std::atoi(line.c_str() + comma + 1);
-                        p.atalho[0] = static_cast<int8_t>((l3 >= 0 && l3 < kHabCount) || l3 == kAbilityMove ? l3 : -1);
-                        p.atalho[1] = static_cast<int8_t>(r3 >= 0 && r3 < kHabCount ? r3 : -1); // o golpe só no L3 (o R3 é a câmera)
+                        // save de quando o R3 também tinha poder (até a 2.1.1): o dele passa para o L3, se está vazio
+                        p.atalho[0] = static_cast<int8_t>((l3 >= 0 && l3 < kHabCount) || l3 == kAbilityMove ? l3 : r3 >= 0 && r3 < kHabCount ? r3 : -1);
                     }
                     else
                         for (const char *k : kAtributosAntigos)
@@ -443,7 +439,7 @@ namespace mksm_rpg
                         out << (k++ ? "," : "") << a.nos[n].id;
                 out << '\n' << "REFAZER" << kSuffix[j] << '=' << p.refazer << '\n' << "REFAZER_FINAL" << kSuffix[j] << '=' << p.refazerFinal << '\n';
                 out << "CHEFES" << kSuffix[j] << '=' << p.chefes << '\n';
-                out << "ATALHOS" << kSuffix[j] << '=' << int(p.atalho[0]) << ',' << int(p.atalho[1]) << '\n';
+                out << "ATALHOS" << kSuffix[j] << '=' << int(p.atalho[0]) << '\n';
             }
         }
 
@@ -1747,7 +1743,7 @@ namespace mksm_rpg
                                 wr32(rdram, 0x5E6B40u + static_cast<uint32_t>(j) * 0x33C0u + 0x24Cu, sub);
                         *ctx = antes;
                     }
-                if (g_state.active && save && mode <= 1u) // habilidades ativas: atalhos L3/R3 e o pedido do botão
+                if (g_state.active && save && mode <= 1u) // habilidades ativas: o atalho do L3 e o pedido do botão
                 {
                     const Arvore &a = arvore();
                     for (int j = 0; j < 2; ++j)
@@ -2262,7 +2258,7 @@ namespace mksm_rpg
         s.enemyHealthPct = static_cast<int>(std::lround(c.enemyHealth + c.enemyPerLevel * (s.level - 1) + g_state.extraInimigo[j]));
         s.bossHealthPct = static_cast<int>(std::lround(c.bossHealth));
         const uint32_t agora = g_vsync.load(std::memory_order_relaxed);
-        for (int k = 0; k < 2; ++k)
+        for (int k = 0; k < kAtalhos; ++k)
             if (const int h = p.atalho[k] == -1 && k == 0 && temGolpe(j) ? kAbilityMove : p.atalho[k]; h == kAbilityMove)
                 s.slotAbility[k] = h;
             else if (h >= 0)
@@ -2347,9 +2343,9 @@ namespace mksm_rpg
         std::lock_guard<std::mutex> lock(g_mutex);
         const int j = std::clamp(player, 0, 1);
         Player &p = g_state.players[j];
-        if (slot < 0 || slot > 1)
+        if (slot < 0 || slot >= kAtalhos)
             return;
-        // golpe do lutador: só no L3 (o R3 é a câmera do jogo; usuário, 16/12); no RPG, se o L3 está com ele ou vazio
+        // golpe do lutador: só no L3; no RPG, se o L3 está com ele ou vazio
         const int h = slot == 0 && (!g_state.active || p.atalho[0] < 0) ? kAbilityMove : g_state.active ? p.atalho[slot] : -1;
         if (h == kAbilityMove && temGolpe(j))
             g_golpePedido[j].store(true, std::memory_order_relaxed);
@@ -2379,11 +2375,8 @@ namespace mksm_rpg
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         Player &p = g_state.players[std::clamp(player, 0, 1)];
-        if (slot < 0 || slot > 1 || ability < (slot == 0 ? kAbilityMove : -1) || ability >= kHabCount) // o golpe só no L3
-            return;
-        if (ability >= 0 && p.atalho[1 - slot] == ability) // a mesma no outro botão: troca
-            p.atalho[1 - slot] = p.atalho[slot];
-        p.atalho[slot] = static_cast<int8_t>(ability);
+        if (slot >= 0 && slot < kAtalhos && ability >= (slot == 0 ? kAbilityMove : -1) && ability < kHabCount) // o golpe só no L3
+            p.atalho[slot] = static_cast<int8_t>(ability);
     }
 
     std::vector<std::string> effectSummary(int player)

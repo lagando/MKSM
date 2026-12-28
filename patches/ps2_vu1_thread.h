@@ -9,6 +9,7 @@
 // when VU1 ran inline: the result does not depend on host timing (online lockstep).
 // PS2X_VU1_THREAD=0 runs VU1 inline as before.
 #include <cstdint>
+#include <vector>
 #include <functional>
 
 namespace ps2_vu1_thread
@@ -18,6 +19,7 @@ namespace ps2_vu1_thread
         std::function<void(const uint8_t *data, uint32_t size)> processVif1; // runs on the VU1 thread
         std::function<uint32_t()> readFbrst;                                 // EE thread: VU0 FBRST now
         std::function<void(uint32_t stopBits)> applyStopBits;                // EE thread: VPU_STAT D/T bits
+        std::function<void(bool off)> drawSwitch;                            // VU1 thread: a frame begins here in the GS stream, not drawn if off
     };
 
     bool enabled();
@@ -26,8 +28,12 @@ namespace ps2_vu1_thread
     bool onWorker();
     // EE thread: queue one VIF1 transfer (copied).
     void submit(const uint8_t *data, uint32_t size);
+    void submit(std::vector<uint8_t> &data); // the same, taking the buffer: data gets a used one back
     // EE thread: wait until every queued transfer ran. No-op on the VU1 thread or when off.
     void sync();
+    // VU1 thread: the running list belongs to a frame that is played but not drawn (ps2SkipDraw, EeScheduler.cpp):
+    // everything runs but the VU1 programs, and the GS drops the primitives until a frame that draws.
+    bool drawOff();
     // VU1 thread: FBRST as the EE had it when the running transfer was queued.
     uint32_t jobFbrst();
     // VU1 thread: D/T stop bits of the last program; the EE gets them at its next sync.

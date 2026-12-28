@@ -1,6 +1,7 @@
 #include "../ps2_vu1_thread.h"
 #include "runtime/ps2_perf.h"
 #include "gs_async.h"
+#include "gs_hw_backend.h"
 #include "fast_mutex.h"
 #include "runtime/gs/gs_frontend.h"
 
@@ -23,7 +24,12 @@ namespace
     // A full ring makes the EE wait, so a slow GS cannot grow the queue forever.
     constexpr uint64_t kRingBytes = 32u << 20; // a multiple of 16
     constexpr uint64_t kSkipToStart = ~0ull;   // header size: the next packet is at the ring start
-    constexpr auto kSpinTime = std::chrono::microseconds(100);
+    // With four logical processors or fewer the game's four heavy threads fill them, and one that spins waiting takes the
+    // place of one with work to do: the frontend, faster than the VU1 that feeds it, spun ~9 ms of every frame. There it
+    // sleeps at once and the VU1 only wakes it for a good amount of packets or at the end of its list (gsAsyncKick).
+    const bool kFewCpus = std::thread::hardware_concurrency() <= 4u;
+    const auto kSpinTime = std::chrono::microseconds(kFewCpus ? 0 : 100);
+    const uint64_t kWakeBytes = kFewCpus ? 128u << 10 : 1u;
 
     struct Header
     {
@@ -40,6 +46,7 @@ namespace
         FastMutex sleepMutex;
         FastCondVar work, progress;
         std::atomic<bool> sleeping{false};     // the frontend waits on `work`
+        std::atomic<uint64_t> wanted{0u};      // decode up to here without waiting for kWakeBytes (few processors)
         std::atomic<uint32_t> drainers{0u};    // threads waiting on `progress`
         std::atomic<uint64_t> vblankMark{0u};  // tail at the last vblank
     };
@@ -54,6 +61,23 @@ namespace
             return !(setting && setting[0] == '0');
         }();
         return enabled;
+    }
+
+    void wakeFrontend()
+    {
+        if (g_frontend.sleeping.load())
+        {
+            std::lock_guard<FastMutex> lock(g_frontend.sleepMutex);
+            g_frontend.work.notify_one();
+        }
+    }
+
+    void want(uint64_t position)
+    {
+        uint64_t before = g_frontend.wanted.load();
+        while (before < position && !g_frontend.wanted.compare_exchange_weak(before, position))
+            ;
+        wakeFrontend();
     }
 
     // Spins until ready() or for kSpinTime; the caller sleeps on a condition variable after that.
@@ -80,6 +104,7 @@ namespace
         if (ready())
             return;
         const uint64_t start = ps2_perf::enabled() ? ps2_perf::nowNs() : 0u;
+        want(wanted);
         if (!spinUntil(ready))
         {
             std::unique_lock<FastMutex> lock(g_frontend.sleepMutex);
@@ -102,9 +127,11 @@ namespace
         {
             if (!hasWork() && !spinUntil(hasWork))
             {
+                if (GSHwBackend *hw = GSHwBackend::Active())
+                    hw->Kick();
                 std::unique_lock<FastMutex> lock(g_frontend.sleepMutex);
                 g_frontend.sleeping.store(true);
-                g_frontend.work.wait(lock, hasWork);
+                g_frontend.work.wait(lock, [&head] { return g_frontend.wanted.load() > head || g_frontend.tail.load() - head >= kWakeBytes; });
                 g_frontend.sleeping.store(false);
             }
             Header header;
@@ -136,6 +163,8 @@ void gsAsyncSubmit(GS &gs, const uint8_t *data, uint32_t sizeBytes)
     {
         gsAsyncDrain(); // a packet too big for the ring is decoded here, in order
         gs.processGIFPacket(data, sizeBytes);
+        if (GSHwBackend *hw = GSHwBackend::Active())
+            hw->Kick();
         return;
     }
     std::lock_guard<FastMutex> submit(g_frontend.submitMutex);
@@ -159,11 +188,15 @@ void gsAsyncSubmit(GS &gs, const uint8_t *data, uint32_t sizeBytes)
     std::memcpy(&g_frontend.ring[tail % kRingBytes], &header, sizeof(header));
     std::memcpy(&g_frontend.ring[tail % kRingBytes + sizeof(header)], data, sizeBytes);
     g_frontend.tail.store(tail + needed);
-    if (g_frontend.sleeping.load())
-    {
-        std::lock_guard<FastMutex> lock(g_frontend.sleepMutex);
-        g_frontend.work.notify_one();
-    }
+    if (kFewCpus && !ps2_vu1_thread::onWorker())
+        want(tail + needed);
+    else if (!kFewCpus || tail + needed - g_frontend.head.load() >= kWakeBytes)
+        wakeFrontend();
+}
+
+void gsAsyncKick()
+{
+    want(g_frontend.tail.load());
 }
 
 void gsAsyncDrain()

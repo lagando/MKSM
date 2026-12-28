@@ -9,6 +9,7 @@ class PS2Runtime;
 
 namespace mksm_rpg
 {
+    constexpr int kAtalhos = 1; // botões com poder: L3 (depois, o direcional para cima e para baixo: PLANO_ARVORE.md T11)
     struct Snapshot
     {
         bool active = false, coop = false; // o jogo carregado é RPG; no co-op cada jogador tem perfil
@@ -19,8 +20,8 @@ namespace mksm_rpg
         bool notice = false;       // os pontos voltaram livres (save de antes da árvore ou árvore trocada)
         int region = -1;           // região da árvore do lutador (0 Sangue, 1 Pedra, 2 Espírito, 3 Fúria)
         int enemyDamagePct = 0, enemyHealthPct = 0, bossHealthPct = 0; // dificuldade: % a mais nos inimigos (chefes: vida à parte)
-        int slotAbility[2] = {-1, -1};     // habilidade ativa no L3 e no R3 (abilityName), -1 nenhuma, kAbilityMove o golpe do lutador
-        int slotActiveSec[2] = {0, 0}, slotCooldownSec[2] = {0, 0}; // segundos que faltam do efeito e da recarga
+        int slotAbility[kAtalhos] = {-1};  // habilidade ativa no L3 (abilityName), -1 nenhuma, kAbilityMove o golpe do lutador
+        int slotActiveSec[kAtalhos] = {}, slotCooldownSec[kAtalhos] = {}; // segundos que faltam do efeito e da recarga
         uint32_t activations = 0;          // muda a cada uso: a janela mostra o nome da que foi usada
         int lastActivated = -1;
     };
@@ -42,7 +43,7 @@ namespace mksm_rpg
     bool takeNode(int player, int node);  // false: sem ponto livre ou fora de alcance
     bool respec(int player);              // devolve todos os nós (gasta um refazer)
     std::vector<std::string> effectSummary(int player); // "Dano causado +12%", notáveis e chaves pegos
-    // Habilidades ativas (L3/R3 na luta): usar a do atalho, nomes, as liberadas pela árvore e qual vai em cada botão.
+    // Habilidades ativas (L3 na luta): usar a do atalho, nomes, as liberadas pela árvore e qual vai no botão.
     constexpr int kAbilityMove = -2; // no atalho: o golpe no L3 do lutador novo (golpe_l3 no registro dele)
     void useAbility(int player, int slot);
     bool hasFighterMove(int player); // o lutador do jogador tem golpe no L3

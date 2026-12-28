@@ -3,6 +3,7 @@
 #include "iop_cpu.h"
 #include "iop_memory.h"
 
+#include <array>
 #include <cstdint>
 #include <unordered_map>
 #include <vector>
@@ -59,12 +60,21 @@ namespace ps2x::iop::detail
         };
 
         Block compile(uint32_t phys);
+        const Block *lookUp(uint32_t phys, const uint8_t *ram); // the block for the code now at phys, compiled if needed
         void clear();
 
         IopMemory &m_memory;
         bool m_enabled = false;
         uint8_t *m_arena = nullptr;
         size_t m_arenaUsed = 0;
-        std::unordered_map<uint32_t, Block> m_blocks;
+        std::unordered_map<uint32_t, Block> m_blocks; // a node never moves: m_recent points into it
+        // In front of the map, by address: the IOP enters the same few hundred blocks over and over, and the map's walk was
+        // ~7% of the game thread.
+        struct Recent
+        {
+            uint32_t phys = ~0u;
+            const Block *block = nullptr;
+        };
+        std::array<Recent, 2048> m_recent{};
     };
 }

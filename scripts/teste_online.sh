@@ -9,8 +9,9 @@
 # roteiro) e depois os dois andam e batem até o fim, cada um com a sua sequência (tempos em leituras: 50 por "segundo").
 # WINE=<pasta com o MKSM.exe ou ps2EntryRunner.exe do Windows e as DLLs do FFmpeg>: o convidado roda o .exe pelo Wine
 # (Linux contra Windows, PLANO_ONLINE.md O2/O3).
-# CODIGO=1: o convidado entra pelo código de convite (tirado do log do anfitrião) e o anfitrião lê o código de resposta de
-# um arquivo (MKSM_ONLINE_RESPOSTA_ARQ), como se alguém tivesse colado (O4; usa STUN público para o endereço da internet).
+# CODIGO=1: o convidado entra pelo código de convite (tirado do log do anfitrião); os dois se acham pelo ponto de encontro (O7,
+# serviços MQTT públicos) e, se eles não responderem, o anfitrião lê o código de resposta de um arquivo
+# (MKSM_ONLINE_RESPOSTA_ARQ), como se alguém tivesse colado (O4; usa STUN público para o endereço da internet).
 # CODIGO=2: igual, mas o convidado abre com MKSM_ONLINE=entrar (sem código, como pela aba Online do F1) e "cola" o convite
 # na tela de espera (MKSM_ONLINE_CODIGO_ARQ, com espaço e quebra de linha em volta, como quem copia do WhatsApp).
 # CPUS_ANF=<lista> / CPUS_CONV=<lista>: prende cada jogo nessas CPUs (taskset), para um ficar mais lento que o outro (ritmo, O5).
@@ -34,7 +35,8 @@ mkdir -p "$OUT/anfitriao" "$OUT/convidado"
 : > "$OUT/convidado/mksm.ini"
 # O anfitrião joga com uma cópia do cartão da raiz (o de verdade não muda); o convidado recebe o cartão dele pela rede.
 [[ -d "$RAIZ/extraido_full/mc0" ]] && cp -r "$RAIZ/extraido_full/mc0" "$OUT/anfitriao/mc0"
-comum=(MKSM_MODS="$RAIZ/mods" MKSM_SKIP_INTRO=1 MKSM_PAD_CLOCK=reads MKSM_ONLINE_ATRASO="$ATRASO")
+# MKSM_ONLINE_TESTE: não mexe na área de transferência de quem está no PC nem espera a tela do firewall.
+comum=(MKSM_ONLINE_TESTE=1 MKSM_MODS="$RAIZ/mods" MKSM_SKIP_INTRO=1 MKSM_PAD_CLOCK=reads MKSM_ONLINE_ATRASO="$ATRASO")
 # Sequência de golpes e passos de um jogador, de DE a ATE segundos do roteiro (semente própria: os dois apertam coisas diferentes)
 golpes() { python3 -I -c "
 import random, sys

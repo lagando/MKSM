@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/gs/gs_backend.h"
+#include "runtime/gs/gs_run.h"
 
 #include <atomic>
 #include <chrono>
@@ -16,7 +17,7 @@
 // be replayed later without booting it (ps2x_gs_replay). The file holds the backend
 // state at the first recorded frame, then the commands in order. Raw structs: a file
 // is only valid for the build layout that wrote it (the header checks the sizes).
-class GSRecordingBackend final : public GSRasterBackend
+class GSRecordingBackend final : public GSRasterBackend, public GSRunSink
 {
 public:
     // Starts at the first frame end after startSeconds and stops after frameCount frames.
@@ -29,6 +30,7 @@ public:
     void Initialize(uint8_t *vram, uint32_t vramSize) override;
     void Reset() override;
     void Submit(const GSPrimitiveBatch &batch) override;
+    void SubmitRun(const GSRun &run) override;
     void LoadClut(const GSTex0Reg &tex0, const GSTexClutReg &texclut) override;
     void BeginTransfer(const GSTransferCommand &command) override;
     void UploadImage(const uint8_t *data, uint32_t sizeBytes) override;
@@ -49,7 +51,10 @@ private:
     void startRecording();
     void writeRecord(uint8_t kind, const void *data, size_t size);
 
+    bool passesThrough(uint32_t fbp) const;
+
     std::unique_ptr<GSRasterBackend> m_inner;
+    GSRunSink *m_innerRuns; // null: the inner backend takes one primitive at a time
     std::string m_path;
     std::chrono::steady_clock::time_point m_created;
     double m_startSeconds;

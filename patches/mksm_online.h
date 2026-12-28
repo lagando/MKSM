@@ -9,14 +9,19 @@
 namespace mksm_online
 {
     // Lê MKSM_ONLINE (hospedar[:porta] ou entrar:<endereço>[:porta]); ligado, conecta antes de o jogo começar (bloqueia até
-    // conectar ou desistir), liga o modo determinístico (MKSM_DETERMINISTICO) e combina a hora fixa com o outro PC.
+    // conectar), liga o modo determinístico (MKSM_DETERMINISTICO) e combina a hora fixa com o outro PC. Chamado antes de o jogo
+    // ler as configurações, a árvore do RPG e os lutadores extras: no convidado, todos são os do anfitrião.
     // elf e cartao: o arquivo do jogo (o hash vai no aperto de mão) e a pasta do cartão de memória (o do anfitrião vai para o
     // convidado). espera: desenha o aviso na janela enquanto espera o outro PC (~30 vezes por segundo), põe `copiar` na área
-    // de transferência (o código de convite ou de resposta) e devolve o texto colado com Ctrl+V ("" se nada).
+    // de transferência (o código de convite ou de resposta) e devolve o texto colado com Ctrl+V ("" se nada), ou kTeclaSim
+    // (Enter, X do controle) e kTeclaNao (Backspace, bola do controle).
+    constexpr char kTeclaSim[] = "\x01", kTeclaNao[] = "\x02";
     using Espera = std::function<std::string(const char *aviso, const char *copiar)>;
     // spr e iop: o scratchpad e a RAM do IOP (entram na correção de dessincronia, com a RAM do EE e o estado do RPG).
     void iniciar(uint8_t *ee, uint8_t *spr, uint8_t *iop, const std::string &elf, const std::string &cartao, const Espera &espera);
-    bool ativo();
+    bool ativo();     // este jogo começou online (continua verdadeiro depois que a sessão acaba: o modo determinístico fica)
+    bool emSessao();  // e o outro PC ainda está lá
+    void encerrar();  // ao fechar o jogo: solta a GameThread, avisa o outro PC e para a rede (PS2Runtime::run)
     // Modo determinístico (MKSM_DETERMINISTICO=1; o online liga sozinho): o que grava na RAM do jogo por fora tem de cair
     // num ponto fixo. Os textos traduzidos (mksm_idioma::aplicaJogo) saem da thread da janela e vêm para cá, chamado na
     // leitura do controle 1.
@@ -36,9 +41,10 @@ namespace mksm_online
     int jogadorLocal(); // 0 no anfitrião, 1 no convidado
     // Linha curta para a tela: ping, atraso, dessincronias ("" desligado).
     std::string status();
+    std::string alerta(); // para o meio da tela: o outro saiu, a conexão caiu ou está sem resposta ("" se está tudo bem)
     // Aba Online da janela do F1 (O6): reinicia o jogo já no modo online, porque a sessão começa do boot nos dois PCs.
     // valor = "hospedar" ou "entrar" (o jogo reiniciado pede o código do anfitrião na tela de espera). Só volta se não
-    // conseguir reiniciar (ou se já estiver numa sessão).
+    // conseguir reiniciar (ou se estiver numa sessão). Depois que a sessão acaba, abre outra sem fechar o jogo.
     void reiniciar(const char *valor);
     // Ritmo do lockstep (O5), no VBlankStart do modo determinístico: quanto o próximo vblank espera a mais (este PC à frente
     // do outro) e se o jogo esperou os botões do outro desde o último (aí o relógio recomeça de agora, sem correr). atrasoNs:

@@ -10,6 +10,7 @@
 #include <memory>
 #include <mutex>
 #include "fast_mutex.h"
+#include "runtime/gs/gs_run.h"
 
 class GSCpuBackend;
 
@@ -18,7 +19,16 @@ class GSCpuBackend;
 // while the batching renderer draws (it still takes one level per primitive).
 bool gsMipPerPixel();
 
-class GSHwBackend final : public GSRasterBackend
+// Whichever renderer draws the game keeps its finished pictures for the window, so a frame can be played without being drawn
+// (ps2SkipDraw, EeScheduler.cpp). gsFrameBegins runs on the GS thread, in stream order.
+bool gsCanDropFrames();
+void gsFrameBegins(bool drawn);
+
+// Set by the window while it asks for a picture (GS::latchHostPresentationFrame): it keeps the last one, so Present may answer
+// "the same" with an empty frame that has a size, instead of converting it again 60 times a second.
+inline bool g_gsWindowKeepsPicture = false;
+
+class GSHwBackend final : public GSRasterBackend, public GSRunSink
 {
 public:
     enum class Mode
@@ -55,9 +65,16 @@ public:
     void InvalidateAll();
     GSRasterBackend &inner() { return m_inner; } // the CPU backend (save state reaches its VRAM through it)
 
+    // Draw skip: nothing will be drawn on the current frame page, so the window must not get it.
+    void DropFrame();
+    // The window is showing the copies taken as each frame ends, not whatever page the display points at.
+    bool ShowsFrameCopies() const;
+
     void Initialize(uint8_t *vram, uint32_t vramSize) override;
     void Reset() override;
     void Submit(const GSPrimitiveBatch &batch) override;
+    void SubmitRun(const GSRun &run) override;
+    void Kick(); // nothing more for now: the drawing thread takes what is queued without waiting for a good amount
     void LoadClut(const GSTex0Reg &tex0, const GSTexClutReg &texclut) override;
     void BeginTransfer(const GSTransferCommand &command) override;
     void UploadImage(const uint8_t *data, uint32_t sizeBytes) override;
@@ -85,6 +102,7 @@ private:
 
     void countBatch(const GSPrimitiveBatch &batch);
     void submitNow(const GSPrimitiveBatch &batch);
+    void runNow(const GSRun &run);
     void loadClutNow(const GSTex0Reg &tex0, const GSTexClutReg &texclut);
     void beginTransferNow(const GSTransferCommand &command);
     void uploadImageNow(const uint8_t *data, uint32_t sizeBytes);
@@ -97,7 +115,7 @@ private:
     void waitIdle() const;
     void workerLoop();
     template <typename F>
-    void enqueue(F &&fill);
+    void enqueue(F &&fill, uint32_t weight = 1u);
 
     GSRasterBackend &m_inner;
     std::unique_ptr<GSRasterBackend> m_owned;
