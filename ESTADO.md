@@ -431,7 +431,7 @@ scripts/aplicar_patches.sh
 
 # 3. configurar para GCC (SSE4.1 e sem LTO)
 cd PS2Recomp
-cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_CXX_FLAGS="-msse4.1 -O1 -g0" -DPS2X_ENABLE_RUNNER_UNITY_BUILD=OFF -DPS2X_ENABLE_RUNNER_PCH=OFF
+cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_CXX_FLAGS="-msse4.1 -O1 -g0" -DPS2X_NATIVE_ARCH=OFF -DPS2X_OPTIMIZE_RUNTIME_LIB=ON -DPS2X_ENABLE_RUNNER_UNITY_BUILD=OFF -DPS2X_ENABLE_RUNNER_PCH=OFF
 
 # 4. recompilar o ELF (o sm.toml já vem pronto: não rode o ps2_analyzer, ele o reescreve)
 cmake --build out/build -j2 --target ps2_recomp && cd ..

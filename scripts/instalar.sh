@@ -37,6 +37,7 @@ else
 fi
 
 echo "== 3/5 Configurando (GCC: SSE4.1, sem LTO)"
+# O código gerado fica em -O1 (13 mil arquivos); PS2X_OPTIMIZE_RUNTIME_LIB põe em -O3 só o runtime e o IOP, como no Windows.
 # Pacote offline: as bibliotecas vêm de vendor/deps (CMake desconectado, nada é baixado).
 offline=()
 if [ -d vendor/deps ]; then
@@ -47,7 +48,7 @@ if [ -d vendor/deps ]; then
 fi
 cd PS2Recomp
 [ -f out/build/build.ninja ] || cmake -S . -B out/build -G Ninja -DCMAKE_BUILD_TYPE=None \
-  -DCMAKE_CXX_FLAGS="-msse4.1 -O1 -g0" -DPS2X_NATIVE_ARCH=OFF \
+  -DCMAKE_CXX_FLAGS="-msse4.1 -O1 -g0" -DPS2X_NATIVE_ARCH=OFF -DPS2X_OPTIMIZE_RUNTIME_LIB=ON \
   -DPS2X_ENABLE_RUNNER_UNITY_BUILD=OFF -DPS2X_ENABLE_RUNNER_PCH=OFF \
   -DPS2X_BUILD_STUDIO=OFF -DPS2X_BUILD_ANALYZER=OFF "${offline[@]}"
 
