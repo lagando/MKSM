@@ -17,6 +17,11 @@
 - **Lighter drawing:** the heaviest fight now holds 60 on a GTX 1050 on Windows (it was 54 to 58). Drawing without Vulkan is 3 to 4 times faster.
 - **Intel graphics on Windows:** the squares and streaks over the picture are gone.
 
+## Linux
+
+- **About 19% faster for everyone who installs from the zip:** until 2.1.1 the Linux installer built the game's engine without full optimization (the Windows one always had it). Heaviest fight, without the 60 limit, on an i7-7700HQ with a GTX 1050: 62 → 74 game steps per second. Unpack 2.2 in a new folder and install it there. To keep your saves, copy `jogo/mc0`, `mksm.ini` and the `rpg_mc0_slot*.ini` files from the old `portatil/MKSM-linux` to the new one.
+- **PCs without Vulkan:** the four drawing threads were sharing a single core. Heaviest fight: about 2 → 6 to 11 pictures per second (40 to 60 in the menus), with the game always at its normal speed.
+
 ## RPG
 
 - **The active power is now only on L3,** and you pick it on the tree: X over a power you already have puts it on L3 (X again takes it off). A 2.1.1 save with a power on R3 moves it to L3 if L3 was empty.
@@ -28,4 +33,5 @@
 - **Windows folders with accents** in their path (e.g. `C:\Users\João`): the game opens.
 - **`Instalar.bat` tells you right away** when the folder has spaces or accents in its path (the compiler does not work there). Before, it failed halfway through.
 - **`Jogar-online.bat` now comes with the Windows zip.**
+- **Small text in the pause menu:** the letters are no longer cut (it happened on some video cards, on both systems).
 - **Rare crash** right after loading a debug save state (F6), about 1 in 9 on Windows: fixed. The same fault could also happen while playing, on both systems.

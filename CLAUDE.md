@@ -20,7 +20,7 @@
 14. **[`PLANO_KLEBER.md`](PLANO_KLEBER.md):** o Kleber, personagem 3D do usuário: primeiro o visual no corpo do Homem de Terno (ou Goro 2º, ou Kabal), depois animações e ataques novos.
 15. **[`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md):** receita geral para pôr um personagem 3D novo no jogo (avaliar, preparar no Blender, WAD, texturas, modelo, animações), com comandos e armadilhas. Atualize quando um passo novo funcionar.
 16. **[`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md):** lutadores novos em números novos (92 em diante, o objetivo é 200+), sem trocar nenhum do jogo: camada de mod do WAD e tabelas realocadas. O Kleber é o primeiro.
-17. **[`PLANO_WINDOWS_ONLINE.md`](PLANO_WINDOWS_ONLINE.md):** RPG funcionando no online, conexão com um código só, firewall do Windows e o jogo liso em PC fraco. Feito no código em 28/12; falta medir no Linux, publicar e testar com um amigo (M12; `ROTEIRO.md`, item M).
+17. **[`PLANO_WINDOWS_ONLINE.md`](PLANO_WINDOWS_ONLINE.md):** RPG funcionando no online, conexão com um código só, firewall do Windows e o jogo liso em PC fraco. Feito e medido nos dois sistemas em 28/12; falta publicar e testar com um amigo (M12; `ROTEIRO.md`, item M).
 10. **[`ESTADO.md`](ESTADO.md):** resumo do estado, o mais novo no topo. Notas da próxima versão em [`notas/`](notas/).
 
 **Mantenha o `ARQUITETURA.md` atualizado:** se você mudar threads, locks, o caminho de um quadro, interfaces ou descobrir uma armadilha nova, atualize a seção certa no mesmo commit.
