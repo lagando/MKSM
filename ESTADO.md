@@ -7,17 +7,18 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
-## 28/12: RPG no online, um código só, PC fraco (versão 2.2, feita no Windows, não publicada)
+## 28/12: RPG no online, um código só, PC fraco (versão 2.2, feita no Windows; código no GitHub, zips não publicados)
 
 - **Pedidos do usuário (27/12):** o RPG não funcionava no online; "conectando" para sempre entre Linux e Windows; o jogo liso em **PC fraco**. No caminho: só o anfitrião aperta nas primeiras telas, o L3 do jogador 2 também liga o RPG, sai a defesa contínua do direcional para cima, poder extra só no L3 (escolhido na árvore), uma opção abaixo do Mínimo. Tarefas, números e como cada coisa foi testada: `PLANO_WINDOWS_ONLINE.md`.
 - **Online [medido com dois jogos]:** todos os 744 nós da árvore entram (o número viajava em 1 byte); a árvore e os lutadores novos do anfitrião vão junto; um código de convite só, com ponto de encontro em três serviços MQTT públicos (cifrado); a tela de espera diz o que está acontecendo; o firewall do Windows é pedido até aceitar; quem fecha avisa, e o outro segue sozinho a 60. `kProto` 8: a 2.1.1 e a 2.2 não jogam juntas.
 - **PC fraco [medido]:** quando não dá tempo de desenhar, o jogo pula desenhos em vez de ficar em câmera lenta (`PS2X_DRAW_SKIP`, `ARQUITETURA.md` §4). Na luta mais pesada (`luta_kitana_mileena_jade.bin`), passos do jogo por segundo: GTX 1050 57,7 → 60,0; Intel HD 630 com 2 núcleos 42,5 → 60,0 (51 imagens por segundo); sem Vulkan com 2 núcleos 3,9 → 60,1 (6,4 imagens; nos menus, 30 a 39). Predefinições Alto, Médio, Mínimo e PC fraco (30 imagens/s). O renderizador da CPU ficou 3 a 4 vezes mais rápido (fase 75 → 20 ms por quadro, menu 58 → 16), com a imagem igual nas 20 cenas gravadas.
 - **Corrigido junto:** imagem com quadrados e riscos na placa Intel (barreiras do Vulkan); a queda de 1 em 9 ao carregar um save state (os JITs da VU0 e da VU1 gravavam na mesma memória sem trava; pode explicar também paradas raras da W8, nos dois sistemas); pasta do jogo com acento no Windows; o `Instalar.bat` avisa na hora quando a pasta tem espaço ou acento (o GCC do kit falhava no meio).
+- **Aba RPG do menu (28/12):** com uns 25 pontos ou mais na árvore, a lista de habilidades (uma por linha) passava da altura da tela e levava junto o nome das abas e o "Fechar"; agora vão várias em cada linha, e cabe até com a árvore do nível 100. O nome das abas não fica mais embaixo da dica "L1/R1". Fotos nos três idiomas.
 - **Testes:** `ps2x_tests` 466 no total, 463 passam e as 3 falhas conhecidas; código do Linux só com a sintaxe conferida (não há Linux neste PC).
 
 ### Levar para o Linux e publicar (na ordem)
 
-1. `git pull` no repositório e trocar o patch velho pelo novo na árvore do `PS2Recomp` (nunca `git checkout` nela). O primeiro comando só passa se a árvore for igual ao patch do `e97f1b2`; se reclamar, rode antes o `scripts/atualizar_patches.sh` numa cópia e veja o que difere:
+1. `git pull` na pasta principal (branch `main`; no worktree do `personagens-golpes`, depois, `git merge --ff-only main`) e trocar o patch velho pelo novo na árvore do `PS2Recomp` (nunca `git checkout` nela). O primeiro comando só passa se a árvore for igual ao patch do `e97f1b2`; se reclamar, rode antes o `scripts/atualizar_patches.sh` numa cópia e veja o que difere:
 
 ```bash
 git show e97f1b2:patches/runtime_atual.diff | git -C PS2Recomp apply -R
@@ -225,7 +226,7 @@ Usuário: Weremir (handle "Lagando"), tem a cópia legítima do jogo.
 
 **Regra legal:** ISO, ELF, `extraido*/`, `output/` (C++ gerado), binários e logs **nunca** vão para o GitHub. Só patches, `sm.toml`, scripts e documentação. Não ajudar a obter ROMs.
 
-**Repositório:** privado em `https://github.com/lagando/MKSM` (SSH: `git@github.com:lagando/MKSM.git`).
+**Repositório:** público em `https://github.com/lagando/MKSM` (SSH: `git@github.com:lagando/MKSM.git`).
 
 ## Resumo em 11/11/2026
 

@@ -20,6 +20,7 @@
 ## RPG
 
 - **The active power is now only on L3,** and you pick it on the tree: X over a power you already have puts it on L3 (X again takes it off). A 2.1.1 save with a power on R3 moves it to L3 if L3 was empty.
+- **The RPG tab fits the screen with an advanced tree.** It lists one skill per line, and from about 25 points on it grew past the top and bottom of the picture; now it puts several on each line. The tab names no longer overlap the "L1/R1" hint either.
 - **Controller 2's held block on D-pad up is gone,** as requested.
 
 ## Fixes

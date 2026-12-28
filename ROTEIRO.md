@@ -9,7 +9,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 4. RPG balanceado pelo usuário;
 5. instalação do zero pelos zips do release, sem internet, nos dois sistemas.
 
-## 0. Situação em 28/12 (2.2 pronta no código, não publicada)
+## 0. Situação em 28/12 (2.2 pronta e no GitHub; zips não publicados)
 
 **Feito no Windows em 27 e 28/12 (item M, `PLANO_WINDOWS_ONLINE.md`):** RPG inteiro no online, um código de convite só, firewall do Windows pedido até aceitar, saída sem travar o outro, os quatro pedidos do usuário (só o anfitrião nas primeiras telas, L3 dos dois liga o RPG, sem defesa contínua, poder só no L3) e o jogo a 60 em PC fraco, mostrando menos imagens quando não dá tempo. **Falta:** medir no Linux que nada piorou, refazer o PGO dos dois sistemas, montar os zips e o teste com um amigo: passo a passo no `ESTADO.md`, seção de 28/12.
 

@@ -9056,7 +9056,7 @@ index 8590f14..81152ac 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..d4d96d3 100644
+index 45cb9d2..d3d59a9 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -9179,7 +9179,7 @@ index 45cb9d2..d4d96d3 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +429,1681 @@ namespace
+@@ -373,10 +429,1697 @@ namespace
      }
  }
  
@@ -10357,11 +10357,23 @@ index 45cb9d2..d4d96d3 100644
 +                           : m.tab == TabOnline ? static_cast<int>(OnlineRowCount) : static_cast<int>(RpgRowCount);
 +        // Controles: 26 linhas; letra e espaço menores para caber com as 3 linhas de ajuda
 +        const int rowFont = m.tab != TabCtl ? font : static_cast<int>(std::max(10.0f, area.height / 52.0f));
-+        const float line = rowFont * (m.tab == TabCtl ? 1.38f : 1.55f);
-+        const std::vector<std::string> summary = m.tab == TabRpg && rpg.active ? mksm_rpg::effectSummary(m.rpgPlayer) : std::vector<std::string>{};
++        const float line = rowFont * (m.tab == TabCtl ? 1.38f : m.tab == TabGfx ? 1.45f : 1.55f); // Gráfico: 16 linhas
++        const int small = std::max(10, font * 3 / 4);
++        std::vector<std::string> summary = m.tab == TabRpg && rpg.active ? mksm_rpg::effectSummary(m.rpgPlayer) : std::vector<std::string>{};
 +        float width = std::min(area.width * 0.92f, font * 32.0f), height = line * (rowCount + (m.tab == TabRpg ? 4.0f : m.tab == TabOnline ? 2.5f : 0.0f)) + font * (m.tab == TabCtl ? 7.5f : 6.5f);
++        if (summary.size() > 8) // árvore avançada: um por linha passa da altura da imagem, então vão vários em cada linha
++        {
++            width = std::min(area.width * 0.96f, font * 39.0f);
++            std::vector<std::string> lines;
++            for (const std::string &s : summary)
++                if (!lines.empty() && MeasureText((lines.back() + " · " + s).c_str(), small) < width - font * 2.5f)
++                    lines.back() += " · " + s;
++                else
++                    lines.push_back(s);
++            summary = std::move(lines);
++        }
 +        if (m.tab == TabRpg) // o resumo da árvore tem tamanho variável
-+            height += static_cast<float>(summary.size() + 2) * line * 0.8f;
++            height += static_cast<float>(summary.size() + 2 + rpg.notice) * line * 0.8f;
 +        if (m.tab == TabTree) // a árvore ocupa quase toda a imagem
 +            width = area.width * 0.96f, height = area.height * 0.94f;
 +        const Rectangle panel{area.x + (area.width - width) * 0.5f, area.y + (area.height - height) * 0.5f, width, height};
@@ -10369,15 +10381,17 @@ index 45cb9d2..d4d96d3 100644
 +        DrawRectangleRec(panel, Color{10, 12, 16, 235});
 +        DrawRectangleLinesEx(panel, 2.0f, gold);
 +        const int left = static_cast<int>(panel.x + font), right = static_cast<int>(panel.x + panel.width - font);
-+        const int small = std::max(10, font * 3 / 4);
-+        int y = static_cast<int>(panel.y + font * 0.8f);
++        int x = left, y = static_cast<int>(panel.y + font * 0.8f);
 +        const char *tabs[TabCount] = {tr("Gráfico"), tr("Controles"), "Online", "RPG", tr("Árvore")};
-+        for (int t = 0, x = left; t < (rpg.active ? static_cast<int>(TabCount) : static_cast<int>(TabRpg)); ++t)
++        for (int t = 0; t < (rpg.active ? static_cast<int>(TabCount) : static_cast<int>(TabRpg)); ++t)
 +        {
 +            DrawText(tabs[t], x, y, font + font / 4, t == m.tab ? gold : dim);
 +            x += MeasureText(tabs[t], font + font / 4) + font * 3 / 2;
 +        }
-+        DrawText(tr("L1/R1 ou PgUp/PgDn: aba"), right - MeasureText(tr("L1/R1 ou PgUp/PgDn: aba"), small), y + font / 2, small, dim);
++        const char *tabHint = tr("L1/R1 ou PgUp/PgDn: aba");
++        if (x - font + MeasureText(tabHint, small) > right) // num jogo RPG as cinco abas quase enchem a linha
++            tabHint = "L1/R1";
++        DrawText(tabHint, right - MeasureText(tabHint, small), y + font / 2, small, dim);
 +        y += static_cast<int>(font * 2.1f);
 +        if (m.tab == TabTree)
 +        {
@@ -10533,8 +10547,10 @@ index 45cb9d2..d4d96d3 100644
 +        {
 +            DrawText(tr("1 ponto por nível e por chefe derrotado   ·   refazer: 1 por save, +1 na sala final"), left, y, small, dim);
 +            y += static_cast<int>(small * 1.5f);
-+            DrawText(tr(rpg.coop ? "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar   (o outro jogador: R3 no controle dele)"
-+                                 : "Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar"), left, y, small, dim);
++            DrawText(tr("Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar"), left, y, small, dim);
++            y += static_cast<int>(small * 1.5f);
++            if (rpg.coop)
++                DrawText(tr("O outro jogador: R3 no controle dele"), left, y, small, dim);
 +            return;
 +        }
 +        if (m.tab == TabOnline)
@@ -10863,7 +10879,7 @@ index 45cb9d2..d4d96d3 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +2114,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +2130,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -10895,7 +10911,7 @@ index 45cb9d2..d4d96d3 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +2139,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +2155,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -10923,7 +10939,7 @@ index 45cb9d2..d4d96d3 100644
          return;
      }
  
-@@ -450,13 +2180,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +2196,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -10960,7 +10976,7 @@ index 45cb9d2..d4d96d3 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +2218,39 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +2234,39 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -11001,7 +11017,7 @@ index 45cb9d2..d4d96d3 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +2262,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +2278,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -11010,7 +11026,7 @@ index 45cb9d2..d4d96d3 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +2284,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +2300,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -11021,7 +11037,7 @@ index 45cb9d2..d4d96d3 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +2310,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +2326,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -11031,7 +11047,7 @@ index 45cb9d2..d4d96d3 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -665,45 +2449,78 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -665,45 +2465,78 @@ bool PS2Runtime::syncCoreSubsystems()
      }
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
@@ -11142,7 +11158,7 @@ index 45cb9d2..d4d96d3 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2548,77 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2564,77 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -11185,12 +11201,12 @@ index 45cb9d2..d4d96d3 100644
 +                pgoWriteAll();
 +#else
 +                __gcov_dump();
- #endif
--        SetTargetFPS(60);
++#endif
 +                std::fprintf(stderr, "[pgo] perfil gravado aos %d s\n", at);
 +                std::_Exit(0);
 +            }).detach();
-+#endif
+ #endif
+-        SetTargetFPS(60);
 +        mksm_det::registra(m_memory.getRDRAM(), m_memory.getScratchpad(), m_memory.getIOPRAM()); // PLANO_ONLINE.md, O1
 +        // Test harness: PS2X_DUMP_RAM_AT="70,74" writes ram_<s>.bin (32 MB) and vu1_<s>.bin at those seconds.
 +        if (const char *dumpAt = std::getenv("PS2X_DUMP_RAM_AT"))
@@ -11222,7 +11238,7 @@ index 45cb9d2..d4d96d3 100644
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -757,6 +2639,49 @@ bool PS2Runtime::initialize(const char *title)
+@@ -757,6 +2655,49 @@ bool PS2Runtime::initialize(const char *title)
      return false;
  }
  
@@ -11272,7 +11288,7 @@ index 45cb9d2..d4d96d3 100644
  bool PS2Runtime::loadELF(const std::string &elfPath)
  {
      configureIoPathsFromElf(elfPath);
-@@ -972,8 +2897,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2913,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -11283,7 +11299,7 @@ index 45cb9d2..d4d96d3 100644
      }
  
      LoadedModule module;
-@@ -1003,6 +2928,10 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -1003,6 +2944,10 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
  
      m_iopSubsystem->reset();
  
@@ -11294,7 +11310,7 @@ index 45cb9d2..d4d96d3 100644
      ps2_game_overrides::applyMatching(*this,
                                        elfPath,
                                        m_cpuContext.pc,
-@@ -2214,6 +4143,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +4159,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -11306,7 +11322,7 @@ index 45cb9d2..d4d96d3 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +4294,16 @@ void PS2Runtime::run()
+@@ -2360,13 +4310,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -11323,7 +11339,7 @@ index 45cb9d2..d4d96d3 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4325,50 @@ void PS2Runtime::run()
+@@ -2388,9 +4341,50 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -11375,7 +11391,7 @@ index 45cb9d2..d4d96d3 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4379,235 @@ void PS2Runtime::run()
+@@ -2401,25 +4395,235 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -11625,7 +11641,7 @@ index 45cb9d2..d4d96d3 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4618,199 @@ void PS2Runtime::run()
+@@ -2430,21 +4634,199 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -11834,7 +11850,7 @@ index 45cb9d2..d4d96d3 100644
  
          if (WindowShouldClose())
          {
-@@ -2455,6 +4821,7 @@ void PS2Runtime::run()
+@@ -2455,6 +4837,7 @@ void PS2Runtime::run()
      }
  
      requestStop();
@@ -11842,7 +11858,7 @@ index 45cb9d2..d4d96d3 100644
      if (gameThread.joinable())
      {
          gameThread.join();
-@@ -2470,3 +4837,37 @@ void PS2Runtime::run()
+@@ -2470,3 +4853,37 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }

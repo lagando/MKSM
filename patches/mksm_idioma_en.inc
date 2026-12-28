@@ -141,7 +141,7 @@ Refazer a árvore (restam %d) = Reset the tree (%d left)
 Refazer a árvore: X de novo para confirmar = Reset the tree: X again to confirm
 1 ponto por nível e por chefe derrotado   ·   refazer: 1 por save, +1 na sala final = 1 point per level and per defeated boss   ·   reset: 1 per save, +1 in the final room
 Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar = Up/Down: choose   X: confirm   R1: tree   O or R3: close
-Cima/Baixo: escolher   X: confirmar   R1: árvore   O ou R3: fechar   (o outro jogador: R3 no controle dele) = Up/Down: choose   X: confirm   R1: tree   O or R3: close   (the other player: R3 on their controller)
+O outro jogador: R3 no controle dele = The other player: R3 on their controller
 
 # Aba Árvore
 Nível %d   ·   %s   ·   Região: %s = Level %d   ·   %s   ·   Region: %s

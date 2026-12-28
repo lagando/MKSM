@@ -4,7 +4,7 @@ Pedido do usuário (27/12): no Windows o jogo ainda engasga um pouco; quando alg
 
 Formato dos outros planos: tarefas na ordem, uma por vez, cada uma com o que fazer, como verificar e quando está pronta. Ao terminar, marque `[x]` aqui e no `ROTEIRO.md` e anote o que mediu.
 
-## 0. Situação em 28/12: feito no código, falta publicar
+## 0. Situação em 28/12: feito no código e enviado ao GitHub, falta publicar
 
 **Pedidos que mudaram o plano (27/12):** o código comprido não é problema (some só a volta do código de resposta); o desempenho é para **PC fraco**, porque no do usuário já roda bem; nas primeiras telas só o anfitrião aperta; o L3 do jogador 2 também liga o RPG; sai a defesa automática do jogador 2 no direcional para cima; poder extra só no L3, escolhido na árvore; uma opção abaixo do Mínimo e uma no meio.
 
@@ -43,6 +43,7 @@ Formato dos outros planos: tarefas na ordem, uma por vez, cada uma com o que faz
 
 ### [x] M1 Pegar qualquer habilidade
 - **Feito (27/12):** o número do nó vai em 2 bytes; o autoteste confere a ida e volta dos 744. `kProto = 8`. Dois jogos em Ko-op com RPG: os dois pegam nós na árvore, 77 conferências de memória, 0 dessincronias.
+- **Refazer a árvore (28/12):** o convidado pega dois poderes, refaz a árvore, pega de novo e usa o do L3; as duas telas mostram os mesmos pontos e o mesmo poder, 73 conferências, 0 dessincronias. O anfitrião refazendo passa pelo mesmo caminho (`aplicaAcao`), mas não foi testado.
 - **Fazer:** o pacote já tem o segundo byte livre, então o tamanho não muda.
   1. `ps2_runtime.cpp`, `rpgTakeNode`: `mksm_online::acao(mksm_online::kAcaoNo, node & 0xFF, node >> 8)`.
   2. `mksm_online.cpp`, `aplicaAcao`: `mksm_rpg::takeNode(jogador, e.b[7] | e.b[8] << 8)`.
