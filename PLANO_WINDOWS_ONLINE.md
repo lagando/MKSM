@@ -4,7 +4,7 @@ Pedido do usuário (27/12): no Windows o jogo ainda engasga um pouco; quando alg
 
 Formato dos outros planos: tarefas na ordem, uma por vez, cada uma com o que fazer, como verificar e quando está pronta. Ao terminar, marque `[x]` aqui e no `ROTEIRO.md` e anote o que mediu.
 
-## 0. Situação em 28/12: feito no código e enviado ao GitHub, falta publicar
+## 0. Situação em 28/12: feito e publicado na 2.2, falta o teste com um amigo
 
 **Pedidos que mudaram o plano (27/12):** o código comprido não é problema (some só a volta do código de resposta); o desempenho é para **PC fraco**, porque no do usuário já roda bem; nas primeiras telas só o anfitrião aperta; o L3 do jogador 2 também liga o RPG; sai a defesa automática do jogador 2 no direcional para cima; poder extra só no L3, escolhido na árvore; uma opção abaixo do Mínimo e uma no meio.
 
@@ -14,7 +14,7 @@ Formato dos outros planos: tarefas na ordem, uma por vez, cada uma com o que faz
 | M5–M8 Conexão | Feito e testado com dois jogos; falta em dois PCs de verdade |
 | M9 PC fraco (era o turbo do notebook) e M10 cortes no desenho | Feito e medido |
 | M11 Queda ao carregar um save state | Feito |
-| M12 Publicar | Medido no Linux, PGO dos dois sistemas, pastas portáteis e zips prontos (28/12). **Falta o usuário:** publicar e o teste com um amigo |
+| M12 Publicar | Medido no Linux, PGO dos dois sistemas, pastas portáteis e zips prontos, 2.2 publicada (28/12). **Falta o usuário:** o teste com um amigo |
 
 **Respondido no Linux do usuário (28/12, tarde):** o Linux não perdeu, ganhou 9% na luta mais pesada (70,9 → 77,3 sem limite) e 5% no R5; replays e testes iguais; online, RPG e saída conferidos. Dois defeitos só do Linux apareceram e foram corrigidos: o instalador compilava o motor em `-O1` (+19% para quem instala pelo zip) e, sem Vulkan, as quatro faixas de desenho dividiam um núcleo (1.113 → 74 ms por quadro). Números: `ESTADO.md`, "28/12 (tarde)".
 
@@ -159,7 +159,7 @@ Formato dos outros planos: tarefas na ordem, uma por vez, cada uma com o que faz
 ### [ ] M12 Medir, publicar e testar com um amigo
 - **Feito em 28/12:** notas (`notas/release_2.2.md`), README, `ARQUITETURA.md`, LEIA-ME das pastas e os commits. No caminho, dois defeitos do pacote do Windows: o `Instalar.bat` falhava no meio da compilação em pasta com espaço ou acento (o GCC do kit escreve o caminho sem aspas), e agora avisa antes de começar; e o LEIA-ME falava do `Jogar-online.bat`, que não ia no zip.
 - **Feito no Linux em 28/12 (tarde):** medida (o Linux ganhou 9% na luta mais pesada), PGO dos dois sistemas, online e RPG entre Linux e Windows (Wine), pastas portáteis e zips em `dist/`. Números e os dois defeitos só do Linux que apareceram: `ESTADO.md`, "28/12 (tarde)".
-- **Falta (usuário):** publicar o release e o teste com um amigo.
+- **Publicada pelo usuário em 28/12 às 19:15** (tag `v2.2`). **Falta (usuário):** o teste com um amigo.
 - **Pronto quando:** o usuário (Linux) hospeda, um amigo no Windows entra só com o convite e os dois jogam uma fase no RPG: pegam e refazem habilidades, usam o L3, salvam, fecham e voltam com tudo no lugar.
 
 ## 6. Medidas de 27/12 (referência para comparar)
@@ -182,4 +182,4 @@ Por quadro: `GSHwWorker` 17,9 ms, VU1 14,9 ms, `GSFrontend` em 85%. Dentro da `G
 3. **Depois:** M7, M8. M10 e M11 podem entrar em qualquer ponto, porque não mexem na rede.
 4. **Fechar:** M12.
 
-**Do usuário:** publicar a 2.2 e o teste com um amigo em outra casa (M12). O serviço de encontro ficou com os públicos e grátis; um servidor próprio só compensa se a M8 virar problema de verdade.
+**Do usuário:** o teste com um amigo em outra casa (M12). O serviço de encontro ficou com os públicos e grátis; um servidor próprio só compensa se a M8 virar problema de verdade.
