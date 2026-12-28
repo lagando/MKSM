@@ -22,7 +22,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 **Os 5 critérios do "pronto de verdade":**
 1. História inteira com os 4 monges e os 4 do Versus: **feito** (zerada com o Johnny Cage, 100%, 03/12).
 2. Os outros lutadores zeram ao menos no Ko-op com um dos 8: **falta o usuário jogar** (nos testes automáticos todos chegam à primeira sala e lutam; zerar só jogando).
-3. 60 quadros/s na máquina do usuário: **Linux feito** (59–60 na gameplay e nas lutas, a do Sub-Zero também; só a chegada do Raiden cai para ~35 por alguns segundos). **Windows:** primeira luta 58,5 e luta pesada 38 na última medida do usuário (09/12), antes do JIT novo da VU1, que no Wine deu +19%: medido de novo em 27/12, na luta mais pesada: 54,4; **28/12: 60,0** com as mudanças da 2.2 (`PLANO_WINDOWS_ONLINE.md` M9).
+3. 60 quadros/s na máquina do usuário: **Linux feito** (59–60 na gameplay e nas lutas, a do Sub-Zero também; e desde a 2.2 também na chegada do Raiden, 28/12). **Windows:** primeira luta 58,5 e luta pesada 38 na última medida do usuário (09/12), antes do JIT novo da VU1, que no Wine deu +19%: medido de novo em 27/12, na luta mais pesada: 54,4; **28/12: 60,0** com as mudanças da 2.2 (`PLANO_WINDOWS_ONLINE.md` M9).
 4. RPG balanceado: **falta o usuário jogar** um RPG do começo e ajustar (`PLANO_ARVORE.md` T8).
 5. Instalação do zero pelos zips: **Linux feito** (22/12); **Windows feito** (2.1.1, conferido em 27/12, W9).
 

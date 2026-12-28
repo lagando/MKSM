@@ -67,7 +67,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Música e falas (ADX) | ✅ Funcionando |
 | GS na GPU (Vulkan) | ✅ Renderizador novo por lotes em 2x por padrão (mipmap por pixel); o antigo, exato, fica em `PS2X_GS_HW=0` |
 | VU1 numa thread própria, JIT x86-64 | ✅ Funcionando |
-| Velocidade cheia (60 campos/s) | 🟡 Velocidade certa em tudo (sem câmera lenta). Num i7-7700HQ com GTX 1050, a gameplay e as lutas rodam a 59–60 quadros/s, no Linux e no Windows; a chegada do Raiden ainda cai por alguns segundos. Em PC fraco o jogo continua a 60 e mostra menos imagens: na luta mais pesada, 30 a 50 por segundo com placa Intel e 2 núcleos, 6 a 13 sem Vulkan (30 a 39 nos menus) ([`PLANO_WINDOWS_ONLINE.md`](PLANO_WINDOWS_ONLINE.md)) |
+| Velocidade cheia (60 campos/s) | 🟡 Velocidade certa em tudo (sem câmera lenta). Num i7-7700HQ com GTX 1050, a gameplay e as lutas rodam a 59–60 quadros/s, no Linux e no Windows; a chegada do Raiden também, desde a 2.2 (medido no Linux). Em PC fraco o jogo continua a 60 e mostra menos imagens: na luta mais pesada, 30 a 50 por segundo com placa Intel e 2 núcleos, 6 a 13 sem Vulkan (30 a 39 nos menus) ([`PLANO_WINDOWS_ONLINE.md`](PLANO_WINDOWS_ONLINE.md)) |
 | Filmes CRI (FMV) | ✅ Abertura e os 8 filmes tocam; Start pula |
 | Memory card (salvar e carregar) | ✅ Funcionando (arquivos em `extraido_full/mc0/`) |
 | Som na gameplay | ✅ 48 kHz sem distorção; eco (reverb) do SPU2 aproximado (`PS2X_REVERB`) |
@@ -77,7 +77,7 @@ Isto **não é um emulador** e **não é um remaster**. O código MIPS do jogo (
 | Build para Windows | 🟡 Compila no próprio Windows com o kit do zip (`Instalar.bat`) ou a partir do Linux (`scripts/build_windows.sh`); jogado num Windows de verdade (60 quadros/s, também nas lutas pesadas); abre também sem Vulkan (desenho pelo processador, ~3× mais rápido desde a 2.2) |
 | Chão, paredes e raios de luz no Goro's Lair | ✅ Como no original (o VIF agora anda na frente da VU1: o jogo manda as cores de cada lote logo depois de começá-lo) |
 | Liu Kang girando parado (uma instrução MMI do R5900 lia o registrador errado) | ✅ Corrigido |
-| Momentos pesados da cutscene (chegada do Raiden) | 🟡 Caem para ~35 quadros/s por alguns segundos, nos dois renderizadores (limite do EE/VU1, N20) |
+| Momentos pesados da cutscene (chegada do Raiden) | ✅ Desde a 2.2 ficam em 59–60 quadros/s no Linux com a GTX 1050 (antes caíam por alguns segundos) |
 | Lutadores | ✅ Os 8 liberados no Versus, e Sub-Zero e Scorpion na seleção da história (`MKSM_VERSUS_TODOS=0` volta às liberações originais); 73 lutadores (Versus, chefes como Shao Kahn, Goro e Shang Tsung, inimigos e personagens cortados) podem ser escolhidos para um jogo novo de história ou Ko-op com **L2/R2** na tela de dificuldade; todos zeram a história (ver [Testes dos lutadores](#testes-dos-lutadores), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
 | Tela cheia | ✅ F11, ou "Tela cheia" na aba Gráfico do R3 (fica no `mksm.ini`) |
 | Janela | ✅ Título "Mortal Kombat Shaolin Monks RPG" e o dragão do ícone do save do jogo como ícone |

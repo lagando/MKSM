@@ -67,7 +67,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Music and voices (ADX) | ✅ Working |
 | GS on the GPU (Vulkan) | ✅ New batching renderer at 2x by default (per-pixel mipmaps); the old exact renderer stays behind `PS2X_GS_HW=0` |
 | VU1 on its own thread, x86-64 JIT | ✅ Working |
-| Full speed (60 fields/s) | 🟡 Right speed everywhere (no slow motion). On an i7-7700HQ with a GTX 1050, gameplay and fights run at 59–60 frames/s, on Linux and on Windows; Raiden's arrival still drops for a few seconds. On a weak PC the game stays at 60 and shows fewer pictures: in the heaviest fight, 30 to 50 per second with Intel graphics and 2 cores, 6 to 13 without Vulkan (30 to 39 in the menus) ([`PLANO_WINDOWS_ONLINE.md`](PLANO_WINDOWS_ONLINE.md)) |
+| Full speed (60 fields/s) | 🟡 Right speed everywhere (no slow motion). On an i7-7700HQ with a GTX 1050, gameplay and fights run at 59–60 frames/s, on Linux and on Windows; Raiden's arrival too since 2.2 (measured on Linux). On a weak PC the game stays at 60 and shows fewer pictures: in the heaviest fight, 30 to 50 per second with Intel graphics and 2 cores, 6 to 13 without Vulkan (30 to 39 in the menus) ([`PLANO_WINDOWS_ONLINE.md`](PLANO_WINDOWS_ONLINE.md)) |
 | CRI movies (FMV) | ✅ Intro and all 8 movies play; Start skips |
 | Memory card (save and load) | ✅ Working (files in `extraido_full/mc0/`) |
 | Gameplay sound | ✅ 48 kHz without warble; SPU2 reverb approximated (`PS2X_REVERB`) |
@@ -77,7 +77,7 @@ This is **not an emulator** and **not a remaster**. The game's MIPS code (its EL
 | Windows build | 🟡 Builds on Windows itself with the zip's kit (`Instalar.bat`) or from Linux (`scripts/build_windows.sh`); played on real Windows (60 frames/s, heavy fights included); also opens without Vulkan (CPU drawing, ~3× faster since 2.2) |
 | Floors, walls and light rays in Goro's Lair | ✅ As in the original (the VIF now runs ahead of VU1: the game sends each batch's colors right after starting it) |
 | Liu Kang spinning while standing (an R5900 MMI instruction read the wrong register) | ✅ Fixed |
-| Heavy cutscene moments (Raiden arriving) | 🟡 Drop to ~35 frames/s for a few seconds, with both renderers (EE/VU1 limit, N20) |
+| Heavy cutscene moments (Raiden arriving) | ✅ Since 2.2 they hold 59–60 frames/s on Linux with the GTX 1050 (they used to drop for a few seconds) |
 | RPG mode (levels, passive tree and active skills) | 🟡 Implemented, Single Player and Ko-op, with the level and an XP bar on the HUD in the game's style (see [RPG mode](#rpg-mode-optional)); balance still being tested |
 | Fighters | ✅ All 8 unlocked in Versus, and Sub-Zero and Scorpion in the story character select (`MKSM_VERSUS_TODOS=0` restores the original unlocks); 73 fighters (Versus, bosses such as Shao Kahn, Goro and Shang Tsung, enemies and cut characters) can be picked for a new story or Ko-op game with **L2/R2** on the difficulty screen; all of them beat the story (see [Fighter testing](#fighter-testing), [`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md)) |
 | Fullscreen | ✅ F11, or "Fullscreen" in the R3 Graphics tab (remembered in `mksm.ini`) |

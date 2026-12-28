@@ -19,7 +19,8 @@
 
 ## Linux
 
-- **About 19% faster for everyone who installs from the zip:** until 2.1.1 the Linux installer built the game's engine without full optimization (the Windows one always had it). Heaviest fight, without the 60 limit, on an i7-7700HQ with a GTX 1050: 62 → 74 game steps per second. Unpack 2.2 in a new folder and install it there. To keep your saves, copy `jogo/mc0`, `mksm.ini` and the `rpg_mc0_slot*.ini` files from the old `portatil/MKSM-linux` to the new one.
+- **About 19% faster for everyone who installs from the zip:** until 2.1.1 the Linux installer built the game's engine without full optimization (the Windows one always had it). Heaviest fight, without the 60 limit, on an i7-7700HQ with a GTX 1050: 62 → 74 game steps per second.
+- **Raiden's arrival** in the first stage holds 60 (it dropped to 51–57 for a few seconds).
 - **PCs without Vulkan:** the four drawing threads were sharing a single core. Heaviest fight: about 2 → 6 to 11 pictures per second (40 to 60 in the menus), with the game always at its normal speed.
 
 ## RPG
@@ -35,3 +36,7 @@
 - **`Jogar-online.bat` now comes with the Windows zip.**
 - **Small text in the pause menu:** the letters are no longer cut (it happened on some video cards, on both systems).
 - **Rare crash** right after loading a debug save state (F6), about 1 in 9 on Windows: fixed. The same fault could also happen while playing, on both systems.
+
+## Updating
+
+Unpack 2.2 in a **new folder** and run the installer there. To keep your saves, copy these from the old portable folder (`portatil/MKSM-linux` or `portatil/MKSM-windows`) to the new one: `jogo/mc0`, `mksm.ini`, and the `rpg_mc0_slot*.ini` and `lutadores_mc0_slot*.ini` files.
