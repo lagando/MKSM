@@ -5,6 +5,10 @@ $ErrorActionPreference = 'Stop'
 $Raiz = Split-Path -Parent $PSScriptRoot
 Set-Location $Raiz
 $Jobs = [Math]::Max(1, [Environment]::ProcessorCount)
+# O GCC do kit não funciona em pasta com espaço ou acento no caminho: avisa agora, e não no meio da compilação.
+if ($Raiz -notmatch '^[A-Za-z0-9_:\\.-]+$') {
+    throw "O caminho desta pasta tem espaço, acento ou símbolo, e o compilador não funciona assim:`n    $Raiz`nMova a pasta inteira para, por exemplo, C:\ShaolinMonksRPG e rode o Instalar.bat de lá. Depois de pronto, a pasta do jogo pode ir para qualquer lugar."
+}
 
 function Passo($texto) { Write-Host ""; Write-Host "== $texto" -ForegroundColor Yellow }
 function Rode($exe, [string[]]$argumentos) {
@@ -91,8 +95,10 @@ foreach ($f in 'lutador_novo.py', 'kleber_ps2.py', 'modelo_ps2.py', 'wad.py', 'p
 # lutadores prontos (mods\ do zip): sem Python nem Blender
 if (Test-Path mods) { Copy-Item mods "$Out" -Recurse -Force }
 
-# Atalho na pasta principal, para não precisar entrar em portatil\MKSM-windows.
-Set-Content -Path 'Jogar.bat' -Encoding ASCII -Value "@echo off`r`ncall `"%~dp0portatil\MKSM-windows\Jogar.bat`""
+# Atalhos na pasta principal, para não precisar entrar em portatil\MKSM-windows.
+foreach ($a in 'Jogar.bat', 'Jogar-online.bat') {
+    Set-Content -Path $a -Encoding ASCII -Value "@echo off`r`ncall `"%~dp0portatil\MKSM-windows\$a`""
+}
 
 Passo 'Limpando (apaga o kit e o que foi intermediário; o jogo fica em portatil\MKSM-windows)'
 # O jogo já está pronto: um erro aqui só deixa sobras. Remove-Item -Recurse às vezes falha com "o diretório não está

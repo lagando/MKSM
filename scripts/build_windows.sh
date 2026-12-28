@@ -84,14 +84,13 @@ crlf > "$OUT/Jogar-online.bat" <<'EOF'
 @echo off
 rem Ko-op online: os dois PCs com esta mesma versao e o proprio jogo. Quem hospeda e o jogador 1; quem entra, o 2, e joga
 rem com o cartao de memoria de quem hospeda (numa copia: o dele nao muda). Pela internet, sem mexer no roteador: quem
-rem hospeda manda o codigo de convite da janela (ja copiado); quem entra usa o codigo e manda de volta o de resposta, que
-rem quem hospeda cola na janela (Ctrl+V). Deixe o Windows liberar o MKSM.exe na rede quando ele perguntar. Dentro do
-rem jogo da para fazer o mesmo: F1, aba Online.
+rem hospeda manda o codigo de convite da janela (ja copiado) e quem entra cola o codigo na janela dele (Ctrl+V). Se o
+rem firewall do Windows nao liberou o jogo, a janela pede: Enter e Sim. Dentro do jogo da para fazer o mesmo: F1, aba Online.
 setlocal
 set "D=%~dp0"
 echo Ko-op online
 echo   H = hospedar: voce e o jogador 1; a janela mostra o codigo de convite para mandar ao amigo
-echo       (na primeira vez, o Windows pergunta se libera o MKSM.exe na rede: clique em Permitir)
+echo       (na primeira vez, a janela pede para liberar o firewall: aperte Enter e clique em Sim)
 echo   E = entrar: o amigo hospeda e te manda o codigo de convite; voce cola na janela do jogo (Ctrl+V) e e o jogador 2
 choice /c HE /m "Hospedar ou entrar"
 if errorlevel 2 goto entrar
@@ -215,19 +214,21 @@ COMO JOGAR
 
 PRECISA
   Windows 10 ou 11, 64 bits, com driver de vídeo atualizado (Vulkan e OpenGL: NVIDIA, AMD ou Intel).
-  Sem Vulkan, ponha PS2X_GS_HW=0 no mksm.ini (renderizador antigo, só na resolução do PS2).
+  Sem Vulkan, o jogo desenha pelo processador (na resolução do PS2), com menos imagens por segundo.
 
 CONTROLES
   Controle (gamepad): funciona direto; um segundo controle joga como jogador 2.
-  Teclado (só jogador 1):
-    Setas ou WASD = direcional        Enter = Start       Tab = Select
-    X ou Espaço = X                   C ou Esc = Círculo
-    Z = Quadrado                      V = Triângulo
-    Q/E = L1/R1, Shift esquerdo/direito = L2/R2
+  Teclado, jogador 1:
+    WASD = andar (analógico)          Setas = direcional
+    K ou Espaço = X                   L ou Esc = Círculo
+    J = Quadrado                      I = Triângulo
+    Q/E = L1/R1, Shift esquerdo/direito = L2/R2, F2 = L3
+    Enter = Start                     Tab = Select
+  Teclado, jogador 2: 8 5 4 6 do teclado numérico = andar; N = X, M = Círculo, H = Quadrado, U = Triângulo;
+    Y/O = L1/R1, B/P = L2/R2, 0 do numérico = L3; Enter e + do numérico = Start e Select
   Para trocar os botões: F1 (ou R3 nos menus), L1/R1 até a aba Controles.
   Jogador 2 (controle genérico com botões trocados): aperte o R3 do controle 2 nos menus ou na pausa,
-  a janela abre nos botões dele. Controle 2, direcional para cima: liga/desliga a defesa contínua
-  (como segurar L2), para jogar o Ko-op com um controle só.
+  a janela abre nos botões dele. Um teclado e um controle bastam para dois (aba Controles, dispositivo).
   F1 = menu Gráfico    F11 = tela cheia    F10 = salva a tela em capturas\
 
 CONFIGURAÇÃO
@@ -237,15 +238,16 @@ CONFIGURAÇÃO
   telas do RPG). Outro idioma: na pasta idiomas/, copie o en_modelo.txt para <código>.txt (ex.: es.txt) e
   traduza o lado direito das linhas; os textos do jogo entram no mesmo arquivo (números em jogo_original.txt).
   Falas e narração: preencha o "traducao" em idiomas/falas_pt.json (ou falas_es.json) e abra o jogo de novo.
-  PC com placa de vídeo fraca: no menu Gráfico, ponha a Predefinição em "Mínimo".
+  PC fraco: no menu Gráfico, desça a Predefinição: Alto, Médio, Mínimo e "PC fraco (30 imagens/s)". O jogo fica na
+  velocidade certa: quando o PC não dá conta de desenhar tudo, ele mostra menos imagens em vez de ficar em câmera lenta.
 
 MODO RPG (opcional, só em jogo novo)
   Single Player ou Ko-op -> personagem -> na escolha de dificuldade, cursor no HARD e aperte L3
-  (F2 no teclado): aparece "RPG" ao lado do Hard. O jogo fica sempre no Hard, com inimigos mais fortes.
+  (F2 no teclado): aparece "RPG" ao lado do Hard (no Ko-op, qualquer um dos dois liga). O jogo fica sempre no Hard, com inimigos mais fortes.
   Matar inimigos dá XP: o nível aparece acima do "EXP" (no Ko-op, um para cada jogador).
   Subiu de nível (ou derrotou um chefe): pausa (Select) e R3 (ou F1), aba Árvore: direcional ou analógico esquerdo
-  escolhe, X pega o nó, analógico direito dá zoom. Algumas pontas dão habilidades ativas: na luta, L3 e R3 usam
-  (o HUD mostra embaixo da barra de vida; a aba RPG escolhe qual vai em cada botão).
+  escolhe, X pega o nó, analógico direito dá zoom. Algumas pontas dão habilidades ativas: na luta, o L3 usa
+  (o HUD mostra embaixo da barra de vida). A primeira vai sozinha para o L3; para trocar, aperte X em cima de outra já pega.
   Cada lutador começa na região dele; só se pega um nó ligado a outro já pego. Refazer a árvore: 1 vez por save
   (aba RPG), e mais 1 ao abrir a sala final. No Ko-op, cada jogador abre a janela com o R3 do próprio controle.
   Na tela Load Game, os saves RPG mostram "RPG · Nível N". Um save RPG continua RPG; gravar um jogo normal
@@ -279,12 +281,17 @@ SAVES
 KO-OP ONLINE (beta)
   Os dois PCs com esta mesma versão (Windows com Linux funciona) e cada um com o próprio jogo. Quem hospeda é o jogador 1.
   Hospedar: Jogar-online.bat e H (ou F1, aba Online, Hospedar). A janela mostra o código de convite (já copiado):
-  mande ao amigo; quando ele mandar o código de resposta, cole na janela com Ctrl+V. Deixe o firewall liberar o MKSM.exe
-  (Permitir, em redes privadas; se não perguntou ou você negou: Segurança do Windows, Firewall, Permitir um aplicativo).
-  Entrar: Jogar-online.bat e E (ou F1, aba Online, Entrar), cole o convite com Ctrl+V e mande de volta o código de
-  resposta que a janela mostrar. Na mesma rede, dá para colar o endereço de quem hospeda no lugar do convite.
-  O amigo joga com o cartão e as configurações de quem hospeda (numa cópia). No canto: ping e atraso.
-  Se não conectar: com CGNAT dos dois lados (alguns 4G e operadoras), use IPv6 ou abra a porta UDP 47800 de quem hospeda.
+  mande ao amigo e espere com ela aberta. Cada sala tem um código novo.
+  Entrar: Jogar-online.bat e E (ou F1, aba Online, Entrar) e cole o convite com Ctrl+V. É só isso: não precisa mandar
+  código de volta. Na mesma rede, dá para colar o endereço de quem hospeda no lugar do convite.
+  Firewall: se o Windows ainda não liberou o jogo, a janela pede, dos dois lados: aperte Enter e clique em Sim. Pergunta de
+  novo até você aceitar; sem a senha de administrador, Backspace segue assim mesmo (e pode não conectar).
+  Do aviso do memory card até a escolha dos personagens, só quem hospeda aperta os botões; depois, cada um com o seu.
+  O amigo joga com o cartão, os lutadores novos e as configurações de quem hospeda (numa cópia). O modo RPG funciona igual
+  ao Ko-op no sofá: qualquer um dos dois liga, e cada um tem a sua árvore. No rodapé: ping e atraso.
+  Se não conectar: a janela diz o que falta, e o online.log (ao lado do mksm.ini) guarda o motivo: mande os dos dois PCs.
+  Com CGNAT dos dois lados (alguns 4G e operadoras): instalem os dois o Tailscale (tailscale.com/download, grátis), entrem na
+  mesma conta ou convidem um ao outro, e abram uma sala nova.
   Versões diferentes não conectam: a janela avisa.
 EOF
 crlf > "$OUT/TESTAR.txt" <<'EOF'
@@ -292,9 +299,10 @@ Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou
 
 1. Abrir: dois cliques em Jogar.bat. Abre a janela, toca a abertura, chega ao menu.
 2. Controle: o gamepad mexe no menu. F11 tela cheia. F1 abre o menu Gráfico.
-3. Desempenho: menu Gráfico > Predefinição. "Alto" num PC bom, "Leve" ou "Mínimo" num fraco.
+3. Desempenho: menu Gráfico > Predefinição. "Alto" num PC bom, "Mínimo" ou "PC fraco (30 imagens/s)" num fraco.
 4. Modo RPG: Single Player > personagem > dificuldade: cursor no Hard, L3 (F2) mostra "RPG".
-   Matar inimigos enche a barra de XP acima do EXP. Subiu de nível: aviso no meio da tela; Select, R3, aba RPG, gastar ponto.
+   Matar inimigos enche a barra de XP acima do EXP. Subiu de nível: aviso no meio da tela; Select, R3, aba Árvore, X pega um nó.
+   Poder (nó da ponta): X nele de novo põe no L3; na luta, L3 usa.
 5. Lutador novo: Sub-Zero e Scorpion já aparecem na seleção. Na tela de dificuldade, L2/R2 escolhe
    qualquer um dos 73, e os lutadores novos depois deles (segure para passar rápido; a situação aparece embaixo do nome).
    Na fase: golpes (quadrado, triângulo, bola), especiais (R1 + botão), lista em Start > Moves.
@@ -303,12 +311,13 @@ Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou
    fatalities do Kung Lao (L1 com a barra cheia).
 6. Ko-op: dois controles, Ko-op, cada um escolhe o lutador com L2/R2 no próprio controle (recomendado: um dos dois
    com Liu Kang, Kung Lao, Sub-Zero ou Scorpion, por causa dos trechos de Brutality/Multality).
-   Controle 2 com botões trocados: R3 nele abre a aba Controles dele. Cima no controle 2: defesa contínua.
+   Controle 2 com botões trocados: R3 nele abre a aba Controles dele.
 7. Versus: todos os 8 lutadores liberados.
 8. Save: salvar num slot, fechar, abrir, Load Game. O slot RPG mostra "RPG · Nível N".
-9. Ko-op online (com um amigo; os dois com esta mesma versão, Windows ou Linux): Jogar-online.bat, um hospeda (H) e o
-   outro entra (E); troquem os códigos com Ctrl+V. Joguem uma fase inteira. No canto aparecem o ping e o atraso; se
-   "DESSINCRONIA" aparecer toda hora ou o jogo travar, tire print (F10) e conte em que ponto foi.
+9. Ko-op online (com um amigo; os dois com esta mesma versão, Windows ou Linux): Jogar-online.bat, um hospeda (H) e manda
+   o convite; o outro entra (E) e cola (Ctrl+V). Liguem o RPG (L3 no Hard), gastem pontos e usem o poder do L3. Joguem uma
+   fase inteira. No rodapé aparecem o ping e o atraso; se "DESSINCRONIA" aparecer toda hora ou o jogo travar, tire print
+   (F10), conte em que ponto foi e mande o online.log dos dois PCs.
 
 Se der erro ou fechar sozinho: mande print e diga em que passo foi.
 EOF

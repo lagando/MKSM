@@ -24,6 +24,8 @@
 #   PS2X_GS_CSR_LAG=0     o jogo espera o GS terminar cada quadro (mais lento; só para comparar)
 #   PS2X_GS_HW=0          renderizador antigo, só na resolução do PS2 (o padrão é o novo, por lotes, em 2x)
 #   PS2X_SCALE=2          resolução interna do renderizador novo: 1 a 4 (padrão 2)
+#   PS2X_DRAW_SKIP=2      até 30 imagens por segundo, com o jogo na velocidade certa (PC fraco); 1 = o padrão, até 60 e menos
+#                         quando o PC não dá conta (o menu: "Imagens por segundo")
 #   PS2X_GS_HW_THREAD=0   renderizador novo numa thread só (o padrão usa uma thread a mais com 4+ núcleos lógicos)
 #   PS2X_WIDESCREEN=1     tela 16:9 (o 3D ganha campo nas laterais; o 2D estica; os filmes ficam 4:3)
 #   MKSM_BLOOM=1         liga o brilho (bloom) do jogo; desligado por padrão: numa placa como a GTX 1050 ele derruba a luta do Evil Monastery para ~33 quadros/s

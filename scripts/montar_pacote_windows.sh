@@ -49,7 +49,7 @@ find "$BW/pgo" -maxdepth 1 -name "*.gcda" ! -name "#*" -exec cp {} "$P/vendor/pg
   grep -rhoE '\bvk[A-Z][A-Za-z0-9]+\(' "$P/vendor/PS2Recomp/ps2xRuntime/src" | tr -d '(' | sort -u; } > "$P/vendor/vulkan-1.def"
 mkdir -p "$P/vendor/modelo_portatil"
 # medição e roteiro de teste ficam fora do release
-for f in Jogar.bat LEIA-ME.txt; do cp "$RAIZ/portatil/MKSM-windows/$f" "$P/vendor/modelo_portatil/"; done
+for f in Jogar.bat Jogar-online.bat LEIA-ME.txt; do cp "$RAIZ/portatil/MKSM-windows/$f" "$P/vendor/modelo_portatil/"; done
 sed -i '/Jogar-medindo/,/amostras_windows/d' "$P/vendor/modelo_portatil/LEIA-ME.txt"
 { echo "# Configuração do jogo: tire o # da frente de uma linha VAR=valor para usar."
   sed -n '3,/^set -euo/{/^#/p}' scripts/jogar.sh; } | sed 's/$/\r/' > "$P/vendor/modelo_portatil/mksm.ini"
