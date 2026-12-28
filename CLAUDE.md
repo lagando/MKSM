@@ -9,7 +9,7 @@
 2. **[`PLANO_DESEMPENHO.md`](PLANO_DESEMPENHO.md):** o plano de execução. Leia as seções 1 a 4 (regras, mapa, rotinas com comandos prontos, armadilhas) e faça as tarefas da seção 6 **na ordem, uma por vez**, seguindo o formato de cada uma (o que fazer, como verificar, quando está pronta). Marque `[x]` e anote os números medidos na tarefa ao terminar.
 3. **[`PLANO_RPG.md`](PLANO_RPG.md):** o plano do modo RPG opcional (mesmo formato: tarefas na ordem; com o modo desligado, o jogo não pode mudar).
 4. **[`PLANO_PERSONAGENS.md`](PLANO_PERSONAGENS.md):** lutadores do Versus (todos liberados) e o plano para jogá-los na história.
-5. **[`PLANO_AJUSTES.md`](PLANO_AJUSTES.md):** o que os testes do usuário de 03/12 pediram (Raiden, golpes no ar, largar arma, golpes do Jax na Sonya, golpe à distância, fatality no Goro e no Shao Kahn, sala da fatality, Multality do Johnny Cage, estátuas da Warrior Shrine), mesmo formato. É o próximo trabalho (`ROTEIRO.md`, item A).
+5. **[`PLANO_AJUSTES.md`](PLANO_AJUSTES.md):** o que os testes do usuário de 03/12 pediram (Raiden, golpes no ar, largar arma, golpes do Jax na Sonya, golpe à distância, fatality no Goro e no Shao Kahn, sala da fatality, Multality do Johnny Cage, estátuas da Warrior Shrine), mesmo formato. Quase todo feito (`ROTEIRO.md`, item A).
 6. **[`PLANO_CORRECOES.md`](PLANO_CORRECOES.md):** save state de depuração, trava da Wu Shi, HUD, escurecimento e a luta lenta contra o Sub-Zero (resolvidos); sobra a textura parada, que espera um save do usuário (mesmo formato).
 7. **[`PLANO.md`](PLANO.md):** histórico encerrado em 13/11, com a evidência de cada correção (seção 5A = fase 3D, GS, bloom). Consulte; não é mais o plano.
 8. **[`MODDING.md`](MODDING.md):** endereços e formatos do jogo.
@@ -20,6 +20,7 @@
 14. **[`PLANO_KLEBER.md`](PLANO_KLEBER.md):** o Kleber, personagem 3D do usuário: primeiro o visual no corpo do Homem de Terno (ou Goro 2º, ou Kabal), depois animações e ataques novos.
 15. **[`GUIA_PERSONAGEM_NOVO.md`](GUIA_PERSONAGEM_NOVO.md):** receita geral para pôr um personagem 3D novo no jogo (avaliar, preparar no Blender, WAD, texturas, modelo, animações), com comandos e armadilhas. Atualize quando um passo novo funcionar.
 16. **[`PLANO_LUTADORES_NOVOS.md`](PLANO_LUTADORES_NOVOS.md):** lutadores novos em números novos (92 em diante, o objetivo é 200+), sem trocar nenhum do jogo: camada de mod do WAD e tabelas realocadas. O Kleber é o primeiro.
+17. **[`PLANO_WINDOWS_ONLINE.md`](PLANO_WINDOWS_ONLINE.md):** RPG funcionando no online, conexão com um código só, firewall do Windows e o jogo liso em PC fraco. Feito no código em 28/12; falta medir no Linux, publicar e testar com um amigo (M12; `ROTEIRO.md`, item M).
 10. **[`ESTADO.md`](ESTADO.md):** resumo do estado, o mais novo no topo. Notas da próxima versão em [`notas/`](notas/).
 
 **Mantenha o `ARQUITETURA.md` atualizado:** se você mudar threads, locks, o caminho de um quadro, interfaces ou descobrir uma armadilha nova, atualize a seção certa no mesmo commit.
@@ -56,7 +57,7 @@ PS2Recomp/out/build/ps2xTest/ps2x_gs_replay gsrec/menu.gsr --repeat 2
 cd PS2Recomp && MKSM_SKIP_INTRO=1 MKSM_AUTO_PAD=xs ./out/build/ps2xRuntime/ps2EntryRunner ../extraido_full/SLUS_210.87
 ```
 
-- `ps2x_tests` sem argumentos roda todas as suítes (de dentro de `PS2Recomp/`: 462 passam, 3 falhas conhecidas, ver R3 no `PLANO_DESEMPENHO.md`; da raiz, o teste de macros da VU0 não acha o `instructions.h` e falha também); com nomes, só essas suítes.
+- `ps2x_tests` sem argumentos roda todas as suítes (de dentro de `PS2Recomp/`: 463 passam, 3 falhas conhecidas, ver R3 no `PLANO_DESEMPENHO.md`; da raiz, o teste de macros da VU0 não acha o `instructions.h` e falha também); com nomes, só essas suítes.
 - `ps2x_gs_replay` reproduz quadros gravados sem o jogo; ver `ARQUITETURA.md` §6.
 - Save state de depuração: F5 (salva) e F6 (carrega), ligado em todo build (`MKSM_SAVESTATE=0` desliga), em `savestate.bin`; `scripts/teste_savestate.sh menu` testa sem teclado (`ARQUITETURA.md` §9).
 - Testar lutadores perto de inimigos: `MKSM_SALA=0x61 MKSM_LUTADOR=n` começa o jogo novo na sala do tutorial de defesa (um Oni); fatality a partir de um save: `scripts/teste_fatality.sh` (`ARQUITETURA.md` §6). Com a tela apagada (economia de energia), a janela do jogo não abre: `kscreen-doctor --dpms on`.

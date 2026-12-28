@@ -43,6 +43,7 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 | 07/12 | Medida num Windows de verdade, com amostrador próprio: (1) o PGO do zip não valia (prefixo com barra invertida, `TO_NATIVE_PATH`); (2) alocação de memória de GPU por quadro (`pooledImage`, também melhora o Linux); (3) `thread_local` quente trocado pelo TEB/`TlsAlloc`; (4) `FastMutex`/`FastCondVar` com SRWLOCK e a VU1 girando até 100 µs antes de dormir | sala `0x61`: 51 → 59–60; `GSHwWorker` 14,3 → 10,1 ms; GS decodificando 11,3 → 8,9 ms. No Linux a primeira luta subiu de 52,5 para 55,0 | `60071ea` |
 | 07/12 | Save state ligado em todo build (o `mksm.ini` de pasta nova não tinha a linha) | F5/F6 no Windows | `7f0fe06` |
 | 07–08/12 | Clang/LLVM-MinGW como opção (`LLVM_MINGW=<pasta> scripts/build_windows.sh`), com PGO próprio; corrigida a queda no primeiro `vkResetCommandBuffer` (carga atrasada pelo `lld`) | Wine, primeira luta: GCC + PGO 44,2; Clang 39,9; Clang + PGO 42,2. **O GCC continua o padrão** | `89284d2`, `556f2ae` |
+| 27–28/12 | `PLANO_WINDOWS_ONLINE.md` M9–M11: triângulos parecidos num desenho só, paleta sem parar o desenho, atalho no escalonador do EE, menos despertares entre as threads, pulo de desenho quando não dá tempo, renderizador da CPU 3 a 4 vezes mais rápido, barreiras do Vulkan que a Intel entende, trava na memória dos JITs da VU0 e da VU1 (a queda de 1 em 9 ao carregar save state) | luta mais pesada 54,4 → 60,0 (GTX 1050); 42,5 → 60,0 (Intel, 2 núcleos); sem Vulkan 3,9 → 60,1 | versão 2.2 |
 | 08/12 | W1: perfil Wine × Linux na mesma luta (o código do jogo custa o mesmo; a diferença está nas bibliotecas do sistema); `GSHwWorker` fixa em núcleo; `ProcessPowerThrottling` desligado e `PS2X_PRIO`; amostrador `PS2X_AMOSTRAR` no `Jogar-medindo.bat` | Wine 45,0 → 46,7; Linux igual, GS ~1 ms mais leve | este commit |
 
 **Descartado:** trocar o compilador (medido em 08/12). O Clang continua nos scripts para comparar no futuro.
@@ -123,6 +124,7 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 - **09/12, noite, Windows com o zeramento em linha:** atual 57,7 / 38,1 (`PIN` 58,0 / 37,3; `PRIO` 58,0 / 37,7): igual à medida anterior (58,5 / 38,3), ruído. O `memset` saiu das amostras (o custo foi para dentro do `vertexKick`), sem mudar os quadros/s. Fica (não pesa em nada e o Linux não muda). Arquivos em `kit_windows/medidas_windows_0912b`. Conclusão do dia: Windows 58 / 38, Linux 59 / 47; o que separa o Sub-Zero é a VU1, a mesma dos dois sistemas.
 
 ### [ ] W8 Travada de 1 em 11 (vigiar)
+- **28/12: possível causa achada e corrigida** (`PLANO_WINDOWS_ONLINE.md` M11): os JITs da VU0 (thread do jogo) e da VU1 compilavam na mesma memória sem trava, e um escrevia por cima do código do outro. Isso derrubava 1 em 9 cargas de save state (24 seguidas sem queda depois da trava) e pode explicar também os registradores trocados do "salto para `0x33C0`" abaixo. Não prova a leitura repetida. Fecha quando o usuário jogar uma versão com isso sem nenhuma parada.
 - **Fazer:** se o jogo parar de contar quadros de novo (janela viva, jogo parado), deixar parado e amostrar as threads (amostrador de 07/12) antes de mexer nas esperas (`FastCondVar`, giro da VU1). Até lá, nada a fazer.
 - **Pronto quando:** 20 rodadas seguidas sem parar, ou a causa achada e corrigida.
 - **09/12, caça às duas paradas da luta do Sub-Zero (Linux, save state):** 92 rodadas no total (12 normais, 20 com dois jogos ao mesmo tempo, 16 de 100 s, 40 a partir de um save gravado 6 s antes da transição depois da luta): **nenhuma parada nova**. Taxa ~3 em 92, todas carregando save state; a R5 (sem save state) não parou em 20 rodadas no 08/12. Disputa de CPU não provoca (0 em 20 com dois jogos). O que se sabe de cada uma:
@@ -130,7 +132,8 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
   - **Salto para `0x33C0`:** a thread principal saiu de `func_301C50` (processa um acerto) com `ra = 0x33C0` (o valor que a função põe em `$v1`, tamanho do objeto de personagem) e `s1` com o endereço de volta da chamada a `0x2FEA18`: registradores trocados entre si, não dado do jogo.
   - **Próximo passo, se voltar a acontecer jogando:** F5 na hora (o save state guarda a RAM com o pedido e a pilha) e o log; com o save, o laço da CRI dá para ver direto. Não vale mais tempo caçando às cegas.
 
-### [ ] W9 Instalação do zero num Windows de verdade (era parte do Q1)
+### [x] W9 Instalação do zero num Windows de verdade (era parte do Q1)
+- **Conferida em 27/12:** o zip da 2.1.1 foi aberto no Windows do usuário em 23/12 (13:03), o `MKSM.exe` compilou lá (14:48), e o jogo abre, carrega save state e chega à luta. Sobra a queda de 1 em 9 cargas de save state (`PLANO_WINDOWS_ONLINE.md` M11).
 - **Fazer:** o usuário descompacta o zip da versão numa pasta nova e roda o `Instalar.bat` sem internet (algumas horas).
 - **Pronto quando:** o jogo abrir pela pasta montada e chegar à primeira luta com save state funcionando.
 
@@ -179,8 +182,12 @@ A gameplay leve já chegou a 60 no Windows. **O que falta são as lutas:** no Wi
 - O save da luta do Sub-Zero (`luta_subzero.bin`) era do formato antigo de save state e o jogo não carrega mais. Novo: `capturas/savestates/luta_kitana_mileena_jade.bin` (sala `0xC3`, Liu Kang contra Kitana, Mileena e Jade; `MKSM_SALA=0xC3 MKSM_LUTADOR=0`, gravado no Linux; carrega no `.exe` com `MKSM_SAVESTATE_IGNORE_EXE=1`). O `Medir-automatico.bat` usa ele como `savestate_luta_pesada.bin`.
 - **Vazão sem limite de velocidade** (`PS2X_UNCAPPED=1`, média dos últimos 30 s depois da carga, 3 rodadas): **Linux 71,7, Wine 56,4** vsyncs/s (21% atrás). `perf` no Wine (15 s): GameThread 40% das amostras, GSHwWorker 27%, VU1Thread 23%, janela e frontend 10%; na GameThread, `ntdll` (esperas e travas) ~18% do tempo dela e `ucrtbase` ~6%; `ucrtbase` também em ~15% da VU1 e da GSHwWorker (o `memcpy` do Wine). Como as DLLs do Wine são outras, a W7 continua sendo o próximo passo.
 
+### Medida de 27/12 (a mesma luta, no Windows de verdade)
+- **Sem limite: 55,7 e 55,3** (o `.exe` feito no Linux, 56,1), contra 71,7 do Linux; jogando normal, 54,4 (mínimo 49,8). A CPU fica em 2,78 GHz com qualquer carga (no Linux, 3,5–3,6), e a `GSHwWorker` em 100% (17,9 ms por quadro). O Wine (56,4) acertou o número. O que fazer está nas M9–M11 do `PLANO_WINDOWS_ONLINE.md`, com a divisão do tempo por função no §6.
+
 ## 5. Ordem de agora
 
+- **28/12:** as medidas no Windows de verdade foram feitas e o que limitava as lutas saiu (`PLANO_WINDOWS_ONLINE.md` M9–M11). Falta refazer o PGO do Windows (`scripts/pgo_windows.sh`, no Linux): o código quente mudou, e o GCC joga fora o perfil das funções mudadas. O que segue é de 08/12.
 - **Sem o usuário:** nada que valha a pena sem antes ver o perfil do Windows de verdade (W7). A W13 precisa do PowerShell dentro do Wine (o `powershell.exe` do Wine é só um esqueleto): baixar o PowerShell 7 pede o OK do usuário.
 - **Com o usuário:** W7 (`Jogar-medindo.bat` no Windows), W4 (`PS2X_PRIO=1`), W9.
 

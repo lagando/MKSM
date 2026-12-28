@@ -1,4 +1,4 @@
-# Roteiro geral: o que falta e em que ordem (03/12/2026; situação de 23/12)
+# Roteiro geral: o que falta e em que ordem (03/12/2026; situação de 28/12)
 
 Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa ficam no plano citado; aqui fica **a ordem** e o que cada frente precisa para andar. Formato das tarefas, como nos outros planos: o que fazer, como verificar, quando está pronta. Ao terminar, marque `[x]` aqui e no plano de origem.
 
@@ -9,28 +9,40 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 4. RPG balanceado pelo usuário;
 5. instalação do zero pelos zips do release, sem internet, nos dois sistemas.
 
-## 0. Situação em 23/12 (2.1 publicada; 2.1.1 pronta, não publicada)
+## 0. Situação em 28/12 (2.2 pronta no código, não publicada)
+
+**Feito no Windows em 27 e 28/12 (item M, `PLANO_WINDOWS_ONLINE.md`):** RPG inteiro no online, um código de convite só, firewall do Windows pedido até aceitar, saída sem travar o outro, os quatro pedidos do usuário (só o anfitrião nas primeiras telas, L3 dos dois liga o RPG, sem defesa contínua, poder só no L3) e o jogo a 60 em PC fraco, mostrando menos imagens quando não dá tempo. **Falta:** medir no Linux que nada piorou, refazer o PGO dos dois sistemas, montar os zips e o teste com um amigo: passo a passo no `ESTADO.md`, seção de 28/12.
+
+**Futuro anotado a pedido do usuário (27/12):** poderes também no direcional para cima e no para baixo (`PLANO_ARVORE.md` T11).
+
+### Como estava em 23/12 (2.1 publicada; 2.1.1 pronta)
 
 **Versões:** o usuário publicou a 2.1 às 11:51 com os zips do commit `5aa406f` (online no protocolo 6); a tag `v2.1` ficou no `main` do GitHub de 22/12 (`bc06c2f`), porque os commits do dia não tinham sido enviados. As mudanças da tarde (Sonya com o Jax no R1 + bola, 1,5× nos golpes emprestados, sequência no ar, protocolo 7) são a 2.1.1: zips em `dist/` (commit `0ca8a0f`), texto em `notas/release_2.1.1.md`. A 2.1 e a 2.1.1 não jogam juntas online.
 
 **Os 5 critérios do "pronto de verdade":**
 1. História inteira com os 4 monges e os 4 do Versus: **feito** (zerada com o Johnny Cage, 100%, 03/12).
 2. Os outros lutadores zeram ao menos no Ko-op com um dos 8: **falta o usuário jogar** (nos testes automáticos todos chegam à primeira sala e lutam; zerar só jogando).
-3. 60 quadros/s na máquina do usuário: **Linux feito** (59–60 na gameplay e nas lutas, a do Sub-Zero também; só a chegada do Raiden cai para ~35 por alguns segundos). **Windows:** primeira luta 58,5 e luta pesada 38 na última medida do usuário (09/12), antes do JIT novo da VU1, que no Wine deu +19%: falta medir de novo (`PLANO_WINDOWS.md` W7).
+3. 60 quadros/s na máquina do usuário: **Linux feito** (59–60 na gameplay e nas lutas, a do Sub-Zero também; só a chegada do Raiden cai para ~35 por alguns segundos). **Windows:** primeira luta 58,5 e luta pesada 38 na última medida do usuário (09/12), antes do JIT novo da VU1, que no Wine deu +19%: medido de novo em 27/12, na luta mais pesada: 54,4; **28/12: 60,0** com as mudanças da 2.2 (`PLANO_WINDOWS_ONLINE.md` M9).
 4. RPG balanceado: **falta o usuário jogar** um RPG do começo e ajustar (`PLANO_ARVORE.md` T8).
-5. Instalação do zero pelos zips: **Linux feito** (22/12); **Windows falta confirmar** (W9).
+5. Instalação do zero pelos zips: **Linux feito** (22/12); **Windows feito** (2.1.1, conferido em 27/12, W9).
 
 **Feito desde a 2.0 (na 2.1, `notas/release_2.1.md`, e na 2.1.1, `notas/release_2.1.1.md`):** Ko-op online (Linux com Windows, código de convite, atraso pelo ping, pulo de quadro combinado, correção de dessincronia, aviso de versão diferente); a Sonya com os golpes do Jax (os três R1 + botão e o L2 + quadrado) e 1,5× de dano nos golpes emprestados de quem é de fora do Versus; sequência no ar de quem usa os golpes do Kung Lao; `GOLPE_*` aceita L2 + botão; região da árvore por lutador novo; Esc não fecha mais o jogo; offline igual à 2.0 nos dois sistemas (medido).
 
 **Só o usuário pode fazer:** os testes da seção 0b e as respostas do fim dela.
 
-**Defeito para consertar (anotado a pedido do usuário, 23/12):** no Ko-op online, quando um dos dois fecha o jogo, o do anfitrião cai (`PLANO_ONLINE.md` O8). O primeiro teste em dois PCs da casa (Linux com Linux) funcionou depois de liberar a porta UDP 47800 no firewall (`ufw`) do anfitrião.
+**Defeito para consertar (anotado a pedido do usuário, 23/12):** no Ko-op online, quando um dos dois fecha o jogo, o do anfitrião cai (`PLANO_ONLINE.md` O8). **27/12: consertado** (`PLANO_WINDOWS_ONLINE.md` M4); falta confirmar no Linux. O primeiro teste em dois PCs da casa (Linux com Linux) funcionou depois de liberar a porta UDP 47800 no firewall (`ufw`) do anfitrião.
 
 **Posso fazer quando o usuário pedir (não comecei):** entrar no meio de uma partida online (save state pela rede); Novo Jogo+ (`PLANO_ARVORE.md` T9); mais de ~14 lutadores novos ao mesmo tempo, rumo aos 200 (entradas novas além do índice do WAD, `PLANO_LUTADORES_NOVOS.md` L1); animações e golpes próprios do Kleber (`PLANO_KLEBER.md` K7–K9); 3º e 4º jogador (`PLANO_JOGADOR3.md`); desempenho do Windows depois da nova medida (W3, W5, W10); IOP numa thread própria (`PLANO_DESEMPENHO.md` N22). Relé para CGNAT dos dois lados (TURN) só com um servidor numa conta do usuário.
 
 **Não precisa mais (fechado em 23/12, com o motivo no plano de cada um):** testes antigos do plano de desempenho que o zeramento de 03/12 cobriu (saves, filmes do fim, dois controles, teste de uma hora duplicado, raios das outras fases); ferramentas de gravação que se perderam (o `gsr_seq` e o `ps2x_gs_replay` bastaram); teste formal do save state (centenas de cargas sem falha); escurecimento (resolvido, 04/12); o agarrão e o item antigos do `PLANO_PERSONAGENS.md` (feitos e aprovados em 03/12); memória por lutador; a W4 (prioridade das threads, medida: fica desligada); o modo determinístico e o atraso automático do online (O2, O5); o `gh` para publicar (o usuário publica pela página do GitHub).
 
-## 0b. Para testar agora (23/12)
+## 0b. Para testar agora (28/12: os itens de 23/12 continuam valendo depois destes)
+
+**Com a 2.2:**
+- **Online com um amigo** (substitui o item 2 abaixo): os dois na 2.2; um hospeda e manda **só o convite**, o outro cola. No Windows, aceitar o firewall quando a janela pedir (tente também clicar em Não: ela tem de pedir de novo). Ligar o RPG pelo L3 do jogador 2, gastar pontos, usar o poder do L3, jogar uma fase inteira; no fim, um fecha o jogo e o outro continua. Se não conectar, os dois `online.log`.
+- **PC fraco:** num PC mais fraco que o seu, o menu Gráfico nas quatro predefinições; o jogo não pode ficar em câmera lenta em nenhuma.
+- **Poder no L3:** pegar dois poderes na árvore e trocar com X em cima deles.
+
 
 Pastas prontas: `portatil/MKSM-linux`, `portatil/MKSM-windows` e a cópia na partição do Windows (`extra/ESD/ShaolinMonksRPG-Windows/portatil/MKSM-windows`, com os saves e o `mksm.ini` de antes). Em cada teste: se der errado, F5 (save state), F10 (captura) e conte o que aconteceu.
 
@@ -48,6 +60,8 @@ Pastas prontas: `portatil/MKSM-linux`, `portatil/MKSM-windows` e a cópia na par
 
 ## 1. Agora (versão 2.1)
 
+- [ ] **M RPG no online, conexão simples e jogo liso em PC fraco** (`PLANO_WINDOWS_ONLINE.md`, tarefas M1–M12). **28/12: M1–M11 feitas e testadas com dois jogos no mesmo PC; falta a M12** (medida no Linux, PGO, zips, teste com um amigo). Achado e reproduzido no Windows do usuário: no online, as habilidades com número acima de 255 são recusadas sem aviso (o Liu Kang não pega nenhuma); fechar um lado congela o outro por 30 s (O8); "conectando" para sempre tem várias causas com a mesma tela. No Windows, a CPU não entra em turbo e a `GSHwWorker` limita as lutas.
+  - *Pronto quando:* o usuário (Linux) e um amigo (Windows) conectam só com o código da sala e jogam uma fase no RPG com tudo funcionando.
 - [ ] **A Ajustes dos testes de 03/12** (`PLANO_AJUSTES.md`, tarefas A1–A10, na ordem). **03/12, tarde e noite:** feitos A1 (Raiden), A2 (golpes no ar), A3 (o Kintaro 81 e o Ermac chefe não largavam a arma: o `hookMatch` negava o R2 deles também nas listas de segurar), A6 (pelo critério do usuário: a animação do L1 com a barra cheia basta), A7 (sala da fatality) e A8 (Multality do Johnny Cage, medida); em parte A4 (23/12: medido de novo no modo determinístico, o triângulo do Jax emprestado acerta; a Sonya ganhou a divisão pedida, R1 + quadrado e R1 + triângulo do Jax; o da Jade, que bate com a arma, não acerta; um doador por sala) e A5 (Noob); A9 feita (estátuas da Warrior Shrine); A10 em aberto. Os de fora do Versus já têm Multality e Brutality (as do Kung Lao, com o gerente emprestado), menos no Ko-op com o Kung Lao jogando. Itens: o Raiden que não começa o jogo, golpes no ar, largar a arma, os golpes do Jax na Sonya, golpe à distância para quem não tem, fatality no Goro e no Shao Kahn, a sala da fatality sem abertura automática, Multality do Johnny Cage e as lutas nas estátuas da Warrior Shrine.
   - *Pronto quando:* as tarefas do plano marcadas, com o teste do usuário onde o plano pede.
 - [ ] **R1 Agarrão no Ko-op sem o Kung Lao jogando** — **03/12 (usuário):** no single, o agarrão do Kintaro e do Shao Kahn funcionou; o Ko-op ainda não foi testado. **01/12, noite:** no Ko-op com o mesmo lutador fora do Versus nos dois jogadores, a lista (uma por bloco) fechava um laço a cada quadro; corrigido (o jogador 2 usa os enxertos do 1). **01/12, tarde: corrigido no Kintaro 81 (falta o teste do usuário):** a reserva funciona; a tentativa do Kung Lao é que não acerta no corpo do 81. Ele agora usa a tentativa do golpe de segurar dele (`0x7BA`) com o arremesso em par do Kung Lao (`PLANO_JOGADOR3.md` §1b). O J0 deixa de ser necessário para o 81; o plano do jogador 3 fica para o 3º/4º jogador de verdade. (`PLANO_JOGADOR3.md`, J0–J4). O que se sabe (01/12): com o Kung Lao só na reserva, a tentativa `0x1C2` toca mas o arremesso `0x1C6` não começa. Diferença achada entre o Kung Lao de jogador 2 e o da reserva: a vaga `0x6FB148 + índice×8` (registro da primeira animação do lutador, raiz da lista) fica com o primeiro valor zerado no índice 2 (`hookRegAnims` devolve a vaga depois do registro). Preencher a vaga (`0x21E9794`, registro da `0x177` do Kung Lao na reserva) fez a tentativa durar mais, mas o arremesso ainda não começou. Rastreio de 01/12 (`PLANO_JOGADOR3.md` §1b): o arremesso depende da chave `0x18AE` ("alvo agarrado"), que só passa depois de um acerto da tentativa (`func_2FEDB8`); a `0x1C2` do Kung Lao nunca acerta no corpo do Kintaro, com ou sem a vaga. Próximo: J0 com um save do Kintaro 81 + Kung Lao jogador 2 encostado num inimigo comum (o jogo novo automático chega só à cena do Raiden, sem inimigos).
@@ -72,7 +86,7 @@ Pastas prontas: `portatil/MKSM-linux`, `portatil/MKSM-windows` e a cópia na par
 ## 3. Desempenho
 
 - [x] **D1 Luta contra o Sub-Zero** (`PLANO_CORRECOES.md` §6). **10/12:** ~46 → ~59 quadros/s no Linux (VU1 18,8 → 13,8 ms por quadro): laços da VU1 repetidos no próprio bloco, DIV e sincronização de Q sem chamar o interpretador, desvio nativo no começo do bloco e laços partidos em dois juntados. Primeira luta 59,9. No Wine, 39 → 46,5 na mesma luta; falta o Windows do usuário.
-- [ ] **D2 Windows** (`PLANO_WINDOWS.md`, tarefas W1–W9, 08/12). **09/12, fim do dia:** medido no Windows do usuário: 58,5 na primeira luta e 38,3 no Sub-Zero com os buffers reaproveitados e o PGO novo (eram 56,0 e 32,5); o zeramento em linha deu 57,7 / 38,1 (ruído); fixar threads e prioridade alta não ajudam. Linux 59,4 / ~47, sem perda. O que sobra no Sub-Zero é a velocidade da VU1 (rodar laços inteiros no JIT, projeto grande, adiado). Falta o W9 (instalar o zip do Windows do zero).
+- [ ] **D2 Windows** (`PLANO_WINDOWS.md`, tarefas W1–W9, 08/12). **09/12, fim do dia:** medido no Windows do usuário: 58,5 na primeira luta e 38,3 no Sub-Zero com os buffers reaproveitados e o PGO novo (eram 56,0 e 32,5); o zeramento em linha deu 57,7 / 38,1 (ruído); fixar threads e prioridade alta não ajudam. Linux 59,4 / ~47, sem perda. O que sobra no Sub-Zero é a velocidade da VU1 (rodar laços inteiros no JIT, projeto grande, adiado). W9 feita (27/12). **28/12:** 60 na luta mais pesada no Windows do usuário e em PC fraco (`PLANO_WINDOWS_ONLINE.md` M9–M11); falta só refazer o PGO para a versão nova.
 
 ## 4. Distribuição e qualidade
 
@@ -91,6 +105,8 @@ Lista completa na seção 0 ("Posso fazer quando o usuário pedir").
 
 ## 6. Diário deste roteiro
 
+- **28/12:** item M feito no código (M1–M11), documentos em dia, commits prontos no Windows. Achado no caminho: o `Instalar.bat` falhava no meio da compilação em pasta com espaço ou acento (o GCC do kit não aceita); agora avisa antes de começar.
+- **27/12:** plano novo `PLANO_WINDOWS_ONLINE.md` (item M), com os defeitos do RPG online e da saída reproduzidos em dois jogos no Windows do usuário e a luta pesada medida lá (55,7 sem limite, 54,4 jogando); W9 conferida.
 - **23/12:** Sonya com L2 + quadrado do Jax (o `GOLPE_*` aceita L2 no botão de quem recebe); o online avisa na tela quando os dois abriram versões diferentes (antes o convidado esperava calado); as três pastas portáteis atualizadas (Linux, Windows e a cópia na partição do Windows, com os saves e o `mksm.ini` do usuário), o LEIA-ME delas com o Ko-op online e o número certo de lutadores (73 do jogo, mais os novos), os comentários dos `mksm.ini` em dia sem mexer nas configurações; conferência de todos os planos: o que estava feito e desmarcado foi marcado, o que não precisa mais foi fechado com o motivo, e a lista do que falta está na seção 0 e 0b; arquivos de backup velhos do código (`*.orig`, `*.bak`, `mksm_rpg.cpp.antes_*`) foram para a lixeira.
 
 - **22/12 (tarde):** online pela internet (O4, código de convite e resposta, STUN e perfuração) e atraso pelo ping (O5); Linux contra Windows (Wine) em lockstep sem dessincronia (o `rand` e o seno/cosseno dos stubs diferiam entre glibc e MinGW); desempenho offline conferido contra a 2.0 nos dois sistemas (igual); pastas portáteis com `jogar-online.sh` e `Jogar-online.bat`; limpeza: zips velhos, logs, a pasta do teste de instalação e 46 save states do formato antigo (que o jogo atual não carrega) foram para a lixeira (~13 GB).

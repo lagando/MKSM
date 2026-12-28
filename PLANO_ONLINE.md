@@ -37,11 +37,11 @@ Se o determinismo não der certo, o plano B (§7) é a transmissão de vídeo, e
 
 1. Os dois instalam o mesmo zip e põem o próprio ISO.
 2. Anfitrião: **F1 → Online → Hospedar**. Aparece um **código de convite** (texto curto, botão "copiar"). Manda pelo WhatsApp/Discord.
-3. Convidado: **F1 → Online → Entrar**, cola o convite. Aparece um **código de resposta**, que ele manda de volta.
-4. Anfitrião cola a resposta. Em poucos segundos conecta (sem abrir porta, sem configurar roteador), o anfitrião manda o estado do jogo e os dois começam juntos, no Ko-op, o convidado como jogador 2.
+3. Convidado: **F1 → Online → Entrar**, cola o convite. Desde 27/12, é só isso: não há mais código para mandar de volta (O7).
+4. Em poucos segundos conecta (sem abrir porta, sem configurar roteador), o anfitrião manda o cartão, o RPG e as configurações do jogo, e os dois começam juntos do boot, o convidado como jogador 2. Até a escolha dos personagens, só o anfitrião aperta.
 5. No canto: ping, atraso em quadros, e um aviso se houver dessincronia (o jogo se corrige sozinho, com uma pausa curta).
 
-A troca de dois códigos existe para **não precisar de servidor nosso**. Se incomodar, a tarefa O7 troca por um código só, com um ponto de encontro gratuito.
+O código de resposta, que o anfitrião colava, só aparece se os serviços públicos do ponto de encontro (O7) não responderem.
 
 ## 3. O que hoje impede o determinismo (achado no código em 11/12)
 
@@ -100,7 +100,7 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 - **Fazer:** os consertos do §3 que o O1 confirmar, todos atrás do modo online (fora dele o jogo não muda): eventos só por ciclos, pad por fila, relógio do CD fixo, estado do RPG zerado no load, matemática própria, configurações do anfitrião, cartão da sessão, `-ffp-contract=off` no build portátil.
 - **Verificar:** O1 com 10 rodadas iguais em 10, nos três saves, no Linux; depois Linux contra Windows (Wine), mesmo roteiro. Desempenho fora do modo online igual ao de antes (`PS2X_PERF=1`, luta do Sub-Zero e primeira luta).
 - **Pronto quando:** hash idêntico em todas as rodadas. **Se não fechar em tempo razoável, o plano para aqui e vale o plano B (§7).**
-- **Feito em parte (22/12): `MKSM_DETERMINISTICO=1`** (o online liga sozinho; fora dele o jogo não muda): sem pulo de quadro; vozes do SPU2 pelos ciclos do IOP (`spu2AdvanceCycles`, fila de até 100 ms para a thread de áudio); espera ociosa e prazos por ciclos; o callback da CRI no vblank e o que a janela gravava na leitura do controle 1, com os botões finais (`mksm_online::quadroFixo`); hora fixa (`MKSM_RELOGIO`). No online, além disso: bloom desligado, idioma e widescreen do anfitrião, L3/R3 pelo lockstep, F6 e a troca de idioma travados. **Medido no Linux:** duas rodadas do boot com som, iguais até a leitura 8.100; dois processos em lockstep, iguais leitura a leitura (abaixo, O3). **Feito depois (22/12):** Linux contra Windows (Wine: `rand` próprio no stub e seno/cosseno do `mksm_trig.h` no modo determinístico; 20 min sem dessincronia, O3); as ações da janela do RPG (pegar nó, refazer, trocar atalho) pela fila do lockstep; o pacote da sessão no aperto de mão, do anfitrião para o convidado: as configurações do `mksm.ini` que mudam o jogo (`RPG_*`, `GOLPE_*`, `FRASE_*`, `MKSM_VERSUS_TODOS`, `MKSM_LUTADOR`...; `chaveDoJogo`), o cartão de memória e os perfis do RPG (gravados em `online_sessao/`, ao lado do `mksm.ini` do convidado; `caminhoSeguro` recusa caminhos fora da pasta). **Falta:** medir o save state como ponto de partida (f), que só serve para entrar no meio de uma partida.
+- **Feito em parte (22/12): `MKSM_DETERMINISTICO=1`** (o online liga sozinho; fora dele o jogo não muda): sem pulo de quadro; vozes do SPU2 pelos ciclos do IOP (`spu2AdvanceCycles`, fila de até 100 ms para a thread de áudio); espera ociosa e prazos por ciclos; o callback da CRI no vblank e o que a janela gravava na leitura do controle 1, com os botões finais (`mksm_online::quadroFixo`); hora fixa (`MKSM_RELOGIO`). No online, além disso: bloom desligado, idioma e widescreen do anfitrião, a habilidade do L3 pelo lockstep, F6 e a troca de idioma travados. **Medido no Linux:** duas rodadas do boot com som, iguais até a leitura 8.100; dois processos em lockstep, iguais leitura a leitura (abaixo, O3). **Feito depois (22/12):** Linux contra Windows (Wine: `rand` próprio no stub e seno/cosseno do `mksm_trig.h` no modo determinístico; 20 min sem dessincronia, O3); as ações da janela do RPG (pegar nó, refazer, trocar atalho) pela fila do lockstep; o pacote da sessão no aperto de mão, do anfitrião para o convidado: as configurações do `mksm.ini` que mudam o jogo (`RPG_*`, `GOLPE_*`, `FRASE_*`, `MKSM_VERSUS_TODOS`, `MKSM_LUTADOR`...; `chaveDoJogo`), o cartão de memória e os perfis do RPG (gravados em `online_sessao/`, ao lado do `mksm.ini` do convidado; `caminhoSeguro` recusa caminhos fora da pasta). **Falta:** medir o save state como ponto de partida (f), que só serve para entrar no meio de uma partida.
 
 ### [ ] O3 Lockstep na mesma máquina e na rede de casa
 - **Fazer:** módulo `online/` com UDP simples (sem NAT ainda), fila de botões, atraso fixo, envio do estado inicial e hash a cada 60 quadros. Abrir por linha de comando: `--hospedar` / `--entrar 192.168.x.x`.
@@ -120,11 +120,13 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 - **23/12, primeiro teste do usuário com dois PCs (Linux com Linux, rede de casa, a mesma pasta portátil copiada):** o convidado ficava em "conectando a 192.168.0.107" e o anfitrião seguia sozinho depois de esperar: o `ufw` ligado no anfitrião (CachyOS) descartava os pacotes de quem entra pelo endereço. Com `sudo ufw allow from 192.168.0.0/24 to any port 47800 proto udp`, conectou e jogaram. O `jogar-online.sh hospedar` agora lembra do comando quando acha o `ufw` ou o `firewalld` ligado, e o LEIA-ME e o README explicam o firewall dos dois sistemas. **Defeito achado (O8):** quando um dos dois fecha o jogo, o jogo do anfitrião cai.
 
 ### [ ] O8 Fechar o jogo de um lado derruba o anfitrião (usuário, 23/12)
+- **27/12: consertado (M4 do `PLANO_WINDOWS_ONLINE.md`): quem fecha avisa, e o outro segue sozinho na hora, a 60 quadros/s. Falta o usuário confirmar no Linux, com dois PCs.** O que era: O aviso de saída (`kTchau`) está num `std::atexit`, e o `main.cpp` sai com `_Exit`, que pula o `atexit`: o outro PC congela 30 s e depois segue sozinho a 48 quadros/s (o `esticaNs` nunca é zerado). Lá não caiu; se no Linux cair de verdade, ver o `coredumpctl`.
 - **Relato:** "quando uma das pessoas fecha o jogo, crasha no outro PC, no host". Pelo §5, o esperado é o aviso de 3 s sem pacote e, em 30 s, a sessão acabar e o jogo seguir com o outro jogador parado.
 - **Fazer:** reproduzir num PC só (`scripts/teste_online.sh` com `COOP=1`, matando o convidado no meio da partida) e ler o log do anfitrião; achar o caminho que cai (fim da sessão com a GameThread esperando os botões, a thread de rede, a correção de dessincronia em andamento) e fazer a saída limpa. Pedir ao usuário a saída do terminal do anfitrião se não reproduzir.
 - **Pronto quando:** fechar o jogo de qualquer um dos lados deixa o outro jogando sozinho, sem cair, nos dois sentidos e com Linux e Windows.
 
 ### [ ] O4 Internet sem roteador
+- **27/12: feito no código** o que faltava aqui (tela que explica, firewall do Windows, um código só, CGNAT): M5–M8 do `PLANO_WINDOWS_ONLINE.md`. Falta o teste em duas casas.
 - **Fazer:** `libjuice` (ICE, STUN público, IPv6), códigos de convite e resposta, criptografia, relé TURN configurável (`ONLINE_RELE=` no `mksm.ini`, com um gratuito de padrão).
 - **Verificar:** sem segundo PC, num só: os dois processos em "namespaces" de rede do Linux, cada um atrás de um NAT próprio (`ip netns` + `iptables MASQUERADE`), incluindo um NAT simétrico, que tem de cair no relé. Depois, quando houver: usuário e um amigo em casas diferentes, e o convidado no 4G do celular (CGNAT).
 - **Pronto quando:** conecta pelo código em menos de 10 s em rede doméstica comum, sem mexer no roteador.
@@ -146,7 +148,8 @@ O relógio do EE já é contado em ciclos (`EeScheduler::accountCycles`), o IOP 
 - **Fazer:** indicador de ping/atraso no canto, aviso de dessincronia e reconexão, ações da janela do RPG pela fila do lockstep (feitos em 22/12), F5/F6 desligados durante a sessão (o F6 travado; o F5 só grava um arquivo).
 - **Pronto quando:** o usuário fecha uma fase inteira com um amigo online e acha mais rápido que o Parsec.
 
-### [ ] O7 (opcional) Um código só
+### [x] O7 Um código só
+- **Feito (27/12):** M7 do `PLANO_WINDOWS_ONLINE.md` (`online/mksm_encontro.cpp`: três serviços MQTT públicos, sem conta, com os endereços cifrados pela chave do convite).
 - **Fazer:** ponto de encontro gratuito (ex.: um Cloudflare Worker na conta do usuário) que troca os endereços pelo código de sala, para não precisar mandar a resposta de volta.
 
 ## 7. Plano B: transmissão de vídeo

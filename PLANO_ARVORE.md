@@ -186,6 +186,13 @@ Com a árvore o jogador fica bem mais forte no fim; os inimigos acompanham, soma
 - **Medido (roteiro `h`/`j` do `MKSM_GFX_SCRIPT`, Johnny na sala `0x61`):** L3 Fúria Desperta e R3 Grito de Guerra disparam; o segundo aperto na recarga não faz nada; a aba RPG troca os botões e aceita "nenhuma".
 - **Falta:** a pose do Goro (T9): a Exibir-se hoje só dá XP.
 
+- **27/12 (usuário): poder só no L3.** "O L3 pode manter, o R3 sai [...] por enquanto deixa só o L3. A pessoa vai escolher qual poder ela quer usar no L3, na árvore do RPG." Feito: na árvore, X num poder já pego o põe no L3, e X de novo tira; a aba RPG continua trocando. O primeiro poder pego vai para o L3 vazio. Um save da 2.1.1 com poder no R3 passa o dele para o L3, se está vazio (`kAtalhos` = 1 em `mksm_rpg.h`). A aba da árvore marca o poder que está no L3. A defesa contínua do jogador 2 no direcional para cima saiu junto.
+
+### [ ] T11 (futuro) Poderes no direcional para cima e para baixo (usuário, 27/12)
+- **Pedido:** dois poderes a mais, no direcional para cima e no para baixo, "de acordo com o que está sobrando na árvore". Só quando o usuário pedir.
+- **Fazer:** `kAtalhos` = 3 e os dois botões ao lado do L3 em `habilidades` (`mksm_online.cpp`, pelos botões do lockstep) e na leitura da janela (`boundPressed`, `ps2_runtime.cpp`); a escolha na árvore passa a perguntar o botão; o HUD desenha três; `ATALHOS=` já guarda uma lista.
+- **Conferir antes:** se o direcional faz algo na luta (com o analógico na mão, o MKSM não o usa para andar) e o que ele abre fora dela (o mapa).
+
 ### [ ] T9 (depois) Novo Jogo+, "ascensões" e a pose do Goro
 - Terminar a história libera recomeçar com a árvore e +50% nos inimigos; mini-árvore por lutador, se o usuário quiser.
 - **Pose do Goro (pedido do usuário, 11/12, "se der muito trabalho, deixa pro final"):** um nó que dá a qualquer lutador a pose do Goro de abrir os braços para se exibir, sem dano. A animação é do pacote do Goro, que só está carregado quando ele está na sala; para os outros, teria de ser emprestada como os golpes do Kung Lao (Goro carregado como jogador escondido, `loadHidden`, e um nó de golpe com a animação dele num botão livre). Fica para depois.
