@@ -44,7 +44,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 - **Online com um amigo** (substitui o item 2 abaixo): os dois na 2.2; um hospeda e manda **só o convite**, o outro cola. No Windows, aceitar o firewall quando a janela pedir (tente também clicar em Não: ela tem de pedir de novo). Ligar o RPG pelo L3 do jogador 2, gastar pontos, usar o poder do L3, jogar uma fase inteira; no fim, um fecha o jogo e o outro continua. Se não conectar, os dois `online.log`.
 - **PC fraco:** num PC mais fraco que o seu, o menu Gráfico nas quatro predefinições; o jogo não pode ficar em câmera lenta em nenhuma.
 - **Poder no L3:** pegar dois poderes na árvore e trocar com X em cima deles.
-- **Controle no Windows (30/12):** com a Steam aberta, jogar com o de PS4 sem fio e trocar um botão na aba Controles; desligar e ligar o controle com o jogo aberto; pegar outro controle (com fio, USB genérico) no meio do jogo; o mesmo no online com um amigo.
+- **Controle no Windows (30/12):** o do usuário já funcionou (testado por ele). Falta: trocar um botão na aba Controles; desligar e ligar o controle com o jogo aberto; pegar outro controle (com fio, USB genérico) no meio do jogo; o mesmo no online com um amigo.
 
 
 Pastas prontas: `portatil/MKSM-linux`, `portatil/MKSM-windows` e a cópia na partição do Windows (`extra/ESD/ShaolinMonksRPG-Windows/portatil/MKSM-windows`, com os saves e o `mksm.ini` de antes). Em cada teste: se der errado, F5 (save state), F10 (captura) e conte o que aconteceu.
