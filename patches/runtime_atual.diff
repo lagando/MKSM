@@ -4457,10 +4457,10 @@ index 564d873..ea735d9 100644
 +    }
 +}
 diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
-index b50a4cf..5a3744e 100644
+index b50a4cf..ecf45f6 100644
 --- a/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
 +++ b/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
-@@ -1,5 +1,21 @@
+@@ -1,5 +1,20 @@
 +#include <string>
 +#include "ps2x/iop/savestate_io.h"
 +#include <vector>
@@ -4470,11 +4470,10 @@ index b50a4cf..5a3744e 100644
 +#include "../../mksm_controle.h"
 +
 +#ifdef __linux__
++#include <cerrno>
 +#include "../../online/mksm_online.h"
 +#include "../../ps2_pad_bindings.h"
-+#include <chrono>
 +#include <cstring>
-+#include <dirent.h>
 +#include <fcntl.h>
 +#include <linux/input.h>
 +#include <unistd.h>
@@ -4482,7 +4481,7 @@ index b50a4cf..5a3744e 100644
  
  namespace ps2_stubs
  {
-@@ -643,6 +659,23 @@ namespace ps2_stubs
+@@ -643,6 +658,23 @@ namespace ps2_stubs
              return;
          }
  
@@ -4506,89 +4505,56 @@ index b50a4cf..5a3744e 100644
          PS2_IF_AGRESSIVE_LOGS({
              if (g_padReadLogCount < 48)
              {
-@@ -692,10 +725,118 @@ namespace ps2_stubs
+@@ -692,10 +724,81 @@ namespace ps2_stubs
          setReturnS32(ctx, 1);
      }
  
 +#ifdef __linux__
 +    namespace
 +    {
-+        // DualShock motors through the kernel's force feedback (raylib's GLFW backend has no
-+        // vibration). The first event device with FF_RUMBLE is used; it is looked up again a few
-+        // seconds after a failure, so a controller plugged in later still rumbles.
++        // DualShock motors through the kernel's force feedback (raylib's GLFW backend has no vibration), on the controller the
++        // port's player is using. Closing the device stops its motors.
 +        struct Rumble
 +        {
-+            int skip = 0; // the Nth controller drives the Nth rumble device (event nodes in number order)
-+            int fd = -1;
++            int evento = -1; // /dev/input/event<N>, -1 = none
++            int fd = -1;     // -2 = this controller has no motors
 +            int16_t effect = -1;
 +            uint16_t strong = 0, weak = 0;
-+            std::chrono::steady_clock::time_point nextScan{};
 +
-+            bool open()
++            void set(int novoEvento, uint16_t newStrong, uint16_t newWeak)
 +            {
-+                if (fd >= 0)
-+                    return true;
-+                const auto now = std::chrono::steady_clock::now();
-+                if (now < nextScan)
-+                    return false;
-+                nextScan = now + std::chrono::seconds(3);
-+                DIR *dir = opendir("/dev/input");
-+                if (!dir)
-+                    return false;
-+                std::vector<int> nodes;
-+                while (dirent *entry = readdir(dir))
-+                    if (std::strncmp(entry->d_name, "event", 5) == 0)
-+                        nodes.push_back(std::atoi(entry->d_name + 5));
-+                closedir(dir);
-+                std::sort(nodes.begin(), nodes.end());
-+                // shortcut: the Nth rumble device by node number, which usually but not always
-+                // matches raylib's gamepad order; fine for one or two pads plugged in order.
-+                int seen = 0;
-+                for (int node : nodes)
++                if (novoEvento != evento)
 +                {
-+                    const std::string path = "/dev/input/event" + std::to_string(node);
-+                    const int candidate = ::open(path.c_str(), O_RDWR | O_CLOEXEC);
-+                    if (candidate < 0)
-+                        continue;
-+                    unsigned long ff[(FF_CNT + 8 * sizeof(long) - 1) / (8 * sizeof(long))]{};
-+                    const bool rumble = ioctl(candidate, EVIOCGBIT(EV_FF, sizeof(ff)), ff) >= 0 &&
-+                                        (ff[FF_RUMBLE / (8 * sizeof(long))] >> (FF_RUMBLE % (8 * sizeof(long)))) & 1ul;
-+                    if (rumble && seen++ == skip)
-+                    {
-+                        fd = candidate;
-+                        break;
-+                    }
-+                    ::close(candidate);
++                    if (fd >= 0)
++                        ::close(fd);
++                    *this = {novoEvento};
 +                }
-+                return fd >= 0;
-+            }
-+
-+            void set(uint16_t newStrong, uint16_t newWeak)
-+            {
-+                if ((newStrong == strong && newWeak == weak) || !open())
++                if (evento < 0 || fd == -2 || (newStrong == strong && newWeak == weak))
 +                    return;
 +                strong = newStrong, weak = newWeak;
++                if (fd < 0)
++                    fd = ::open(("/dev/input/event" + std::to_string(evento)).c_str(), O_RDWR | O_CLOEXEC);
 +                ff_effect fx{};
 +                fx.type = FF_RUMBLE;
 +                fx.id = effect;
 +                fx.u.rumble.strong_magnitude = strong;
 +                fx.u.rumble.weak_magnitude = weak;
 +                fx.replay.length = 0xFFFF; // until the game changes or stops it
-+                if (ioctl(fd, EVIOCSFF, &fx) < 0)
-+                {
-+                    ::close(fd), fd = -1, effect = -1; // unplugged: look again later
-+                    return;
-+                }
-+                effect = fx.id;
 +                input_event play{};
 +                play.type = EV_FF;
-+                play.code = static_cast<uint16_t>(effect);
 +                play.value = (strong || weak) ? 1 : 0;
-+                if (::write(fd, &play, sizeof(play)) < 0)
-+                    ::close(fd), fd = -1, effect = -1;
++                const bool ok = ioctl(fd, EVIOCSFF, &fx) >= 0;
++                play.code = static_cast<uint16_t>(effect = fx.id);
++                if (!ok || ::write(fd, &play, sizeof(play)) < 0)
++                {
++                    const bool gone = errno == ENODEV; // unplugged; it may come back with the same number
++                    if (fd >= 0)
++                        ::close(fd);
++                    fd = gone ? -1 : -2, effect = -1;
++                }
 +            }
 +        };
-+        Rumble g_rumble[4] = {Rumble{0}, Rumble{1}, Rumble{2}, Rumble{3}};
++        Rumble g_rumble[2];
 +    }
 +#endif
 +
@@ -4605,20 +4571,16 @@ index b50a4cf..5a3744e 100644
 +        if (enabled && port < 2u && data != 0u && data + 6u <= PS2_RAM_SIZE)
 +        {
 +            const uint8_t *act = rdram + (data & (PS2_RAM_SIZE - 1u));
-+            // Vibra o controle que o jogador está usando (padEscolhe); se ele trocou, o de antes para. Online, só o jogador
-+            // deste PC tem controle aqui, seja qual for a porta dele no jogo.
-+            static int usando[2] = {0, 1};
++            // Vibra o controle que o jogador está usando (padEscolhe). Online, só o jogador deste PC tem controle aqui, seja qual for
++            // a porta dele no jogo.
 +            const bool online = mksm_online::ativo();
 +            const bool daqui = !online || static_cast<int>(port) == mksm_online::jogadorLocal();
 +            const int gp = daqui ? padDevice(online ? 0 : static_cast<int>(port)).gamepad : -1;
-+            int n = 0;
-+            while (n < 4 && (gp < 0 || controleReal(n) != gp))
-+                ++n;
-+            if (usando[port] != n && usando[port] < 4)
-+                g_rumble[usando[port]].set(0u, 0u);
-+            usando[port] = n;
-+            if (n < 4)
-+                g_rumble[n].set(static_cast<uint16_t>(act[1] * 257u), act[0] ? 0xC000u : 0u);
++            const int evento = mksm_controle::evento(gp);
++            static int pedido[2] = {0, 0};
++            if (const int agora = act[1] << 1 | (act[0] != 0); mksm_controle::diag && agora != pedido[port])
++                pedido[port] = agora, mksm_controle::registra("vibra porta %u: forte %d, fraco %d, vaga %d (event%d)", port + 1u, act[1], act[0], gp, evento);
++            g_rumble[port].set(evento, static_cast<uint16_t>(act[1] * 257u), act[0] ? 0xC000u : 0u);
 +        }
 +#else
 +        (void)rdram;
@@ -4626,7 +4588,7 @@ index b50a4cf..5a3744e 100644
          setReturnS32(ctx, 1);
      }
  
-@@ -861,3 +1002,9 @@ namespace ps2_stubs
+@@ -861,3 +964,9 @@ namespace ps2_stubs
          g_padOverrideState = PadInputState{};
      }
  }

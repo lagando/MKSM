@@ -140,7 +140,8 @@ PRECISA
   (na resolução do PS2), com menos imagens por segundo.
 
 CONTROLES
-  Controle (gamepad): funciona direto; um segundo controle joga como jogador 2.
+  Controle (gamepad), com ou sem fio: funciona direto. Jogando sozinho ou online, vale o que você pegar:
+  para trocar de controle, é só apertar um botão no outro. No Ko-op, o segundo controle é o jogador 2.
   Teclado, jogador 1:
     WASD = andar (analógico)          Setas = direcional
     K ou Espaço = X                   L ou Esc = Círculo
@@ -150,8 +151,11 @@ CONTROLES
   Teclado, jogador 2: 8 5 4 6 do teclado numérico = andar; N = X, M = Círculo, H = Quadrado, U = Triângulo;
     Y/O = L1/R1, B/P = L2/R2, 0 do numérico = L3; Enter e + do numérico = Start e Select
   Para trocar os botões: F1 (ou R3 nos menus), L1/R1 até a aba Controles.
-  Jogador 2 (controle genérico com botões trocados): aperte o R3 do controle 2 nos menus ou na pausa,
-  a janela abre nos botões dele. Um teclado e um controle bastam para dois (aba Controles, dispositivo).
+  Controle genérico com botões trocados: conserte ali; cada modelo guarda os botões dele, os outros não mudam.
+  O F1 e as setas do teclado funcionam sempre, mesmo com o controle errado ou desligado.
+  Se um controle não funcionar: ponha MKSM_DIAG_CONTROLE=1 no mksm.ini, jogue e mande o controle.log,
+  que aparece ao lado dele.
+  Um teclado e um controle bastam para dois (aba Controles, dispositivo).
   F1 = menu Gráfico    F11 = tela cheia    F10 = salva a tela em capturas/
 
 CONFIGURAÇÃO

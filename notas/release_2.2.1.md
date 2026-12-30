@@ -4,6 +4,8 @@
 
 - **Windows: PS4, PS5 and Switch controllers now work wirelessly with Steam open.** Steam switches a wireless controller to another way of talking, which the game could not read: the controller showed as connected, but no button got through, not even on the button mapping screen. The game now reads these controllers directly.
 - **Windows: generic USB controllers now work.** Many cheap ones showed as connected but no button got through. If a button comes out in the wrong place, fix it in F1, *Controls* tab: each controller model keeps its own layout, and your other controllers do not change.
+- **Linux: two PS4/PS5 controllers work in Ko-op.** Linux lists each one as three devices (buttons, motion sensor, touchpad), and some laptops' touchpads and gaming mice count too. The game only looked at the first four, so the second controller could be left out.
+- **Linux: controllers the game does not know now work too.** They showed as connected but no button got through, as on Windows.
 - **Swap controllers just by picking up another one.** When one person is playing (story, menus, online), the last controller you pressed is yours, also in the middle of a fight. In local Ko-op and Versus each player keeps their own until it disconnects.
 - **In local Ko-op, whoever confirms the menu is player 1.** Before, if the second controller confirmed it, the characters came out swapped.
 - **Windows, with DS4Windows open:** the game uses the Xbox controller it creates, so one controller does not become both players.
