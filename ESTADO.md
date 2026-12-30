@@ -7,6 +7,14 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 
 
 
+## 30/12: controle sem fio no Windows com a Steam aberta
+
+- **O pedido:** no Windows, o controle sem fio de PS4 do usuário (DualShock 4 v2, Bluetooth) não jogava nem mapeava; no Linux, sim. **Causa [medido]:** a Steam passa o controle sem fio para outro formato de mensagem (relatório 0x11; 719 em 4 s, nenhum 0x01), que o DirectInput, usado pelo raylib, não entende: aparece ligado e nenhum botão chega. Fica assim até desligar o controle. O kernel do Linux lê os dois formatos.
+- **Correção:** `mksm_controle.cpp`, só no Windows: PS4, PS5 e Switch lidos pela `SDL2.dll` que já ia no pacote; o resto continua no raylib (`ARQUITETURA.md` §6, "Controles no Windows"). No Linux nada muda.
+- **Testado [medido]:** o controle do usuário aberto pelo código novo com a Steam aberta; com controles simulados, os 17 botões, os gatilhos e os analógicos certos, mapeamento pela janela só com o controle (PS4 e Xbox), dois controles juntos, tirar e pôr, DS4Windows abrindo e fechando no meio. `ps2x_tests`: 463 de 466, as 3 falhas de sempre. **Falta:** apertar os botões no controle de verdade (ele desligou sozinho antes dessa parte).
+- **O online continua igual [medido com dois jogos neste PC, um controle de PS4 simulado no anfitrião e um de Xbox no convidado]:** 0 dessincronias e 0 correções em quatro partidas; só o anfitrião comanda nas primeiras telas (o convidado apertou tudo e nada mudou), o L3 do convidado liga o RPG, cada um pega nós na própria árvore com X, e a versão nova joga com a 2.2 publicada. `kProto` continua 8.
+- **Levar para o Linux:** `git pull` e o passo 1 da seção de 28/12 com `030629d` no lugar do `e97f1b2`. O PGO não precisa ser refeito (nada do código quente mudou).
+
 ## 28/12 (tarde): a 2.2 medida e corrigida no Linux
 
 - **O que veio do Windows não piorou o Linux, melhorou [medido]:** mesma rotina com o executável de 23/12 e o novo (perfil do PGO refeito). Luta mais pesada (`luta_kitana_mileena_jade.bin`), sem limite, 3 pares alternados: 70,1 / 70,9 / 71,7 → 78,0 / 76,9 / 76,9 passos do jogo por segundo (**+9%**). Menus e cena do Raiden (R5, sem limite), até 4.000 vblanks: 31,2 → 29,5 s. Com o limite de 60, os dois ficam em 60 na luta e a imagem nova chega à tela mais regular (14,0 ms contra 14,8–18,4); na cena da chegada do Raiden, o antigo caía para 51–57 e o novo segura 59–60. `ps2x_tests`: 463 passam e as 3 falhas conhecidas. As 19 cenas gravadas, nos dois renderizadores: iguais, menos o texto da pausa (agora sem letras cortadas, de propósito) e três cenas em que o renderizador antigo do processador dava um resultado diferente a cada rodada; o novo dá sempre o mesmo.

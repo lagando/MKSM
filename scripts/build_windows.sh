@@ -218,6 +218,7 @@ PRECISA
 
 CONTROLES
   Controle (gamepad): funciona direto; um segundo controle joga como jogador 2.
+  PS4, PS5 e Switch: com ou sem fio, mesmo com a Steam aberta. Com o DS4Windows aberto, vale o controle de Xbox que ele cria.
   Teclado, jogador 1:
     WASD = andar (analógico)          Setas = direcional
     K ou Espaço = X                   L ou Esc = Círculo

@@ -1,4 +1,4 @@
-# Roteiro geral: o que falta e em que ordem (03/12/2026; situação de 28/12)
+# Roteiro geral: o que falta e em que ordem (03/12/2026; situação de 30/12)
 
 Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa ficam no plano citado; aqui fica **a ordem** e o que cada frente precisa para andar. Formato das tarefas, como nos outros planos: o que fazer, como verificar, quando está pronta. Ao terminar, marque `[x]` aqui e no plano de origem.
 
@@ -14,6 +14,8 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 **Feito no Windows em 27 e 28/12 (item M, `PLANO_WINDOWS_ONLINE.md`):** RPG inteiro no online, um código de convite só, firewall do Windows pedido até aceitar, saída sem travar o outro, os quatro pedidos do usuário (só o anfitrião nas primeiras telas, L3 dos dois liga o RPG, sem defesa contínua, poder só no L3) e o jogo a 60 em PC fraco, mostrando menos imagens quando não dá tempo. **No Linux, na mesma tarde:** nada piorou (+9% na luta mais pesada), PGO dos dois sistemas refeito, pastas portáteis e zips prontos, e dois defeitos só do Linux corrigidos: o instalador compilava o motor sem otimização (+19% para quem instala pelo zip) e o desenho sem Vulkan usava um núcleo só (`ESTADO.md`, "28/12 (tarde)"). **Falta o usuário:** publicar o release e o teste com um amigo.
 
 **Futuro anotado a pedido do usuário (27/12):** poderes também no direcional para cima e no para baixo (`PLANO_ARVORE.md` T11).
+
+**30/12 (2.2 publicada; correção no Windows):** o controle sem fio de PS4 do usuário aparecia ligado e nenhum botão chegava, com a Steam aberta. Corrigido, também para PS5 e Switch (`mksm_controle.cpp`, `ARQUITETURA.md` §6, "Controles no Windows"); o online não mudou e a versão nova joga com a 2.2. Texto da próxima versão em `notas/release_2.2.1.md`; faltam os zips.
 
 ### Como estava em 23/12 (2.1 publicada; 2.1.1 pronta)
 
@@ -42,6 +44,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 - **Online com um amigo** (substitui o item 2 abaixo): os dois na 2.2; um hospeda e manda **só o convite**, o outro cola. No Windows, aceitar o firewall quando a janela pedir (tente também clicar em Não: ela tem de pedir de novo). Ligar o RPG pelo L3 do jogador 2, gastar pontos, usar o poder do L3, jogar uma fase inteira; no fim, um fecha o jogo e o outro continua. Se não conectar, os dois `online.log`.
 - **PC fraco:** num PC mais fraco que o seu, o menu Gráfico nas quatro predefinições; o jogo não pode ficar em câmera lenta em nenhuma.
 - **Poder no L3:** pegar dois poderes na árvore e trocar com X em cima deles.
+- **Controle no Windows (30/12):** com a Steam aberta, jogar com o de PS4 sem fio e trocar um botão na aba Controles; desligar e ligar o controle com o jogo aberto.
 
 
 Pastas prontas: `portatil/MKSM-linux`, `portatil/MKSM-windows` e a cópia na partição do Windows (`extra/ESD/ShaolinMonksRPG-Windows/portatil/MKSM-windows`, com os saves e o `mksm.ini` de antes). Em cada teste: se der errado, F5 (save state), F10 (captura) e conte o que aconteceu.
@@ -105,6 +108,7 @@ Lista completa na seção 0 ("Posso fazer quando o usuário pedir").
 
 ## 6. Diário deste roteiro
 
+- **30/12 (Windows):** controle de PS4, PS5 e Switch sem fio com a Steam aberta. Pendência pequena achada: no Windows, um controle USB genérico que o GLFW não conhece (ex.: DragonRise `0079:0006`, que no Linux funciona) não é lido; e o jogo não tem vibração no Windows (só existe no Linux).
 - **28/12 (tarde, Linux):** a 2.2 medida e corrigida no Linux, PGO refeito, pastas portáteis e zips. Pendências pequenas achadas: a etiqueta "RPG · Nível N" não aparece no Load Game (`mksm_rpg::loadScreen`, endereços no `ESTADO.md`), e a regra do SSD precisa virar `99-bx500.rules` (usuário).
 - **28/12:** item M feito no código (M1–M11), documentos em dia, commits prontos no Windows. Achado no caminho: o `Instalar.bat` falhava no meio da compilação em pasta com espaço ou acento (o GCC do kit não aceita); agora avisa antes de começar.
 - **27/12:** plano novo `PLANO_WINDOWS_ONLINE.md` (item M), com os defeitos do RPG online e da saída reproduzidos em dois jogos no Windows do usuário e a luta pesada medida lá (55,7 sem limite, 54,4 jogando); W9 conferida.
