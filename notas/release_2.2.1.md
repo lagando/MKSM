@@ -11,6 +11,11 @@
 - **Windows, with DS4Windows open:** the game uses the Xbox controller it creates, so one controller does not become both players.
 - **2.2.1 and 2.2 play online together:** what the two PCs exchange did not change. All of the above works the same online, for the host and for the guest.
 
+## Sound
+
+- **The static on the right side of the music is gone** ([#2](https://github.com/lagando/MKSM/issues/2)). It started at random while playing and stayed until the game was restarted, with either renderer. The game itself sometimes lost count of the right channel; now both channels always move together.
+- Online, the fix works when both players have 2.2.1. With a 2.2 player the game still connects and stays in sync, without it.
+
 ## Keyboard
 
 - **F1, the arrow keys, Enter, Page Up/Page Down and Esc always work in the settings window,** whatever device or key mapping is chosen, so you can always get back and fix a controller. Quick taps no longer get lost while the game is loading or on slow PCs.

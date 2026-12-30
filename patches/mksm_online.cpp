@@ -197,6 +197,7 @@ namespace mksm_online
             bool soAnfitriao = false; // primeiras telas: o convidado não aperta nada
             bool dessincAberta = false;
             bool isoDiferente = false; // ELF do anfitrião diferente: avisa no canto (vai dessincronizar)
+            bool consertoMusica = false; // os dois têm o conserto da música (a 2.2 não tem): ele muda a RAM do jogo, então vale nos dois ou em nenhum
             bool emResync = false;
             std::vector<uint64_t> hashesPag;      // deste PC, no quadro da correção
             std::vector<uint64_t> hashesOutro;    // (anfitrião) os do convidado
@@ -1478,6 +1479,7 @@ namespace mksm_online
     }
 
     bool ativo() { return g.ativo; }
+    bool consertoMusica() { return !g.ativo || g.consertoMusica; }
     bool emSessao() { return g.ativo && !g.caiu; }
     int jogadorLocal() { return g.anfitriao ? 0 : 1; }
     void acao(Acao tipo, int a, int b)
@@ -1714,6 +1716,7 @@ namespace mksm_online
             w.raw(idioma, sizeof(idioma));
             w.v(static_cast<uint8_t>(mksmWidescreen()));
             w.v(static_cast<uint32_t>(sessao->size())), w.v(partesDe(sessao->size())), w.v(hashBytes(sessao->data(), sessao->size())), w.v(elfHash);
+            w.v(static_cast<uint8_t>(g.consertoMusica));
             manda(w);
         };
         const auto semServicos = [&] { return mksm_encontro::noAr() == 0 && ha(inicioEspera) >= 8.0; };
@@ -1790,7 +1793,7 @@ namespace mksm_online
                 if (!temWelcome)
                 {
                     Escreve w = cabecalho(kHello);
-                    w.v(kProto), w.v(modoCodigo ? g.sessao : 0u), w.v(modsAqui);
+                    w.v(kProto), w.v(modoCodigo ? g.sessao : 0u), w.v(modsAqui), w.v(uint8_t{1}); // 1: tem o conserto da música
                     if (modoCodigo)
                         for (const auto &[a, l] : furos)
                             mandaPara(w, a, l);
@@ -1842,6 +1845,7 @@ namespace mksm_online
                         mandaPara(cabecalho(kSalaFechada), de, deLen);
                     else if (r.ok) // sessão 0: entrou pelo endereço
                     {
+                        g.consertoMusica = r.v<uint8_t>() == 1u && r.ok; // a 2.2 não manda este byte
                         g.outro = de, g.outroLen = deLen;
                         if (std::none_of(validos.begin(), validos.end(), [](const auto &v) { return doOutro(v.first); }))
                             validos.push_back({de, deLen});
@@ -1907,6 +1911,7 @@ namespace mksm_online
                 }
                 if (tamanho > 256u * 1024u * 1024u || nPartes != partesDe(tamanho))
                     continue;
+                g.consertoMusica = r.v<uint8_t>() == 1u && r.ok; // nem este
                 g.atraso = g.atrasoMin = std::clamp<uint32_t>(atraso, 1u, 8u);
                 defineEnv("MKSM_RELOGIO", std::to_string(relogio));
                 mksmSetWidescreen(wide != 0u); // o fator de aspecto fica na RAM do jogo: o do anfitrião nos dois
@@ -1991,8 +1996,8 @@ namespace mksm_online
         g.ativo = true;
         g.rede = std::thread(lacoRede);
         std::atexit(encerrar); // para quem sai sem passar pelo fim do PS2Runtime::run (thread viva na destruição de g abortaria)
-        loga("[online] conectado (%s), atraso de %u quadros, hora fixa %s, sessão de %zu bytes\n", host ? "anfitrião" : "convidado",
-                     g.atraso, std::getenv("MKSM_RELOGIO"), host ? sessao->size() : recebida.size());
+        loga("[online] conectado (%s), atraso de %u quadros, hora fixa %s, sessão de %zu bytes%s\n", host ? "anfitrião" : "convidado",
+                     g.atraso, std::getenv("MKSM_RELOGIO"), host ? sessao->size() : recebida.size(), g.consertoMusica ? "" : " (o outro não tem o conserto da música: vale sem ele)");
     }
 
     namespace

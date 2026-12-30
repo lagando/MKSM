@@ -21,6 +21,7 @@ namespace mksm_online
     void iniciar(uint8_t *ee, uint8_t *spr, uint8_t *iop, const std::string &elf, const std::string &cartao, const Espera &espera);
     bool ativo();     // este jogo começou online (continua verdadeiro depois que a sessão acaba: o modo determinístico fica)
     bool emSessao();  // e o outro PC ainda está lá
+    bool consertoMusica(); // o conserto do chiado (game_overrides_mksm.cpp) vale: sempre offline; online, se o outro PC também o tem
     void encerrar();  // ao fechar o jogo: solta a GameThread, avisa o outro PC e para a rede (PS2Runtime::run)
     // Modo determinístico (MKSM_DETERMINISTICO=1; o online liga sozinho): o que grava na RAM do jogo por fora tem de cair
     // num ponto fixo. Os textos traduzidos (mksm_idioma::aplicaJogo) saem da thread da janela e vêm para cá, chamado na

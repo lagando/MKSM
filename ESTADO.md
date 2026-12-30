@@ -18,7 +18,8 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 - **Windows:** o `mksm_controle.cpp` foi reorganizado (a parte comum serve aos dois), e os quatro casos de um PC só do `teste_controles.py` passam com o `.exe` novo no Wine. `ps2x_tests`: 463 de 466, as 3 falhas de sempre.
 - **Pastas portáteis:** as duas refeitas, executáveis conferidos lendo do disco, saves e `mksm.ini` do usuário iguais byte a byte, e as duas abertas de uma cópia com espaço no caminho. No `mksm.ini` da do Linux, o jogador 2 está fixo no teclado (`MKSM_DISP_J2=1`, escolha do usuário): com dois controles, F1, Controles, Jogador 2, Dispositivo "Automático".
 - **SSD:** depois de reiniciar, a regra do udev voltou sozinha (120 e 1). Resolvido.
-- **Falta:** controles de verdade no Linux (só virtuais aqui); os zips da 2.2.1, quando o usuário quiser publicar.
+- **Chiado da música (issue #2 do GitHub), corrigido:** no canal direito, começava sozinho e só passava reabrindo; por isso parecia culpa do renderizador novo (trocar exige reabrir). Era o decodificador do jogo perdendo a conta de um canal. Causa, provas e o que foi descartado: `PLANO_DESEMPENHO.md` T14b. `ps2x_tests`: 463 de 466.
+- **Falta:** controles de verdade no Linux (só virtuais aqui); o usuário ouvir a música; publicar a 2.2.1.
 
 ## 30/12 (tarde): qualquer controle, trocar no meio do jogo, teclado sempre
 

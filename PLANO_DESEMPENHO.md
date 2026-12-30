@@ -883,7 +883,7 @@ Marque `[x]` quando terminar uma tarefa e escreva nela o resultado medido (núme
 - [x] T12 Chiado: medir todos os filmes sozinho — achado: no caminho emulado, acima de 15 kHz o canal R tem 1,9–5,3 dB mais agudos que o L em GAUNTLET, OPENING, END006, END011 e FINAL (referência equilibrada)
 - [x] T13 Áudio dos filmes tocado direto do arquivo — idêntico bit a bit à trilha ADX 0 nos 8 filmes; agudos de R e L como na referência; OPENING termina com imagem e som juntos (±2 s)
 - [x] T14 Volumes no `mksm.ini` — `PS2X_VOL_MASTER/MUSIC/SFX` medidos: 50 dá amplitude 0,500
-- [!] T14b Chiado à direita fora dos filmes — achado na cutscene do Raiden (R +10 a +25 dB acima de 15 kHz); o PCM do jogo já chega com o R descontínuo a cada bloco de 256 amostras; depende do ritmo da emulação
+- [x] T14b Chiado à direita fora dos filmes — **corrigido em 30/12** (`adxStartDecode`, seção da tarefa); achado na cutscene do Raiden (R +10 a +25 dB acima de 15 kHz); o PCM do jogo já chega com o R descontínuo a cada bloco de 256 amostras; depende do ritmo da emulação
 
 **Fase 4: o jogo inteiro**
 - [x] T15 Avançar no jogo o máximo possível com roteiros de controle e saves — roteiro cego anda pela primeira sala do Goro's Lair; ~4 min de gameplay a 57–61/s, sem tela preta nem travamento; passar portas precisa de alguém jogando (seção 9)
@@ -1170,7 +1170,8 @@ Formato de cada tarefa: **Por quê** · **Faça** · **Pronto quando** · **Se d
     - **É este defeito, e não o renderizador.** Na luta (`luta_kitana_mileena_jade.bin`, só música), o canal direito começa a estalar ~40 vezes por segundo, em blocos de 32 amostras, em algum momento, e não para até o fim da gravação. Apareceu com o renderizador novo e com o antigo, no Linux e no Wine; em 5 de umas 56 rodadas de 25 a 85 s (as ferramentas estão em `capturas/chiado_30-12/`, fora do git). Trocar de renderizador exige reabrir o jogo, e reabrir zera o defeito. A música que o jogo mistura é igual nos dois renderizadores (diferença máxima de 1 em 32.767).
     - **O que acontece:** o EE manda a música ao IOP por `sceSifSetDma`, um envio por canal a cada vblank (filas de 16 KB; nesta música, origem `0xA2D680` / `0xA31740`, destino `0x126500` / `0x12A600`; objetos SJ em `0x548C90` / `0x548CD0`: `+0xC` dados, `+0x10` livre, `+0x14` leitura, `+0x18` escrita). Numa rodada boa os dois envios têm sempre o mesmo tamanho (1.944 pares, zero diferenças). O defeito começa quando o do direito sai menor (1.216 em vez de 2.048: faltam 832, 13 blocos de 64). Em geral o envio seguinte compensa; quando a falta cai perto da volta da fila, não compensa mais, e o direito segue 2.880 bytes (30 ms) atrás. O mixer do IOP lê os dois na mesma posição e toca pedaços velhos do direito.
     - **Descartado:** a folga da placa de som (3 × 10 ms aguenta atrasos de 25 ms na entrega; dobrar só ajuda acima de 30); PC fraco (Intel em 4x, 15 imagens/s: 60 passos, andamento 1,000); embaralhar onde o IOP para (`runEeCycles` com lotes de 800 a 24.800 ciclos); travadas de 80 a 700 ms (uma rodada teve chiado, ~180 travadas depois não).
-    - **Próximo:** ver quem interrompe a decodificação do direito no meio (thread e `ra` do envio curto contra a da decodificação). Se não houver o que corrigir no escalonador, a saída é no `sceSifSetDma`: ao copiar um trecho do esquerdo, copiar o mesmo trecho do direito (as duas filas têm a mesma geometria). **Como pegar rápido:** comparar o tamanho dos dois envios de cada par; a primeira diferença já é o defeito começando, sem esperar o chiado.
+    - **Corrigido em 30/12 (noite) [medido]:** o ADXSJD do jogo pergunta o espaço livre das duas filas (`0x416248`), mas decodifica pelo espaço da **esquerda** (`+0x6C` do decodificador). Quando a direita tem menos (o último envio dela ao IOP ainda não voltou), o que não cabe sai da conta dela, e ela fica para trás para sempre. O gancho na entrada da `0x42B4E8`, que roda logo depois, entrega o menor dos dois espaços (`game_overrides_mksm.cpp`, `adxStartDecode`). Provocando a falta (832 bytes a menos, de vez em quando): sem o conserto, os mesmos envios do defeito natural (2.048 contra 1.216, depois 1.024 contra 1.856) e 1.722 estalos em 40 s; com ele, envios iguais e zero. A falta acontece sozinha umas duas vezes a cada três minutos: cinco vezes em seis partidas com o conserto (432 s: luta, menus e a cena de abertura da história), nenhum estalo. No online vale só se os dois PCs o têm (`ARQUITETURA.md` §2, "Rede do Ko-op online").
+    - **Plano de antes de achar a causa:** ver quem interrompe a decodificação do direito no meio (thread e `ra` do envio curto contra a da decodificação). Se não houver o que corrigir no escalonador, a saída é no `sceSifSetDma`: ao copiar um trecho do esquerdo, copiar o mesmo trecho do direito (as duas filas têm a mesma geometria). **Como pegar rápido:** comparar o tamanho dos dois envios de cada par; a primeira diferença já é o defeito começando, sem esperar o chiado.
   - **Próximo (14/11, superado pelo de cima):** achar quem escreve as metades R do buffer de AutoDMA. Ponto de observação na escrita da RAM do IOP no endereço do buffer (o `madr` do `IopMemory` no AutoDMA), registrando quem escreve e quando, em relação ao início e ao fim do período. Conferir se L e R chegam por transferências SIF separadas do EE e se a do R atrasa ou cai quando a fila está cheia.
 
 ### T15 Avançar no jogo o máximo possível
@@ -1233,7 +1234,7 @@ Formato de cada tarefa: **Por quê** · **Faça** · **Pronto quando** · **Se d
 | Abertura e filmes | Os 8 `.SFD` tocam; som direto do arquivo, idêntico ao original (chiado à direita resolvido nos filmes) | T19 |
 | Menus | 60/s; todas as opções do menu principal abrem e voltam | — |
 | Goro's Lair | Cutscene do Raiden 57–60/s (era 15–20, T07); gameplay 57–61/s | — |
-| Som | 48 kHz; volumes geral/música/efeitos; chiado no canal direito na cutscene do Raiden ainda aberto | T14b |
+| Som | 48 kHz; volumes geral/música/efeitos; chiado no canal direito da música corrigido em 30/12 | T14b |
 | Imagem | Raios suavizados; FXAA opcional; falta nitidez (escala só no renderizador novo) | T10, T21 |
 | Renderizador novo (`PS2X_GS_HW=1`) | Quase igual ao atual (menus 47–51 dB, fases 28–33); 2x/3x corretos; lento: 20–32/s em 1x, 15–20/s em 2x | T07b, T10, T11 |
 | Controle | Dois controles (porta 1 = segundo controle); vibração por porta | T24 |
@@ -1255,7 +1256,7 @@ O usuário decidiu (12/11): não precisa ser 100% fiel ao PS2; se ficar melhor, 
 Perguntas que só o usuário pode responder. **Não pare o trabalho por elas.** Acrescente aqui ao longo da sessão e mande a lista inteira, de uma vez, no resumo final. Quando o usuário responder, anote a resposta e apague a pergunta.
 
 - (T13) O chiado dos filmes sumiu? (agora o som dos filmes sai direto do arquivo; `PS2X_MOVIE_AUDIO=0` volta ao antigo para comparar)
-- (T14b) Na cutscene do Raiden (logo depois da seleção), ainda ouve chiado do lado direito? Foi medido lá e não está corrigido.
+- (T14b) Na cutscene do Raiden (logo depois da seleção), ainda ouve chiado do lado direito? Corrigido em 30/12.
 - (T14) O eco (`PS2X_REVERB`, padrão 22) e os volumes novos (`PS2X_VOL_MASTER`, `PS2X_VOL_MUSIC`, `PS2X_VOL_SFX` no `mksm.ini`) estão bons?
 - (T15) Jogou mais adiante? Viu algum defeito (fase e momento)?
 - (T16) Testou com dois controles?

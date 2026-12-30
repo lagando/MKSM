@@ -62,10 +62,12 @@
 // - ps2xRuntime/src/lib/Kernel/Syscalls/RPC.cpp:254 (SifBindRpc)
 // =============================================================================
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include "game_overrides.h"
 #include "mksm_rpg.h"
+#include "online/mksm_online.h"
 #include "ps2_log.h"
 #include "ps2_runtime.h"
 #include "ps2_stubs.h"
@@ -166,8 +168,27 @@ namespace
         ps2_stubs::sceSifFreeIopHeap(rdram, ctx, runtime);
     }
 
+    // Stereo ADX music: before decoding, the game takes the free room of each channel's queue (0x416248) but decodes as much as
+    // the left one gave. Now and then the right one has less (its last transfer to the IOP not given back yet): what does not
+    // fit drops out of its count, and from then on the right channel runs 30 ms behind with stale pieces in between, a static that
+    // lasts until the music restarts (issue #2). 0x42B4E8 starts the decoding, right after: here it gets the smaller room.
+    PS2Runtime::RecompiledFunction g_adxStartDecode = nullptr;
+    void adxStartDecode(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
+    {
+        const auto word = [rdram](uint32_t address) -> uint32_t & { return *reinterpret_cast<uint32_t *>(rdram + (address & (PS2_RAM_SIZE - 4u))); };
+        const uint32_t decoder = getRegU32(ctx, 4);
+        if (rdram[(decoder + 0xEu) & (PS2_RAM_SIZE - 1u)] == 2u && word(decoder + 0x78u) == 0x416248u && mksm_online::consertoMusica())
+        {
+            const uint32_t rightBytes = word(word(decoder + 0x7Cu) + 0x28u); // the right channel's piece; the left one's length is at +0x20
+            word(decoder + 0x6Cu) = std::min(word(decoder + 0x6Cu), rightBytes / 2u); // in samples
+        }
+        g_adxStartDecode(rdram, ctx, runtime);
+    }
+
     void applyMksmOverrides(PS2Runtime &runtime)
     {
+        if ((g_adxStartDecode = runtime.lookupFunction(0x42B4E8u)))
+            runtime.replaceFunction(0x42B4E8u, adxStartDecode);
         runtime.replaceFunction(0x4688A0u, mpegDelete);
         runtime.replaceFunction(0x485540u, freeIopHeap);
         mksm_rpg::install(runtime); // PLANO_RPG.md: com o modo desligado, as trocas só chamam a original

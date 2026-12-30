@@ -13,7 +13,7 @@ Este arquivo junta as prioridades de todos os planos. Os detalhes de cada tarefa
 
 **Feito no Windows em 27 e 28/12 (item M, `PLANO_WINDOWS_ONLINE.md`):** RPG inteiro no online, um código de convite só, firewall do Windows pedido até aceitar, saída sem travar o outro, os quatro pedidos do usuário (só o anfitrião nas primeiras telas, L3 dos dois liga o RPG, sem defesa contínua, poder só no L3) e o jogo a 60 em PC fraco, mostrando menos imagens quando não dá tempo. **No Linux, na mesma tarde:** nada piorou (+9% na luta mais pesada), PGO dos dois sistemas refeito, pastas portáteis e zips prontos, e dois defeitos só do Linux corrigidos: o instalador compilava o motor sem otimização (+19% para quem instala pelo zip) e o desenho sem Vulkan usava um núcleo só (`ESTADO.md`, "28/12 (tarde)"). **Publicada pelo usuário em 28/12 às 19:15** (tag `v2.2` no commit `030629d`; zips, texto e links do README conferidos). **Falta o usuário:** o teste com um amigo.
 
-**Aberto (30/12, issue #2 do GitHub):** chiado no canal direito da música, que começa sozinho no meio do jogo e só passa reabrindo. Não é do renderizador nem da 2.2 (já existia em novembro); causa localizada, falta corrigir: `PLANO_DESEMPENHO.md` T14b.
+**Corrigido em 30/12 (issue #2 do GitHub):** o chiado no canal direito da música, que começava sozinho no meio do jogo e só passava reabrindo. Não era do renderizador nem da 2.2 (existia desde novembro): `PLANO_DESEMPENHO.md` T14b. **Falta:** responder a issue e o usuário ouvir.
 
 **Futuro anotado a pedido do usuário (27/12):** poderes também no direcional para cima e no para baixo (`PLANO_ARVORE.md` T11).
 
