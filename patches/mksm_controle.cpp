@@ -4,6 +4,10 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
+#include <set>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <vector>
 
@@ -17,6 +21,10 @@ extern "C"
     // do GLFW que vem dentro do raylib
     const char *glfwGetJoystickGUID(int);
     int glfwJoystickIsGamepad(int);
+    const float *glfwGetJoystickAxes(int, int *);
+    const unsigned char *glfwGetJoystickButtons(int, int *);
+    const unsigned char *glfwGetJoystickHats(int, int *);
+    int glfwUpdateGamepadMappings(const char *);
 }
 
 namespace
@@ -25,9 +33,11 @@ namespace
     struct Vaga               // a janela escreve, a GameThread lê
     {
         std::atomic<bool> ligado{false};
+        std::atomic<int> modelo{0};
         std::atomic<uint32_t> agora{0u}, antes{0u}; // um bit por GAMEPAD_BUTTON_*
         std::atomic<float> eixo[4]{};
         std::atomic<const char *> nome{""};
+        const void *controle = nullptr; // quem está nela (só a janela mexe)
     } g_vagas[kVagas];
 
     // Procuradas na hora: sem a SDL2.dll, todos os controles seguem no raylib.
@@ -92,6 +102,21 @@ namespace
     }
     static_assert(numeroDoGuid("4c05") == 0x054C && numeroDoGuid("cc09") == 0x09CC);
 
+    std::vector<std::string> g_modelos; // os genéricos vistos desde que o jogo abriu
+    int modeloDoGuid(const char *guid)
+    {
+        if (std::string_view(guid).starts_with("78696e707574")) // "xinput"
+            return 0;
+        char nome[9];
+        std::snprintf(nome, sizeof nome, "%04x%04x", numeroDoGuid(guid + 8), numeroDoGuid(guid + 16));
+        const auto m = std::find(g_modelos.begin(), g_modelos.end(), nome) - g_modelos.begin();
+        if (m >= mksm_controle::kModelos)
+            return 0; // shortcut: o 9º modelo diferente na mesma sessão usa os botões dos outros controles
+        if (m == static_cast<std::ptrdiff_t>(g_modelos.size()))
+            g_modelos.push_back(nome);
+        return static_cast<int>(m) + 1;
+    }
+
     // SDL_GameControllerButton de cada GAMEPAD_BUTTON_* (na ordem do raylib); L2 e R2 são eixos na SDL.
     constexpr int kBotaoSdl[GAMEPAD_BUTTON_RIGHT_THUMB + 1] = {-1, 11, 14, 12, 13, 3, 1, 0, 2, 9, -1, 10, -1, 4, 5, 6, 7, 8};
     bool botaoSdl(void *controle, int botao)
@@ -99,6 +124,26 @@ namespace
         if (botao == GAMEPAD_BUTTON_LEFT_TRIGGER_2 || botao == GAMEPAD_BUTTON_RIGHT_TRIGGER_2)
             return sdl.GameControllerGetAxis(controle, botao == GAMEPAD_BUTTON_LEFT_TRIGGER_2 ? 4 : 5) > 18022; // 55% do curso, como o raylib
         return sdl.GameControllerGetButton(controle, kBotaoSdl[botao]) != 0;
+    }
+
+    // Um controle que o GLFW não conhece (muitos USB genéricos) não manda botão nenhum: ganha o desenho mais comum entre os 365 que
+    // ele conhece, pelo número de botões. Se algum ficar trocado, a aba Controles conserta (todos os botões chegam).
+    std::string desenhoDoGenerico(const char *guid, int botoes, int chapeus, int eixos)
+    {
+        struct { const char *nome; int ate12, com13, mais; } constexpr kDesenho[] = {
+            {"a", 2, 1, 0}, {"b", 1, 2, 1}, {"x", 3, 0, 3}, {"y", 0, 3, 4}, {"leftshoulder", 4, 4, 6}, {"rightshoulder", 5, 5, 7}, {"lefttrigger", 6, 6, 8},
+            {"righttrigger", 7, 7, 9}, {"back", 8, 8, 10}, {"start", 9, 9, 11}, {"leftstick", 10, 10, 13}, {"rightstick", 11, 11, 14}};
+        std::string s = std::string(guid) + ",USB,";
+        for (const auto &d : kDesenho)
+            if (const int b = botoes >= 14 ? d.mais : botoes == 13 ? d.com13 : d.ate12; b < botoes)
+                s += std::string(d.nome) + ":b" + std::to_string(b) + ",";
+        if (chapeus > 0)
+            s += "dpup:h0.1,dpright:h0.2,dpdown:h0.4,dpleft:h0.8,";
+        if (eixos >= 2)
+            s += "leftx:a0,lefty:a1,";
+        if (eixos >= 4)
+            s += "rightx:a2,righty:a" + std::to_string(std::min(eixos, 6) - 1) + ",";
+        return s;
     }
 
     template <typename Botao, typename Eixo>
@@ -133,28 +178,77 @@ void mksm_controle::atualiza()
                 std::erase(lidos, c), sdl.GameControllerClose(c);
 
     const bool usaSdl = !lidos.empty() && !ds4WindowsAberto(); // a cada quadro: ele pode abrir ou fechar no meio do jogo
-    int n = 0;
-    for (int g = 0; g < kVagas && n < kVagas; ++g)
+    struct Fonte { const void *id; int glfw; }; // glfw -1 = lido pela SDL
+    std::vector<Fonte> fontes;
+    static std::set<std::string> genericos; // os que o GLFW não conhece
+    static uint8_t visto[kVagas]; // quadros desde que apareceu (até 3)
+    static bool usado[kVagas];
+    for (int g = 0; g < kVagas; ++g)
     {
         const char *const guid = IsGamepadAvailable(g) ? glfwGetJoystickGUID(g) : nullptr;
-        if (!guid || !glfwJoystickIsGamepad(g)) // sem mapa no GLFW nenhum botão chega: não ocupa a vez de um que funciona
+        if (!guid)
+        {
+            visto[g] = 0, usado[g] = false;
             continue;
+        }
         if (usaSdl && std::any_of(lidos.begin(), lidos.end(), [guid](void *c) { return sdl.GameControllerGetVendor(c) == numeroDoGuid(guid + 8) &&
                                                                                        sdl.GameControllerGetProduct(c) == numeroDoGuid(guid + 16); }))
             continue; // o mesmo controle, visto pelo DirectInput
-        guarda(g_vagas[n], GetGamepadName(g), [g](int b) { return IsGamepadButtonDown(g, b); }, [g](int e) { return GetGamepadAxisMovement(g, e); });
-        g_vagas[n++].ligado.store(true, std::memory_order_relaxed);
+        if (!glfwJoystickIsGamepad(g) && genericos.insert(guid).second)
+        {
+            int botoes = 0, chapeus = 0, eixos = 0;
+            glfwGetJoystickButtons(g, &botoes), glfwGetJoystickHats(g, &chapeus), glfwGetJoystickAxes(g, &eixos);
+            const std::string desenho = desenhoDoGenerico(guid, botoes - 4 * chapeus, chapeus, eixos); // o GLFW conta cada chapéu como 4 botões
+            glfwUpdateGamepadMappings(desenho.c_str());
+            if (diag)
+                registra("desconhecido, entra no primeiro botão: %s (%d botões, %d chapéus, %d eixos)", desenho.c_str(), botoes - 4 * chapeus, chapeus, eixos);
+        }
+        if (!glfwJoystickIsGamepad(g))
+            continue;
+        // Desconhecido: só entra quando apertam um botão nele. O Windows também lista como controle partes de mouses, teclados e pedais,
+        // com o eixo parado num canto: o personagem andaria sozinho. Um botão preso parece apertado nos primeiros quadros: não conta.
+        if (visto[g] < 3)
+            ++visto[g];
+        for (int b = GAMEPAD_BUTTON_LEFT_FACE_UP; visto[g] == 3 && !usado[g] && b <= GAMEPAD_BUTTON_RIGHT_THUMB; ++b)
+            usado[g] = IsGamepadButtonPressed(g, b);
+        if (usado[g] || !genericos.contains(guid))
+            fontes.push_back({guid, g});
     }
-    for (size_t i = 0; usaSdl && i < lidos.size() && n < kVagas; ++i)
+    for (void *const c : lidos)
+        if (usaSdl)
+            fontes.push_back({c, -1});
+
+    // Cada um fica na vaga dele até ser desligado: um controle que chega não troca o de quem já está jogando.
+    for (Vaga &v : g_vagas)
+        if (v.controle && std::none_of(fontes.begin(), fontes.end(), [&v](const Fonte &f) { return f.id == v.controle; }))
+        {
+            v.controle = nullptr;
+            v.ligado.store(false, std::memory_order_relaxed);
+            for (int i = 0; i < 2; ++i) // o agora e o antes
+                guarda(v, "", [](int) { return false; }, [](int) { return 0.0f; });
+        }
+    for (const Fonte &f : fontes)
     {
-        void *const c = lidos[i];
-        guarda(g_vagas[n], "", [c](int b) { return botaoSdl(c, b); }, [c](int e) { return sdl.GameControllerGetAxis(c, e) / 32767.0f; });
-        g_vagas[n++].ligado.store(true, std::memory_order_relaxed);
-    }
-    for (; n < kVagas; ++n)
-    {
-        g_vagas[n].ligado.store(false, std::memory_order_relaxed);
-        guarda(g_vagas[n], "", [](int) { return false; }, [](int) { return 0.0f; });
+        Vaga *v = std::find_if(g_vagas, g_vagas + kVagas, [&f](const Vaga &x) { return x.controle == f.id; });
+        if (v == g_vagas + kVagas)
+            v = std::find_if(g_vagas, g_vagas + kVagas, [](const Vaga &x) { return !x.controle; });
+        if (v == g_vagas + kVagas)
+            continue; // mais de quatro
+        if (v->controle != f.id)
+        {
+            v->controle = f.id;
+            v->modelo.store(f.glfw >= 0 ? modeloDoGuid(static_cast<const char *>(f.id)) : 0, std::memory_order_relaxed);
+            if (diag)
+                registra("vaga %d: %s", static_cast<int>(v - g_vagas), f.glfw >= 0 ? static_cast<const char *>(f.id) : "lido pela SDL2");
+        }
+        if (const int g = f.glfw; g >= 0)
+            guarda(*v, GetGamepadName(g), [g](int b) { return IsGamepadButtonDown(g, b); }, [g](int e) { return GetGamepadAxisMovement(g, e); });
+        else
+        {
+            void *const c = const_cast<void *>(f.id);
+            guarda(*v, "", [c](int b) { return botaoSdl(c, b); }, [c](int e) { return sdl.GameControllerGetAxis(c, e) / 32767.0f; });
+        }
+        v->ligado.store(true, std::memory_order_relaxed);
     }
 }
 
@@ -174,6 +268,12 @@ float mksm_controle::eixo(int n, int qual)
     const Vaga *const v = vaga(n);
     return v && qual >= 0 && qual < 4 ? v->eixo[qual].load(std::memory_order_relaxed) : 0.0f;
 }
+int mksm_controle::modelo(int n)
+{
+    const Vaga *const v = vaga(n);
+    return v ? v->modelo.load(std::memory_order_relaxed) : 0;
+}
+const char *mksm_controle::nomeDoModelo(int m) { return m >= 1 && m <= static_cast<int>(g_modelos.size()) ? g_modelos[m - 1].c_str() : nullptr; }
 const char *mksm_controle::nome(int n)
 {
     const Vaga *const v = vaga(n);

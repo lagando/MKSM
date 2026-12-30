@@ -217,7 +217,8 @@ PRECISA
   Sem Vulkan, o jogo desenha pelo processador (na resolução do PS2), com menos imagens por segundo.
 
 CONTROLES
-  Controle (gamepad): funciona direto; um segundo controle joga como jogador 2.
+  Controle (gamepad), com ou sem fio: funciona direto. Jogando sozinho ou online, vale o que você pegar:
+  para trocar de controle, é só apertar um botão no outro. No Ko-op, o segundo controle é o jogador 2.
   PS4, PS5 e Switch: com ou sem fio, mesmo com a Steam aberta. Com o DS4Windows aberto, vale o controle de Xbox que ele cria.
   Teclado, jogador 1:
     WASD = andar (analógico)          Setas = direcional
@@ -228,8 +229,11 @@ CONTROLES
   Teclado, jogador 2: 8 5 4 6 do teclado numérico = andar; N = X, M = Círculo, H = Quadrado, U = Triângulo;
     Y/O = L1/R1, B/P = L2/R2, 0 do numérico = L3; Enter e + do numérico = Start e Select
   Para trocar os botões: F1 (ou R3 nos menus), L1/R1 até a aba Controles.
-  Jogador 2 (controle genérico com botões trocados): aperte o R3 do controle 2 nos menus ou na pausa,
-  a janela abre nos botões dele. Um teclado e um controle bastam para dois (aba Controles, dispositivo).
+  Controle genérico com botões trocados: conserte ali; cada modelo guarda os botões dele, os outros não mudam.
+  O F1 e as setas do teclado funcionam sempre, mesmo com o controle errado ou desligado.
+  Se um controle não funcionar: ponha MKSM_DIAG_CONTROLE=1 no mksm.ini, jogue e mande o controle.log,
+  que aparece ao lado dele.
+  Um teclado e um controle bastam para dois (aba Controles, dispositivo).
   F1 = menu Gráfico    F11 = tela cheia    F10 = salva a tela em capturas\
 
 CONFIGURAÇÃO
@@ -299,7 +303,8 @@ crlf > "$OUT/TESTAR.txt" <<'EOF'
 Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou)
 
 1. Abrir: dois cliques em Jogar.bat. Abre a janela, toca a abertura, chega ao menu.
-2. Controle: o gamepad mexe no menu. F11 tela cheia. F1 abre o menu Gráfico.
+2. Controle: o gamepad mexe no menu; tem outro? Aperte um botão nele, e passa a valer ele. F11 tela cheia.
+   F1 abre o menu Gráfico, e as setas do teclado andam nele.
 3. Desempenho: menu Gráfico > Predefinição. "Alto" num PC bom, "Mínimo" ou "PC fraco (30 imagens/s)" num fraco.
 4. Modo RPG: Single Player > personagem > dificuldade: cursor no Hard, L3 (F2) mostra "RPG".
    Matar inimigos enche a barra de XP acima do EXP. Subiu de nível: aviso no meio da tela; Select, R3, aba Árvore, X pega um nó.
@@ -312,7 +317,7 @@ Roteiro de teste no Windows (marque o que funcionou e conte o que não funcionou
    fatalities do Kung Lao (L1 com a barra cheia).
 6. Ko-op: dois controles, Ko-op, cada um escolhe o lutador com L2/R2 no próprio controle (recomendado: um dos dois
    com Liu Kang, Kung Lao, Sub-Zero ou Scorpion, por causa dos trechos de Brutality/Multality).
-   Controle 2 com botões trocados: R3 nele abre a aba Controles dele.
+   Controle com botões trocados: F1, aba Controles.
 7. Versus: todos os 8 lutadores liberados.
 8. Save: salvar num slot, fechar, abrir, Load Game. O slot RPG mostra "RPG · Nível N".
 9. Ko-op online (com um amigo; os dois com esta mesma versão, Windows ou Linux): Jogar-online.bat, um hospeda (H) e manda

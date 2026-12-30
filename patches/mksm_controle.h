@@ -8,6 +8,10 @@
 
 namespace mksm_controle
 {
+    // MKSM_DIAG_CONTROLE=1 no mksm.ini: que aparelhos o jogo vê, de quem é cada um e o que chega em cada porta do jogo, em
+    // controle.log ao lado do mksm.ini (no Windows o jogo não tem console). Em ps2_pad.cpp.
+    extern const bool diag;
+    void registra(const char *fmt, ...);
 #ifdef _WIN32
     void atualiza(); // thread da janela, logo depois de cada EndDrawing (é nele que o raylib lê os controles)
     bool ligado(int n);
@@ -15,8 +19,15 @@ namespace mksm_controle
     bool apertouAgora(int n, int botao);
     float eixo(int n, int qual); // só os dois analógicos; L2 e R2 chegam como botões
     const char *nome(int n);
+    // Genéricos: os lidos pelo DirectInput. A lista que diz onde fica cada botão pode errar, e cada modelo pode ter o próprio mapa.
+    constexpr int kModelos = 8;
+    int modelo(int n);               // do controle n: 1 a kModelos; os outros (PS4, PS5, Switch, Xbox), 0
+    const char *nomeDoModelo(int m); // fabricante e produto, "00790006"; nullptr = ainda não apareceu (só a thread da janela)
 #else
     inline void atualiza() {}
+    constexpr int kModelos = 0;
+    inline int modelo(int) { return 0; }
+    inline const char *nomeDoModelo(int) { return nullptr; }
 #endif
 }
 

@@ -20,6 +20,7 @@
 #   PS2X_PAD_X=7 / PS2X_TECLA_X=75,32   botão do controle e teclas de cada botão do PS2 (o menu, aba Controles, grava isto;
 #                                       jogador 2: PS2X_PAD2_* / PS2X_TECLA2_*; analógico: ANALOGICO_CIMA, _BAIXO, _ESQUERDA, _DIREITA)
 #   MKSM_DISP_J1=0 / MKSM_DISP_J2=0     dispositivo de cada jogador: 0 automático, 1 teclado, 2 controle 1, 3 controle 2
+#   MKSM_DIAG_CONTROLE=1                um controle não funciona: grava em controle.log, ao lado deste arquivo, o que o jogo viu dele
 #   PS2X_MOVIE_AUDIO=0    som dos filmes pelo caminho emulado (o padrão toca direto do .SFD)
 #   PS2X_GS_CSR_LAG=0     o jogo espera o GS terminar cada quadro (mais lento; só para comparar)
 #   PS2X_GS_HW=0          renderizador antigo, só na resolução do PS2 (o padrão é o novo, por lotes, em 2x)

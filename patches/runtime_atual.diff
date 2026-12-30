@@ -4457,10 +4457,10 @@ index 564d873..ea735d9 100644
 +    }
 +}
 diff --git a/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp b/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
-index b50a4cf..c06ac66 100644
+index b50a4cf..5a3744e 100644
 --- a/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
 +++ b/ps2xRuntime/src/lib/Kernel/Stubs/Pad.cpp
-@@ -1,5 +1,19 @@
+@@ -1,5 +1,21 @@
 +#include <string>
 +#include "ps2x/iop/savestate_io.h"
 +#include <vector>
@@ -4470,6 +4470,8 @@ index b50a4cf..c06ac66 100644
 +#include "../../mksm_controle.h"
 +
 +#ifdef __linux__
++#include "../../online/mksm_online.h"
++#include "../../ps2_pad_bindings.h"
 +#include <chrono>
 +#include <cstring>
 +#include <dirent.h>
@@ -4480,7 +4482,7 @@ index b50a4cf..c06ac66 100644
  
  namespace ps2_stubs
  {
-@@ -643,6 +657,23 @@ namespace ps2_stubs
+@@ -643,6 +659,23 @@ namespace ps2_stubs
              return;
          }
  
@@ -4504,7 +4506,7 @@ index b50a4cf..c06ac66 100644
          PS2_IF_AGRESSIVE_LOGS({
              if (g_padReadLogCount < 48)
              {
-@@ -692,10 +723,105 @@ namespace ps2_stubs
+@@ -692,10 +725,118 @@ namespace ps2_stubs
          setReturnS32(ctx, 1);
      }
  
@@ -4516,7 +4518,7 @@ index b50a4cf..c06ac66 100644
 +        // seconds after a failure, so a controller plugged in later still rumbles.
 +        struct Rumble
 +        {
-+            int skip = 0; // port N drives the Nth rumble device (event nodes in number order)
++            int skip = 0; // the Nth controller drives the Nth rumble device (event nodes in number order)
 +            int fd = -1;
 +            int16_t effect = -1;
 +            uint16_t strong = 0, weak = 0;
@@ -4586,7 +4588,7 @@ index b50a4cf..c06ac66 100644
 +                    ::close(fd), fd = -1, effect = -1;
 +            }
 +        };
-+        Rumble g_rumble[2] = {Rumble{0}, Rumble{1}};
++        Rumble g_rumble[4] = {Rumble{0}, Rumble{1}, Rumble{2}, Rumble{3}};
 +    }
 +#endif
 +
@@ -4603,7 +4605,20 @@ index b50a4cf..c06ac66 100644
 +        if (enabled && port < 2u && data != 0u && data + 6u <= PS2_RAM_SIZE)
 +        {
 +            const uint8_t *act = rdram + (data & (PS2_RAM_SIZE - 1u));
-+            g_rumble[port].set(static_cast<uint16_t>(act[1] * 257u), act[0] ? 0xC000u : 0u);
++            // Vibra o controle que o jogador está usando (padEscolhe); se ele trocou, o de antes para. Online, só o jogador
++            // deste PC tem controle aqui, seja qual for a porta dele no jogo.
++            static int usando[2] = {0, 1};
++            const bool online = mksm_online::ativo();
++            const bool daqui = !online || static_cast<int>(port) == mksm_online::jogadorLocal();
++            const int gp = daqui ? padDevice(online ? 0 : static_cast<int>(port)).gamepad : -1;
++            int n = 0;
++            while (n < 4 && (gp < 0 || controleReal(n) != gp))
++                ++n;
++            if (usando[port] != n && usando[port] < 4)
++                g_rumble[usando[port]].set(0u, 0u);
++            usando[port] = n;
++            if (n < 4)
++                g_rumble[n].set(static_cast<uint16_t>(act[1] * 257u), act[0] ? 0xC000u : 0u);
 +        }
 +#else
 +        (void)rdram;
@@ -4611,7 +4626,7 @@ index b50a4cf..c06ac66 100644
          setReturnS32(ctx, 1);
      }
  
-@@ -861,3 +987,9 @@ namespace ps2_stubs
+@@ -861,3 +1002,9 @@ namespace ps2_stubs
          g_padOverrideState = PadInputState{};
      }
  }
@@ -8641,10 +8656,10 @@ index 37b6a4d..be8d562 100644
  
      return 0;
 diff --git a/ps2xRuntime/src/lib/ps2_pad.cpp b/ps2xRuntime/src/lib/ps2_pad.cpp
-index 8590f14..66231df 100644
+index 8590f14..0b8a158 100644
 --- a/ps2xRuntime/src/lib/ps2_pad.cpp
 +++ b/ps2xRuntime/src/lib/ps2_pad.cpp
-@@ -1,6 +1,24 @@
+@@ -1,6 +1,28 @@
 +#include <algorithm>
 +#include <cassert>
 +#include <chrono>
@@ -8656,9 +8671,13 @@ index 8590f14..66231df 100644
 +#include "mksm_rpg.h"
 +#include "online/mksm_determinismo.h"
 +#include "online/mksm_online.h"
++#include <cstdarg>
 +#include <cstdio>
 +#include <cstdlib>
  #include <cstring>
++#include <filesystem>
++#include <fstream>
++#include <mutex>
 +#include <string>
 +
 +#include <atomic>
@@ -8669,7 +8688,7 @@ index 8590f14..66231df 100644
  
  namespace
  {
-@@ -25,7 +43,142 @@ namespace
+@@ -25,7 +47,232 @@ namespace
      constexpr uint16_t PAD_L2 = 0x0100u;
  }
  
@@ -8757,9 +8776,39 @@ index 8590f14..66231df 100644
 +    return tables[player == 1 ? 1 : 0];
 +}
 +
++PadModel &padModel(int m)
++{
++    static PadModel models[mksm_controle::kModelos + 1]{};
++    return models[m];
++}
++
++int padButton(int player, int gamepad, int i)
++{
++    const int m = mksm_controle::modelo(gamepad);
++    return m > 0 && padModel(m).own ? padModel(m).gamepad[i] : padBindings(player)[i].gamepad;
++}
++
++// Um modelo genérico que acabou de aparecer: o mapa dele, se a pessoa já ajustou um (mksm.ini).
++static void carregaModelos()
++{
++    static int m = 1;
++    for (const char *nome; (nome = mksm_controle::nomeDoModelo(m)) != nullptr; ++m)
++    {
++        bool tem = false;
++        for (int i = 0; i < kPadBindingCount; ++i)
++        {
++            const PadBinding &d = padBindingDefaults()[i];
++            const char *v = std::getenv(("PS2X_PADG_" + std::string(nome) + "_" + d.iniName).c_str());
++            tem = tem || v;
++            padModel(m).gamepad[i] = v ? std::clamp(std::atoi(v), 0, static_cast<int>(GAMEPAD_BUTTON_RIGHT_THUMB)) : d.gamepad;
++        }
++        padModel(m).own = tem;
++    }
++}
++
 +int &padDeviceChoice(int player)
 +{
-+    // o jogador 1 sempre começa no automático (teclado + controle 1): com outra escolha gravada (só o controle 1, que o
++    // o jogador 1 sempre começa no automático (teclado + controle): com outra escolha gravada (só o controle 1, que o
 +    // sistema pode listar em outro número) a pessoa abria o jogo sem teclado e sem controle (15/12). Trocar na aba
 +    // Controles vale até fechar o jogo.
 +    static int choice[2] = {0,
@@ -8767,35 +8816,95 @@ index 8590f14..66231df 100644
 +    return choice[player == 1 ? 1 : 0];
 +}
 +
-+// "Controle 1" e "Controle 2" = o 1º e o 2º controle de verdade conectados, não os números 0 e 1 do sistema: um sensor de
-+// movimento ou o touchpad de um controle (que o sistema lista como controle) ocupava o 0 e o controle do usuário virava
-+// o jogador 2 na seleção (15/12). Sem um n-ésimo controle, -1.
++// Um sensor de movimento ou o touchpad de um controle, que o sistema lista como controle, ocupava o número 0 e o controle do
++// usuário virava o jogador 2 na seleção (15/12).
++bool controleDeVerdade(int g)
++{
++    if (!IsGamepadAvailable(g))
++        return false;
++    const char *nome = GetGamepadName(g);
++    const std::string s = nome ? nome : "";
++    return s.find("Motion") == std::string::npos && s.find("Touchpad") == std::string::npos &&
++           s.find("Accelerometer") == std::string::npos && s.find("Sensor") == std::string::npos;
++}
++
++// "Controle 1" e "Controle 2" = o 1º e o 2º controle de verdade conectados, não os números 0 e 1 do sistema. Sem um n-ésimo, -1.
 +int controleReal(int n)
 +{
 +    for (int g = 0; g < 4; ++g)
-+    {
-+        if (!IsGamepadAvailable(g))
-+            continue;
-+        const char *nome = GetGamepadName(g);
-+        const std::string s = nome ? nome : "";
-+        if (s.find("Motion") != std::string::npos || s.find("Touchpad") != std::string::npos ||
-+            s.find("Accelerometer") != std::string::npos || s.find("Sensor") != std::string::npos)
-+            continue;
-+        if (n-- == 0)
++        if (controleDeVerdade(g) && n-- == 0)
 +            return g;
-+    }
 +    return -1;
++}
++
++static std::atomic<int> g_controleDe[2] = {-1, -1}; // automático: o controle de cada jogador agora
++static std::atomic<bool> g_umaPessoa{true};
++
++const bool mksm_controle::diag = std::getenv("MKSM_DIAG_CONTROLE") && std::getenv("MKSM_INI");
++void mksm_controle::registra(const char *fmt, ...)
++{
++    char linha[512];
++    va_list a;
++    va_start(a, fmt);
++    std::vsnprintf(linha, sizeof linha, fmt, a);
++    va_end(a);
++    static std::mutex m; // a janela e a GameThread
++    std::lock_guard<std::mutex> lock(m);
++    static std::ofstream f(std::filesystem::path(std::getenv("MKSM_INI")).replace_filename("controle.log"), std::ios::trunc);
++    f << static_cast<int>(GetTime() * 100.0) / 100.0 << ' ' << linha << std::endl;
 +}
 +
 +PadDevice padDevice(int player)
 +{
++    if (player == 1 && g_umaPessoa.load(std::memory_order_relaxed))
++        return {false, -1}; // uma pessoa só: tudo o que ela aperta é do jogador 1
 +    switch (padDeviceChoice(player))
 +    {
 +    case 1: return {true, -1};
 +    case 2: return {false, controleReal(0)};
 +    case 3: return {false, controleReal(1)};
-+    default: return player == 1 ? PadDevice{false, controleReal(1)} : PadDevice{true, controleReal(0)};
++    default: return {player != 1, g_controleDe[player == 1 ? 1 : 0].load(std::memory_order_relaxed)};
 +    }
++}
++
++// Automático: de quem é cada controle. Uma pessoa só neste PC (menus, história para um, online): o último em que ela apertou um botão,
++// para trocar de controle sem configurar nada. Dois jogadores aqui: cada um fica com o dele até desligar, e um controle de ninguém
++// vai para quem está sem (ou com um em que nunca apertou).
++void padEscolhe(bool umaPessoa)
++{
++    carregaModelos();
++    static bool usado[4];
++    int de[2], fixo[2];
++    bool automatico[2];
++    for (int j = 0; j < 2; ++j)
++    {
++        const int escolha = j == 1 && umaPessoa ? 1 : padDeviceChoice(j);
++        automatico[j] = escolha == 0;
++        fixo[j] = escolha >= 2 ? controleReal(escolha - 2) : -1;
++        de[j] = g_controleDe[j].load(std::memory_order_relaxed);
++    }
++    for (int j = 0; j < 2; ++j)
++        if (!automatico[j] || de[j] == fixo[1 - j] || !IsGamepadAvailable(de[j]))
++            de[j] = -1;
++    const auto livre = [&](int g) { return g != de[0] && g != de[1] && g != fixo[0] && g != fixo[1] && controleDeVerdade(g); };
++    for (int g = 0; g < 4; ++g)
++    {
++        bool apertou = false;
++        for (int b = GAMEPAD_BUTTON_LEFT_FACE_UP; b <= GAMEPAD_BUTTON_RIGHT_THUMB; ++b)
++            apertou = apertou || IsGamepadButtonPressed(g, b);
++        usado[g] = IsGamepadAvailable(g) && (usado[g] || apertou);
++        for (int j = 0; j < 2 && apertou && livre(g); ++j)
++            if (automatico[j] && (umaPessoa || de[j] < 0 || !usado[de[j]]))
++                de[j] = g;
++    }
++    for (int g = 0; g < 4; ++g) // sem nenhum: o primeiro da lista, já antes do primeiro botão
++        for (int j = 0; j < 2 && livre(g); ++j)
++            if (automatico[j] && de[j] < 0)
++                de[j] = g;
++    for (int j = 0; j < 2; ++j)
++        if (g_controleDe[j].exchange(de[j], std::memory_order_relaxed) != de[j] && mksm_controle::diag)
++            mksm_controle::registra("jogador %d: vaga %d %s%s", j + 1, de[j], de[j] >= 0 ? GetGamepadName(de[j]) : "", umaPessoa ? " (uma pessoa)" : "");
++    g_umaPessoa.store(umaPessoa, std::memory_order_relaxed);
 +}
 +
 +const char *padDeviceName(int choice)
@@ -8813,7 +8922,7 @@ index 8590f14..66231df 100644
  {
      if (!data || size < 32)
          return false;
-@@ -37,88 +190,182 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
+@@ -37,88 +284,198 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
      data[3] = 0xFF;
      data[4] = data[5] = data[6] = data[7] = kPadStickCenter;
  
@@ -8829,7 +8938,7 @@ index 8590f14..66231df 100644
      uint16_t btns = 0xFFFFu;
 -    constexpr int kGamepad = 0;
 -    const bool useGamepad = IsGamepadAvailable(kGamepad);
-+    // Each player's device (R3 window, "Controles"): by default player 1 = keyboard + controller 1, player 2 = controller 2.
++    // Each player's device (R3 window, "Controles"): by default player 1 = keyboard + the controller in use, player 2 = the other.
 +    PadDevice device = padDevice(port == 1 ? 1 : 0);
 +    if (blocked) // online com a janela R3 aberta: este PC não aperta nada, mas o quadro segue pelo lockstep
 +        device.keyboard = false, device.gamepad = -1;
@@ -8839,6 +8948,10 @@ index 8590f14..66231df 100644
      { btns &= ~mask; };
  
 +    const PadBinding *bindings = padBindings(port == 1 ? 1 : 0);
++    const auto apertado = [&](int i) { // no controle, o botão da linha i
++        const int b = useGamepad ? padButton(port == 1 ? 1 : 0, kGamepad, i) : 0;
++        return b != 0 && IsGamepadButtonDown(kGamepad, b);
++    };
      if (useGamepad)
      {
 -        if (IsGamepadButtonDown(kGamepad, GAMEPAD_BUTTON_LEFT_FACE_UP))
@@ -8874,7 +8987,7 @@ index 8590f14..66231df 100644
 -        if (IsGamepadButtonDown(kGamepad, GAMEPAD_BUTTON_RIGHT_THUMB))
 -            clearBit(PAD_R3);
 +        for (int i = 0; i < kPadBindingCount; ++i)
-+            if (bindings[i].gamepad != 0 && IsGamepadButtonDown(kGamepad, bindings[i].gamepad))
++            if (apertado(i))
 +                clearBit(bindings[i].bit);
  
          float lx = GetGamepadAxisMovement(kGamepad, GAMEPAD_AXIS_LEFT_X);
@@ -8929,16 +9042,15 @@ index 8590f14..66231df 100644
 +    for (int i = 0; i < kPadBindingCount && port <= 1; ++i)
 +    {
 +        const PadBinding &b = bindings[i];
-+        const bool down = (useGamepad && b.gamepad != 0 && IsGamepadButtonDown(kGamepad, b.gamepad)) ||
++        const bool down = apertado(i) ||
 +                          (device.keyboard && ((b.key != 0 && IsKeyDown(b.key)) || (b.key2 != 0 && IsKeyDown(b.key2))));
 +        if (!down)
 +            continue;
 +        if (b.stick == 1) stickY = -1; else if (b.stick == 2) stickY = 1;
 +        else if (b.stick == 3) stickX = -1; else if (b.stick == 4) stickX = 1;
-+        else if (device.keyboard || (useGamepad && b.gamepad != 0 && IsGamepadButtonDown(kGamepad, b.gamepad)))
++        else
 +            clearBit(b.bit);
-     }
--    else
++    }
 +    if (stickX)
 +        data[6] = stickX < 0 ? 0x00 : 0xFF;
 +    if (stickY)
@@ -9017,6 +9129,19 @@ index 8590f14..66231df 100644
 +        }
 +    }
 +
++    if (mksm_controle::diag && port <= 1)
++    {
++        static std::string antes[2];
++        std::string agora;
++        for (int i = 0; i < kPadBindingCount; ++i)
++            if (bindings[i].bit != 0 && !(btns & bindings[i].bit))
++                agora += std::string(" ") + bindings[i].iniName;
++        agora += data[6] < 40 ? " <-" : data[6] > 215 ? " ->" : "";
++        agora += data[7] < 40 ? " ^" : data[7] > 215 ? " v" : "";
++        if (agora != antes[port])
++            mksm_controle::registra("porta %d:%s", port + 1, (antes[port] = agora).c_str());
+     }
+-    else
 +    if (online && port <= 1)
      {
 -        if (IsKeyDown(KEY_UP) || IsKeyDown(KEY_W))
@@ -9060,7 +9185,7 @@ index 8590f14..66231df 100644
      data[3] = static_cast<uint8_t>(btns >> 8);
      return true;
 diff --git a/ps2xRuntime/src/lib/ps2_runtime.cpp b/ps2xRuntime/src/lib/ps2_runtime.cpp
-index 45cb9d2..7d935c8 100644
+index 45cb9d2..acff3e2 100644
 --- a/ps2xRuntime/src/lib/ps2_runtime.cpp
 +++ b/ps2xRuntime/src/lib/ps2_runtime.cpp
 @@ -1,4 +1,10 @@
@@ -9184,7 +9309,7 @@ index 45cb9d2..7d935c8 100644
          const uint32_t count = h.wrapped ? static_cast<uint32_t>(h.pcs.size()) : h.next;
          if (count == 0u)
          {
-@@ -373,10 +430,1697 @@ namespace
+@@ -373,10 +430,1735 @@ namespace
      }
  }
  
@@ -9347,6 +9472,11 @@ index 45cb9d2..7d935c8 100644
 +            if (j) // o do jogador 1 não fica gravado (sempre abre no automático, ps2_pad.cpp)
 +                set("MKSM_DISP_J2", std::to_string(padDeviceChoice(j)), padDeviceChoice(j) != 0);
 +        }
++        // O mapa de cada genérico que apareceu: inteiro, quando a pessoa ajustou um (e o de antes de "Restaurar padrão" é coberto).
++        for (int m = 1; const char *nome = mksm_controle::nomeDoModelo(m); ++m)
++            for (int i = 0; i < kPadBindingCount; ++i)
++                set("PS2X_PADG_" + std::string(nome) + "_" + padBindingDefaults()[i].iniName,
++                    std::to_string(padModel(m).own ? padModel(m).gamepad[i] : padBindings()[i].gamepad), padModel(m).own);
 +        std::ofstream out(path, std::ios::trunc);
 +        for (const std::string &line : lines)
 +            out << line << '\n';
@@ -9425,7 +9555,7 @@ index 45cb9d2..7d935c8 100644
 +    }
 +    struct GfxMenu
 +    {
-+        bool open = false, waitRelease = false, saveTried = false, saved = false, captureArmed = false, confirmReset = false;
++        bool open = false, waitRelease = false, saveTried = false, saved = false, confirmReset = false;
 +        bool onlineFailed = false; // aba Online: o reinício não deu certo
 +        int row = 0, tab = 0; // TabGfx, TabCtl, TabRpg
 +        int rpgPlayer = 0;    // aba RPG: de qual jogador (o do controle que abriu a janela)
@@ -9486,33 +9616,29 @@ index 45cb9d2..7d935c8 100644
 +        }
 +    }
 +
++    // As teclas apertadas desde o último quadro (só a thread da janela). IsKeyPressed, da raylib, compara o começo de dois quadros: num
++    // quadro longo (carregamento, PC fraco) a tecla desce e sobe no meio e o toque se perdia. A fila guarda todos.
++    std::vector<int> g_teclas;
++    void leTeclas()
++    {
++        g_teclas.clear();
++        for (int k = GetKeyPressed(); k != 0; k = GetKeyPressed())
++            g_teclas.push_back(k);
++    }
++    bool apertou(int key) { return std::find(g_teclas.begin(), g_teclas.end(), key) != g_teclas.end(); }
++
 +    // Controles tab, waiting for a press: the first gamepad button or key takes the PS2 button; a host
 +    // button already used by another one swaps with it. F1 and F9-F12 belong to the window; Backspace cancels.
 +    void updateCapture()
 +    {
 +        GfxMenu &m = g_gfxMenu;
-+        PadBinding *bindings = padBindings(m.ctlPlayer);
-+        PadBinding &b = bindings[m.capture];
-+        // o controle do jogador editado; sem um (só teclado), o primeiro que estiver ligado
-+        int gp = padDevice(m.ctlPlayer).gamepad;
-+        if (gp < 0 || !IsGamepadAvailable(gp))
-+            gp = IsGamepadAvailable(0) ? 0 : 1;
-+        const bool padOk = IsGamepadAvailable(gp);
-+        if (!m.captureArmed) // the press that started it must be let go first
-+        {
-+            bool held = IsKeyDown(KEY_ENTER);
-+            for (int button = 1; padOk && button <= GAMEPAD_BUTTON_RIGHT_THUMB; ++button)
-+                held = held || IsGamepadButtonDown(gp, button);
-+            while (GetKeyPressed() != 0)
-+                ;
-+            m.captureArmed = !held;
-+            return;
-+        }
-+        int button = 0, key = 0;
-+        for (int i = 1; padOk && i <= GAMEPAD_BUTTON_RIGHT_THUMB && button == 0; ++i)
-+            if (IsGamepadButtonPressed(gp, i))
-+                button = i;
-+        for (int k = GetKeyPressed(); k != 0; k = GetKeyPressed())
++        // o botão vale de qualquer controle ligado, não só do que o jogador está usando
++        int gp = -1, button = 0, key = 0;
++        for (int g = 0; g < 4; ++g)
++            for (int i = 1; i <= GAMEPAD_BUTTON_RIGHT_THUMB && button == 0; ++i)
++                if (IsGamepadButtonPressed(g, i))
++                    gp = g, button = i;
++        for (const int k : g_teclas)
 +            if (k != KEY_F1 && (k < KEY_F9 || k > KEY_F12))
 +                key = key ? key : k;
 +        if (key == KEY_BACKSPACE)
@@ -9522,13 +9648,23 @@ index 45cb9d2..7d935c8 100644
 +        }
 +        if (button != 0)
 +        {
++            const int modelo = mksm_controle::modelo(gp); // genérico: muda só o mapa dele, que começa igual ao do jogador
++            if (modelo > 0 && !padModel(modelo).own)
++            {
++                for (int i = 0; i < kPadBindingCount; ++i)
++                    padModel(modelo).gamepad[i] = padBindings(m.ctlPlayer)[i].gamepad;
++                padModel(modelo).own = true;
++            }
++            const auto botao = [&](int i) -> int & { return modelo > 0 ? padModel(modelo).gamepad[i] : padBindings(m.ctlPlayer)[i].gamepad; };
 +            for (int i = 0; i < kPadBindingCount; ++i)
-+                if (&bindings[i] != &b && bindings[i].gamepad == button)
-+                    bindings[i].gamepad = b.gamepad;
-+            b.gamepad = button;
++                if (i != m.capture && botao(i) == button)
++                    botao(i) = botao(m.capture);
++            botao(m.capture) = button;
 +        }
 +        else if (key != 0)
 +        {
++            PadBinding *bindings = padBindings(m.ctlPlayer);
++            PadBinding &b = bindings[m.capture];
 +            for (int i = 0; i < kPadBindingCount; ++i)
 +            {
 +                if (&bindings[i] == &b)
@@ -9656,22 +9792,32 @@ index 45cb9d2..7d935c8 100644
 +
 +    // Botão do controle (e teclas, jogador 1) que o jogador mapeou para um botão do PS2 na aba Controles: as telas do
 +    // runtime (R3 abre a janela, L3 arma o RPG, L2/R2 trocam o lutador) seguem o mesmo mapa que o jogo.
-+    const PadBinding *boundTo(int pad, const char *ps2Name)
++    PadBinding boundTo(int pad, const char *ps2Name)
 +    {
-+        PadBinding *b = padBindings(pad);
 +        for (int i = 0; i < kPadBindingCount; ++i)
-+            if (std::strcmp(b[i].iniName, ps2Name) == 0)
-+                return &b[i];
-+        return nullptr;
++            if (PadBinding b = padBindings(pad)[i]; std::strcmp(b.iniName, ps2Name) == 0)
++            {
++                b.gamepad = padButton(pad, padDevice(pad).gamepad, i); // no controle que ele está usando
++                return b;
++            }
++        return {};
 +    }
-+    bool boundPressed(int pad, const char *ps2Name)
++    // As teclas que comandam a janela sozinhas: nela valem só isso, mesmo que a pessoa as tenha posto em outro botão (com a seta
++    // para baixo no Círculo, a seta fechava a janela e não dava para consertar pelo teclado).
++    bool teclaDaJanela(int key)
 +    {
-+        const PadBinding *b = boundTo(pad, ps2Name);
-+        if (!b)
-+            return false;
++        for (const int k : {KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_KP_ENTER, KEY_PAGE_UP, KEY_PAGE_DOWN, KEY_TAB, KEY_ESCAPE, KEY_BACKSPACE, KEY_F1})
++            if (k == key)
++                return true;
++        return false;
++    }
++    bool boundPressed(int pad, const char *ps2Name, bool naJanela = false)
++    {
++        const PadBinding b = boundTo(pad, ps2Name);
 +        const PadDevice d = padDevice(pad);
-+        return (b->gamepad && d.gamepad >= 0 && IsGamepadAvailable(d.gamepad) && IsGamepadButtonPressed(d.gamepad, b->gamepad)) ||
-+               (d.keyboard && ((b->key && IsKeyPressed(b->key)) || (b->key2 && IsKeyPressed(b->key2))));
++        const auto tecla = [naJanela](int key) { return key && !(naJanela && teclaDaJanela(key)) && apertou(key); };
++        return (b.gamepad && d.gamepad >= 0 && IsGamepadAvailable(d.gamepad) && IsGamepadButtonPressed(d.gamepad, b.gamepad)) ||
++               (d.keyboard && (tecla(b.key) || tecla(b.key2)));
 +    }
 +    // Ações da janela no RPG: no online vão pela fila do lockstep (mksm_online::acao) e valem nos dois PCs no mesmo
 +    // quadro; a janela supõe que deram certo (a mudança aparece dois ou três quadros depois).
@@ -9699,12 +9845,10 @@ index 45cb9d2..7d935c8 100644
 +
 +    bool boundDown(int pad, const char *ps2Name)
 +    {
-+        const PadBinding *b = boundTo(pad, ps2Name);
-+        if (!b)
-+            return false;
++        const PadBinding b = boundTo(pad, ps2Name);
 +        const PadDevice d = padDevice(pad);
-+        return (b->gamepad && d.gamepad >= 0 && IsGamepadAvailable(d.gamepad) && IsGamepadButtonDown(d.gamepad, b->gamepad)) ||
-+               (d.keyboard && ((b->key && IsKeyDown(b->key)) || (b->key2 && IsKeyDown(b->key2))));
++        return (b.gamepad && d.gamepad >= 0 && IsGamepadAvailable(d.gamepad) && IsGamepadButtonDown(d.gamepad, b.gamepad)) ||
++               (d.keyboard && ((b.key && IsKeyDown(b.key)) || (b.key2 && IsKeyDown(b.key2))));
 +    }
 +
 +    // Aba Árvore (PLANO_ARVORE.md §3 e §7): direcional pula para o nó mais próximo na direção, X pega, L2/R2 e a roda do
@@ -9822,9 +9966,9 @@ index 45cb9d2..7d935c8 100644
 +        }
 +        if (const float wheel = GetMouseWheelMove(); wheel != 0.0f)
 +            m.zoomGoal *= std::pow(1.15f, wheel);
-+        if (zoomIn || IsKeyPressed(KEY_PAGE_UP))
++        if (zoomIn || apertou(KEY_PAGE_UP))
 +            m.zoomGoal *= 1.25f;
-+        if (zoomOut || IsKeyPressed(KEY_PAGE_DOWN))
++        if (zoomOut || apertou(KEY_PAGE_DOWN))
 +            m.zoomGoal /= 1.25f;
 +        m.zoomGoal = std::clamp(m.zoomGoal, 0.26f, 3.0f);
 +        // poder já pego: X (ou clique de novo) põe no L3; se já está nele, tira (usuário, 27/12)
@@ -10120,15 +10264,15 @@ index 45cb9d2..7d935c8 100644
 +                            : button == GAMEPAD_BUTTON_RIGHT_FACE_DOWN ? KEY_ENTER : button == GAMEPAD_BUTTON_LEFT_TRIGGER_1 ? KEY_PAGE_UP
 +                            : button == GAMEPAD_BUTTON_RIGHT_TRIGGER_1 ? KEY_PAGE_DOWN : 0;
 +            // e as abas: Page Up / Page Down (ou Tab) trocam, para chegar à aba Controles e consertar o dispositivo
-+            const bool teclado = tecla && (IsKeyPressed(tecla) || (tecla == KEY_ENTER && IsKeyPressed(KEY_KP_ENTER)) ||
-+                                           (tecla == KEY_PAGE_DOWN && IsKeyPressed(KEY_TAB)));
-+            return teclado || (step != 0 && step == want) || (ps2 ? boundPressed(m.pad, ps2) : pressedOn(m.pad, button));
++            const bool teclado = tecla && (apertou(tecla) || (tecla == KEY_ENTER && apertou(KEY_KP_ENTER)) ||
++                                           (tecla == KEY_PAGE_DOWN && apertou(KEY_TAB)));
++            return teclado || (step != 0 && step == want) || (ps2 ? boundPressed(m.pad, ps2, true) : pressedOn(m.pad, button));
 +        };
 +        if (!m.open)
 +        {
 +            const bool r3Pad2 = allowR3 && boundPressed(1, "R3"); // o jogador 2 abre com o R3 do controle dele (o mapeado)
 +            m.pad = r3Pad2 ? 1 : 0;
-+            if (IsKeyPressed(KEY_F1) || step == 'f' || r3Pad2 || (allowR3 && (step == 'o' || boundPressed(0, "R3"))))
++            if (apertou(KEY_F1) || step == 'f' || r3Pad2 || (allowR3 && (step == 'o' || boundPressed(0, "R3"))))
 +            {
 +                m.open = true, m.row = 0, m.confirmReset = false;
 +                m.rpgPlayer = m.ctlPlayer = m.pad; // cada jogador vê só o próprio RPG: o do controle que abriu a janela
@@ -10170,7 +10314,7 @@ index 45cb9d2..7d935c8 100644
 +            const bool right = pressed(GAMEPAD_BUTTON_LEFT_FACE_RIGHT);
 +            const bool accept = pressed(GAMEPAD_BUTTON_RIGHT_FACE_DOWN);
 +            const bool back = pressed(GAMEPAD_BUTTON_RIGHT_FACE_RIGHT) || pressed(GAMEPAD_BUTTON_RIGHT_THUMB) ||
-+                              IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE) || IsKeyPressed(KEY_F1);
++                              apertou(KEY_ESCAPE) || apertou(KEY_BACKSPACE) || apertou(KEY_F1);
 +            const int closeRow = m.tab == TabGfx ? static_cast<int>(RowClose) : m.tab == TabCtl ? static_cast<int>(CtlClose)
 +                               : m.tab == TabOnline ? static_cast<int>(OnlineClose) : static_cast<int>(RpgClose);
 +            if (back || (accept && m.tab != TabTree && m.row == closeRow))
@@ -10219,22 +10363,27 @@ index 45cb9d2..7d935c8 100644
 +            }
 +            else if (m.tab == TabCtl && accept && m.row == CtlReset)
 +            {
-+                std::copy(padBindingDefaults(m.ctlPlayer), padBindingDefaults(m.ctlPlayer) + kPadBindingCount, padBindings(m.ctlPlayer));
++                std::copy_n(padBindingDefaults(m.ctlPlayer), kPadBindingCount, padBindings(m.ctlPlayer));
++                for (int modelo = 1; modelo <= mksm_controle::kModelos; ++modelo)
++                    padModel(modelo).own = false;
 +                padDeviceChoice(m.ctlPlayer) = 0;
 +                m.saveTried = true;
 +                m.saved = saveGfx();
 +            }
 +            else if (m.tab == TabCtl && accept && m.row >= CtlFirstBinding && m.row < CtlReset)
-+                m.capture = m.row - CtlFirstBinding, m.captureArmed = false;
++                m.capture = m.row - CtlFirstBinding;
 +        }
 +        // The buttons that closed the menu must not reach the game either: wait until they are let go.
 +        bool held = false;
-+        for (int pad = 0; pad < 2; ++pad)
++        for (int pad = 0; pad < 4; ++pad)
 +            for (int button = GAMEPAD_BUTTON_LEFT_FACE_UP; IsGamepadAvailable(pad) && button <= GAMEPAD_BUTTON_RIGHT_THUMB; ++button)
 +                held = held || IsGamepadButtonDown(pad, button);
 +        for (const int key : {KEY_ESCAPE, KEY_ENTER, KEY_BACKSPACE, KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT})
 +            held = held || IsKeyDown(key);
-+        m.waitRelease = m.open || (m.waitRelease && held);
++        static double ate = 0.0; // no máximo 2 s: um botão preso (manche, pedal) deixaria o jogo sem controle e sem teclado
++        if (m.open)
++            ate = GetTime() + 2.0;
++        m.waitRelease = m.open || (m.waitRelease && held && GetTime() < ate);
 +        g_gfxBlockInput.store(m.waitRelease, std::memory_order_relaxed);
 +    }
 +
@@ -10351,9 +10500,11 @@ index 45cb9d2..7d935c8 100644
 +                const int freeAll = rpg.active ? mksm_rpg::snapshot(0).freePoints + (rpg.coop ? mksm_rpg::snapshot(1).freePoints : 0) : 0;
 +                char rpgLabel[32];
 +                std::snprintf(rpgLabel, sizeof(rpgLabel), tr("R3: RPG +%d"), freeAll);
-+                const char *label = !rpg.active ? tr("R3: Gráfico") : freeAll > 0 ? rpgLabel : tr("R3: Gráfico · RPG");
++                std::string label = !rpg.active ? tr("R3: Gráfico") : freeAll > 0 ? rpgLabel : tr("R3: Gráfico · RPG");
++                if (padDevice(0).gamepad < 0) // sem controle (ou com um que o jogo não reconhece), a janela abre no F1
++                    label.replace(0, 2, "F1");
 +                const float size = font * 1.1f;
-+                smallCaps(label, area.x + area.width - smallCaps(label, 0, 0, size, gold, false) - font, area.y + area.height - font * 2.2f, size, gold);
++                smallCaps(label.c_str(), area.x + area.width - smallCaps(label.c_str(), 0, 0, size, gold, false) - font, area.y + area.height - font * 2.2f, size, gold);
 +            }
 +            return;
 +        }
@@ -10526,14 +10677,15 @@ index 45cb9d2..7d935c8 100644
 +        }
 +        else
 +        {
++            const int escolha = padDeviceChoice(m.ctlPlayer);
++            // os botões do controle que o jogador editado usa; sem um (o 2, com uma pessoa só jogando), os do que está em uso
++            const int gp = padDevice(padDevice(m.ctlPlayer).gamepad >= 0 ? m.ctlPlayer : 0).gamepad;
 +            const PadBinding *b = padBindings(m.ctlPlayer);
 +            drawRow(CtlPlayer, "Jogador", std::string("< ") + tr(m.ctlPlayer ? "Jogador 2" : "Jogador 1") + " >");
-+            const int escolha = padDeviceChoice(m.ctlPlayer);
-+            const PadDevice dev = padDevice(m.ctlPlayer);
 +            std::string disp = std::string("< ") + tr(padDeviceName(escolha)) + " >";
 +            if (escolha == 0)
-+                disp += std::string("  (") + tr(dev.keyboard ? "teclado + controle 1" : "controle 2") + ")";
-+            if (dev.gamepad >= 0 && !IsGamepadAvailable(dev.gamepad))
++                disp += std::string("  (") + tr(m.ctlPlayer ? "o outro controle" : "teclado + o controle que você pegar") + ")";
++            if (escolha >= 2 && controleReal(escolha - 2) < 0)
 +                disp += std::string("  ") + tr("(desligado)");
 +            drawRow(CtlDevice, "Dispositivo", disp);
 +            for (int i = 0; i < kPadBindingCount; ++i)
@@ -10541,8 +10693,8 @@ index 45cb9d2..7d935c8 100644
 +                std::string keys = b[i].key ? keyName(b[i].key) : std::string("-");
 +                if (b[i].key2)
 +                    keys += " / " + keyName(b[i].key2);
-+                drawRow(CtlFirstBinding + i, b[i].name, i == m.capture ? std::string(tr("Aperte um botão ou tecla (Backspace cancela)"))
-+                                                                         : std::string(gamepadButtonName(b[i].gamepad)) + "   ·   " + keys);
++                drawRow(CtlFirstBinding + i, b[i].name, i == m.capture ? std::string(tr("Aperte o botão em qualquer controle, ou uma tecla (Backspace cancela)"))
++                                                                         : std::string(gamepadButtonName(padButton(m.ctlPlayer, gp, i))) + "   ·   " + keys);
 +            }
 +            drawRow(CtlReset, "Restaurar padrão", "");
 +            drawRow(CtlClose, "Fechar", "");
@@ -10658,7 +10810,7 @@ index 45cb9d2..7d935c8 100644
 +    {
 +        if (mksm_online::deterministico())
 +            return;
-+        DiffEntrada e{GetTime(), IsKeyPressed(KEY_F2) || boundPressed(0, "L3") || boundPressed(1, "L3"), {}, {}, g_gfxMenu.open};
++        DiffEntrada e{GetTime(), apertou(KEY_F2) || boundPressed(0, "L3") || boundPressed(1, "L3"), {}, {}, g_gfxMenu.open};
 +        for (int j = 0; j < 2; ++j) // L2/R2 como o jogador mapeou na aba Controles (Shift esq./dir. continuam valendo no teclado)
 +            e.r2[j] = boundDown(j, "R2") || (j == 0 && IsKeyDown(KEY_RIGHT_SHIFT)),
 +            e.l2[j] = boundDown(j, "L2") || (j == 0 && IsKeyDown(KEY_LEFT_SHIFT));
@@ -10697,6 +10849,17 @@ index 45cb9d2..7d935c8 100644
 +        if (save != 0u && save + 0x100u < PS2_RAM_SIZE)
 +            std::memcpy(&mode, rdram + save + 0x88u, 4u);
 +        mksm_rpg::setInStory(loaded != 0u && mode <= 1u);
++    }
++
++    // Uma pessoa só jogando neste PC (padEscolhe)? 0x50BC14: 1 na partida, com o modo em save+0x88 (0 sozinho, 1 Ko-op, 2 Versus); fora
++    // dela, 0x5CC61C é 0 da seleção de personagem até a partida carregar, com o modo em 0x5CA2AC. Nos outros menus só um comanda.
++    bool umaPessoaAqui(const uint8_t *rdram)
++    {
++        const auto le = [rdram](uint32_t a) { uint32_t v = 0u; std::memcpy(&v, rdram + a, 4u); return v; };
++        if (le(0x50BC14u) == 0u)
++            return le(0x5CC61Cu) != 0u || le(0x5CA2ACu) == 0u;
++        const uint32_t save = le(0x4D8B80u);
++        return save != 0u && save + 0x100u < PS2_RAM_SIZE && le(save + 0x88u) == 0u;
 +    }
 +
 +    // Por cima da imagem do jogo (posições em fração dela, certas em 4:3 e 16:9): marca na tela de
@@ -10741,7 +10904,7 @@ index 45cb9d2..7d935c8 100644
 +                if (mksm_rpg::armed())
 +                    smallCaps("RPG", p.x, p.y - font * 0.35f, font * 1.5f, yellow);
 +                else
-+                    smallCaps(tr(IsGamepadAvailable(0) ? "L3: Modo RPG" : "F2: Modo RPG"), p.x, p.y - font * 0.1f, font * 0.95f, muted);
++                    smallCaps(tr(padDevice(0).gamepad >= 0 ? "L3: Modo RPG" : "F2: Modo RPG"), p.x, p.y - font * 0.1f, font * 0.95f, muted);
 +            }
 +            // Embaixo do quadro do jogo: o lutador de cada jogador (L2/R2 no controle dele; o 2 só com dois controles).
 +            const PadDevice d2 = padDevice(1);
@@ -10769,8 +10932,8 @@ index 45cb9d2..7d935c8 100644
 +                DrawTriangle(Vector2{cx - ax - tri, ay}, Vector2{cx - ax, ay + tri}, Vector2{cx - ax, ay - tri}, yellow);
 +                DrawTriangle(Vector2{cx + ax + tri, ay}, Vector2{cx + ax, ay - tri}, Vector2{cx + ax, ay + tri}, yellow);
 +                // no teclado, as teclas que o jogador mapeou para L2/R2 (Shift no jogador 1, B/P no 2 de fábrica)
-+                const PadBinding *l2 = boundTo(j, "L2"), *r2 = boundTo(j, "R2");
-+                const std::string kl = l2 && l2->key ? keyName(l2->key) : std::string("L2"), kr = r2 && r2->key ? keyName(r2->key) : std::string("R2");
++                const PadBinding l2 = boundTo(j, "L2"), r2 = boundTo(j, "R2");
++                const std::string kl = l2.key ? keyName(l2.key) : std::string("L2"), kr = r2.key ? keyName(r2.key) : std::string("R2");
 +                const char *left = pad ? "L2" : kl.c_str(), *right = pad ? "R2" : kr.c_str();
 +                smallCaps(left, cx - ax - tri * 1.6f - smallCaps(left, 0, 0, hint, muted, false), ay - hint * 0.5f, hint, muted);
 +                smallCaps(right, cx + ax + tri * 1.6f, ay - hint * 0.5f, hint, muted);
@@ -10884,7 +11047,7 @@ index 45cb9d2..7d935c8 100644
      static uint32_t s_lastDisplayFbp = std::numeric_limits<uint32_t>::max();
      static uint32_t s_lastSourceFbp = std::numeric_limits<uint32_t>::max();
      static bool s_lastPreferred = false;
-@@ -387,21 +2131,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -387,21 +2169,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      static std::vector<uint8_t> s_uploadBuffer(DEFAULT_FB_SIZE, 0u);
  
      const uint64_t currentTick = rt->eeScheduler().currentVSyncTick();
@@ -10916,7 +11079,7 @@ index 45cb9d2..7d935c8 100644
      uint32_t width = 0u;
      uint32_t height = 0u;
      uint32_t displayFbp = 0u;
-@@ -414,14 +2156,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -414,14 +2194,19 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
                                                     &sourceFbp,
                                                     &usedPreferredDisplaySource))
      {
@@ -10944,7 +11107,7 @@ index 45cb9d2..7d935c8 100644
          return;
      }
  
-@@ -450,13 +2197,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -450,13 +2235,30 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
      s_lastWidth = width;
      s_lastHeight = height;
  
@@ -10981,7 +11144,7 @@ index 45cb9d2..7d935c8 100644
          const size_t copyRowBytes = static_cast<size_t>(copyWidth) * 4u;
          for (uint32_t y = 0; y < copyHeight; ++y)
          {
-@@ -471,7 +2235,39 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
+@@ -471,7 +2273,39 @@ static void UploadFrame(Texture2D &tex, PS2Runtime *rt, uint32_t &outWidth, uint
          }
      }
  
@@ -11022,7 +11185,7 @@ index 45cb9d2..7d935c8 100644
      outWidth = width;
      outHeight = height;
      s_hasUploadedFrame = true;
-@@ -483,6 +2279,8 @@ PS2Runtime::PS2Runtime()
+@@ -483,6 +2317,8 @@ PS2Runtime::PS2Runtime()
      m_iopSubsystem = std::make_unique<ps2x::iop::IopSubsystem>(*m_iopHost);
  
      m_eeScheduler = std::make_unique<EeScheduler>(*this);
@@ -11031,7 +11194,7 @@ index 45cb9d2..7d935c8 100644
  
      // Assign rather than memset: R5900Context's constructor zeroes itself and
      // then applies the COP0 reset values, which a memset here would discard.
-@@ -503,8 +2301,8 @@ PS2Runtime::PS2Runtime()
+@@ -503,8 +2339,8 @@ PS2Runtime::PS2Runtime()
      m_guestHeapLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
      m_guestHeapSuggestedBase = kGuestHeapDefaultBase;
      m_guestHeapConfigured = false;
@@ -11042,7 +11205,7 @@ index 45cb9d2..7d935c8 100644
  }
  
  void PS2Runtime::setDebugUiCallbacks(DebugUiCallback initCallback,
-@@ -529,6 +2327,9 @@ PS2Runtime::~PS2Runtime()
+@@ -529,6 +2365,9 @@ PS2Runtime::~PS2Runtime()
      try
      {
          requestStop();
@@ -11052,7 +11215,7 @@ index 45cb9d2..7d935c8 100644
          m_iopSubsystem.reset();
          m_iopHost.reset();
  #if defined(PLATFORM_VITA)
-@@ -665,45 +2466,78 @@ bool PS2Runtime::syncCoreSubsystems()
+@@ -665,45 +2504,78 @@ bool PS2Runtime::syncCoreSubsystems()
      }
  
      m_gs.init(gsVram, static_cast<uint32_t>(PS2_GS_VRAM_SIZE), &m_memory.gs());
@@ -11163,7 +11326,7 @@ index 45cb9d2..7d935c8 100644
      resetIop();
      m_vu0.reset();
      m_vu1.reset();
-@@ -731,12 +2565,77 @@ bool PS2Runtime::initialize(const char *title)
+@@ -731,12 +2603,77 @@ bool PS2Runtime::initialize(const char *title)
  #if defined(PLATFORM_VITA)
          InitWindow(HOST_WINDOW_WIDTH, HOST_WINDOW_HEIGHT, title); // raylib vita does not support audio
  #else
@@ -11243,7 +11406,7 @@ index 45cb9d2..7d935c8 100644
          if (m_debugUiInitCallback)
          {
              m_debugUiInitCallback(*this, m_debugUiUserData);
-@@ -757,6 +2656,50 @@ bool PS2Runtime::initialize(const char *title)
+@@ -757,6 +2694,57 @@ bool PS2Runtime::initialize(const char *title)
      return false;
  }
  
@@ -11279,13 +11442,20 @@ index 45cb9d2..7d935c8 100644
 +        ClearBackground(BLACK);
 +        textoQuebrado(msg, 24, 24, std::max(18, GetScreenHeight() / 32), RAYWHITE);
 +        EndDrawing();
++        leTeclas();
 +        mksm_controle::atualiza();
-+        if ((IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) && IsKeyPressed(KEY_V))
++        padEscolhe(true);
++        const auto noControle = [](const char *ps2) {
++            const int gp = padDevice(0).gamepad;
++            const int botao = boundTo(0, ps2).gamepad;
++            return gp >= 0 && botao && IsGamepadButtonPressed(gp, botao);
++        };
++        if ((IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) && apertou(KEY_V))
 +            if (const char *c = GetClipboardText())
 +                return c;
-+        if (IsKeyPressed(KEY_ENTER) || IsKeyPressed(KEY_KP_ENTER) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_DOWN))
++        if (apertou(KEY_ENTER) || apertou(KEY_KP_ENTER) || noControle("X"))
 +            return mksm_online::kTeclaSim;
-+        if (IsKeyPressed(KEY_BACKSPACE) || IsGamepadButtonPressed(0, GAMEPAD_BUTTON_RIGHT_FACE_RIGHT))
++        if (apertou(KEY_BACKSPACE) || noControle("CIRCULO"))
 +            return mksm_online::kTeclaNao;
 +        return {};
 +    }
@@ -11294,7 +11464,7 @@ index 45cb9d2..7d935c8 100644
  bool PS2Runtime::loadELF(const std::string &elfPath)
  {
      configureIoPathsFromElf(elfPath);
-@@ -972,8 +2915,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -972,8 +2960,8 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
      {
          std::lock_guard<std::mutex> lock(m_asyncCallbackStackMutex);
          const uint32_t hardLimit = std::min(kGuestHeapHardLimit, PS2_RAM_SIZE);
@@ -11305,7 +11475,7 @@ index 45cb9d2..7d935c8 100644
      }
  
      LoadedModule module;
-@@ -1003,6 +2946,10 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
+@@ -1003,6 +2991,10 @@ bool PS2Runtime::loadELF(const std::string &elfPath)
  
      m_iopSubsystem->reset();
  
@@ -11316,7 +11486,7 @@ index 45cb9d2..7d935c8 100644
      ps2_game_overrides::applyMatching(*this,
                                        elfPath,
                                        m_cpuContext.pc,
-@@ -2214,6 +4161,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
+@@ -2214,6 +4206,11 @@ bool PS2Runtime::eeCheckpointDue(uint32_t cycles) noexcept
      return m_eeScheduler->checkpointDue(cycles);
  }
  
@@ -11328,7 +11498,7 @@ index 45cb9d2..7d935c8 100644
  [[noreturn]] void PS2Runtime::eeWaitVSyncTicks(uint32_t ticks, uint32_t resumePc)
  {
      const uint64_t currentTick = m_eeScheduler->currentVSyncTick();
-@@ -2360,13 +4312,16 @@ void PS2Runtime::run()
+@@ -2360,13 +4357,16 @@ void PS2Runtime::run()
      // A blank image to use as a framebuffer
      Image blank = GenImageColor(FB_WIDTH, FB_HEIGHT, BLANK);
      Texture2D frameTex = LoadTextureFromImage(blank);
@@ -11345,7 +11515,7 @@ index 45cb9d2..7d935c8 100644
          try
          {
              m_eeScheduler->reset(m_memory.getRDRAM(), m_cpuContext);
-@@ -2388,9 +4343,50 @@ void PS2Runtime::run()
+@@ -2388,9 +4388,50 @@ void PS2Runtime::run()
      uint64_t tick = 0;
      while (!isStopRequested() && !gameThreadFinished.load(std::memory_order_acquire))
      {
@@ -11397,7 +11567,7 @@ index 45cb9d2..7d935c8 100644
              {
                  uint64_t curDma = m_memory.dmaStartCount();
                  uint64_t curGif = m_memory.gifCopyCount();
-@@ -2401,25 +4397,235 @@ void PS2Runtime::run()
+@@ -2401,25 +4442,235 @@ void PS2Runtime::run()
                  const uint32_t dbgRa = m_debugRa.load(std::memory_order_relaxed);
                  const uint32_t dbgSp = m_debugSp.load(std::memory_order_relaxed);
                  const uint32_t dbgGp = m_debugGp.load(std::memory_order_relaxed);
@@ -11582,9 +11752,9 @@ index 45cb9d2..7d935c8 100644
 +        {
 +            static bool inicio = true;
 +            GfxSettings &gt = gfx();
-+            if (IsKeyPressed(KEY_F11))
++            if (apertou(KEY_F11))
 +                gt.fullscreen = !IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE);
-+            const bool pedido = IsKeyPressed(KEY_F11) || g_trocaTelaCheia.exchange(false, std::memory_order_relaxed) || inicio;
++            const bool pedido = apertou(KEY_F11) || g_trocaTelaCheia.exchange(false, std::memory_order_relaxed) || inicio;
 +            inicio = false;
 +            if (pedido && gt.fullscreen != IsWindowState(FLAG_BORDERLESS_WINDOWED_MODE))
 +                ToggleBorderlessWindowed();
@@ -11592,21 +11762,21 @@ index 45cb9d2..7d935c8 100644
 +        // F8/F9/F10 leave a mark on the steady clock that PS2X_PERF's lines also carry ("t="): a session
 +        // log then tells what the meter showed when the player saw a stutter.
 +        for (const int key : {KEY_F8, KEY_F9, KEY_F10})
-+            if (IsKeyPressed(key))
++            if (apertou(key))
 +                std::fprintf(stderr, "[marca] F%d t=%.1f\n", key - KEY_F1 + 1, ps2_perf::nowNs() / 1e9);
-+        if (IsKeyPressed(KEY_F8))
++        if (apertou(KEY_F8))
 +            g_profileRequests.fetch_add(1, std::memory_order_relaxed);
 +        if (ps2_savestate::enabled()) // debug save state: F5 saves, F6 loads (served by the scheduler)
 +        {
-+            if (IsKeyPressed(KEY_F5))
++            if (apertou(KEY_F5))
 +                ps2_savestate::request(ps2_savestate::Save);
-+            if (IsKeyPressed(KEY_F6) && !mksm_online::ativo()) // online: carregar só de um lado dessincronizaria
++            if (apertou(KEY_F6) && !mksm_online::ativo()) // online: carregar só de um lado dessincronizaria
 +                ps2_savestate::request(ps2_savestate::Load);
 +            ps2_savestate::pollAuto();
 +        }
-+        if (IsKeyPressed(KEY_F9)) // records the scene (PS2X_GS_RECORD_DIR, gs_recording_backend.cpp)
++        if (apertou(KEY_F9)) // records the scene (PS2X_GS_RECORD_DIR, gs_recording_backend.cpp)
 +            gsRecordScene();
-+        const bool captureNow = IsKeyPressed(KEY_F10); // saved after drawing, into PS2X_CAPTURE_DIR
++        const bool captureNow = apertou(KEY_F10); // saved after drawing, into PS2X_CAPTURE_DIR
 +        // MKSM (SLUS-210.87) state, found by RAM diffs (PLANO_DESEMPENHO.md, N21): 0x4F4B68 is 1 in
 +        // gameplay and cutscenes, 0x6BEE2C 1 in the Select pause, 0x4C49E8 1 in any in-game menu.
 +        uint32_t inPlay = 1u, selectPause = 0u, inGameMenu = 0u;
@@ -11647,7 +11817,7 @@ index 45cb9d2..7d935c8 100644
          uint32_t presentWidth = FB_WIDTH;
          uint32_t presentHeight = DEFAULT_DISPLAY_HEIGHT;
          UploadFrame(frameTex, this, presentWidth, presentHeight);
-@@ -2430,21 +4636,200 @@ void PS2Runtime::run()
+@@ -2430,21 +4681,202 @@ void PS2Runtime::run()
          const float srcHeight = static_cast<float>(std::max<uint32_t>(1u, presentHeight));
          const float screenWidth = static_cast<float>(GetScreenWidth());
          const float screenHeight = static_cast<float>(GetScreenHeight());
@@ -11821,7 +11991,9 @@ index 45cb9d2..7d935c8 100644
              m_debugUiDrawCallback(*this, m_debugUiUserData);
          }
          EndDrawing();
++        leTeclas();
 +        mksm_controle::atualiza();
++        padEscolhe(mksm_online::ativo() || umaPessoaAqui(m_memory.getRDRAM()));
 +        ps2_perf::counters().windowFrames.fetch_add(1u, std::memory_order_relaxed);
 +
 +        if (captureNow)
@@ -11857,7 +12029,7 @@ index 45cb9d2..7d935c8 100644
  
          if (WindowShouldClose())
          {
-@@ -2455,6 +4840,7 @@ void PS2Runtime::run()
+@@ -2455,6 +4887,7 @@ void PS2Runtime::run()
      }
  
      requestStop();
@@ -11865,7 +12037,7 @@ index 45cb9d2..7d935c8 100644
      if (gameThread.joinable())
      {
          gameThread.join();
-@@ -2470,3 +4856,37 @@ void PS2Runtime::run()
+@@ -2470,3 +4903,37 @@ void PS2Runtime::run()
  
      RUNTIME_LOG("[run] exiting loop");
  }
