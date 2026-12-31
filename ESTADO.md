@@ -19,7 +19,8 @@ Escrito em 03/11/2026 (run101), com resumos atualizados logo abaixo (o mais novo
 - **Pastas portáteis:** as duas refeitas, executáveis conferidos lendo do disco, saves e `mksm.ini` do usuário iguais byte a byte, e as duas abertas de uma cópia com espaço no caminho. No `mksm.ini` da do Linux, o jogador 2 está fixo no teclado (`MKSM_DISP_J2=1`, escolha do usuário): com dois controles, F1, Controles, Jogador 2, Dispositivo "Automático".
 - **SSD:** depois de reiniciar, a regra do udev voltou sozinha (120 e 1). Resolvido.
 - **Chiado da música (issue #2 do GitHub), corrigido:** no canal direito, começava sozinho e só passava reabrindo; por isso parecia culpa do renderizador novo (trocar exige reabrir). Era o decodificador do jogo perdendo a conta de um canal. Causa, provas e o que foi descartado: `PLANO_DESEMPENHO.md` T14b. `ps2x_tests`: 463 de 466.
-- **Falta:** controles de verdade no Linux (só virtuais aqui); o usuário ouvir a música; publicar a 2.2.1.
+- **Zips da 2.2.1 prontos** em `dist/` (os da 2.2 foram para `dist/v2.2/`), do commit `342c7b2`: Linux 36.511.568 bytes, Windows 362.344.244. Conferidos lendo do disco: íntegros, sem nada do jogo, e com o mesmo código que foi compilado e testado. As pastas portáteis foram refeitas depois do conserto do chiado. Desempenho, luta mais pesada sem limite, 5 medidas de cada: 75,4 antes do conserto, 75,1 depois (oscilação).
+- **Falta (usuário):** testar as pastas (ouvir a música uns 10 minutos; controles de verdade no Linux; o `.exe` num Windows de verdade); depois, o push e o release `v2.2.1`. A instalação completa a partir destes zips não foi rodada.
 
 ## 30/12 (tarde): qualquer controle, trocar no meio do jogo, teclado sempre
 

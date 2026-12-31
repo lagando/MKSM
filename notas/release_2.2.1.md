@@ -9,7 +9,7 @@
 - **Swap controllers just by picking up another one.** When one person is playing (story, menus, online), the last controller you pressed is yours, also in the middle of a fight. In local Ko-op and Versus each player keeps their own until it disconnects.
 - **In local Ko-op, whoever confirms the menu is player 1.** Before, if the second controller confirmed it, the characters came out swapped.
 - **Windows, with DS4Windows open:** the game uses the Xbox controller it creates, so one controller does not become both players.
-- **2.2.1 and 2.2 play online together:** what the two PCs exchange did not change. All of the above works the same online, for the host and for the guest.
+- **2.2.1 and 2.2 play online together.** All of the above works the same online, for the host and for the guest.
 
 ## Sound
 
